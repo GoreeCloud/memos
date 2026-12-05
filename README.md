@@ -1,5 +1,7 @@
 # GoreeCloud Memos
 
+**Capture now. Organize later.**
+
 Planned open-source, local-first, self-hosted quick capture and notes for personal and family use.
 
 ## Status
