@@ -1,0 +1,2 @@
+# Objectives
+Private, quick, short-form note capture distinct from a long-form notebook; no lost acknowledged writes in qualified crash and recovery tests; p95 local text save <=100ms, p95 local search <=200ms with documented workload/hardware, 50,000-note benchmark. These are unmeasured targets, not claims. Fast capture, variable-height masonry, predictable keyboard order, local-first independent operation, privacy by default and portable data. Do not use proprietary branding or source. No default connection to any owner's infrastructure.

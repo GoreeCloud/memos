@@ -1,0 +1,2 @@
+# Outstanding product capabilities
+All official scope in [FEATURES](FEATURES.md) is required. Remaining: rich text and Markdown rendering, nested checks, reminders, media, attachments, secure family collaboration, local/remote sync with conflict recovery, version history, backups/restores, portable archive, saved searches, multiple layouts and drag ordering, native clients, complete MIPS, optional AI and automation. Foundation and acceptance sequencing in [ROADMAP](ROADMAP.md).

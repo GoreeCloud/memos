@@ -1,0 +1,12 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {blank,create,revise,visible,exportJSON} from './model.ts';
+const now='2026-12-15T00:00:00Z';
+const fixture=()=>create({...blank(),title:'Shopping',labels:['family','family'],items:[{id:'1',text:'Coffee',done:false}]},'a',now);
+test('create normalizes labels and initializes private local state',()=>{const m=fixture();assert.deepEqual(m.labels,['family']);assert.equal(m.revision,1);assert.equal(m.status,'active');});
+test('reject empty, oversized and duplicate checklist items',()=>{assert.throws(()=>create(blank(),'x',now));assert.throws(()=>create({...blank(),title:'x'.repeat(241)},'x',now));assert.throws(()=>create({...blank(),title:'x',items:[{id:'d',text:'a',done:false},{id:'d',text:'b',done:false}]},'x',now));});
+test('reject stale revision without changing input',()=>{const m=fixture();assert.throws(()=>revise(m,0,{title:'new'},now),/changed elsewhere/);assert.equal(m.title,'Shopping');});
+test('archive unpins and trash restore retains content',()=>{const m=revise(fixture(),1,{pinned:true},now);const a=revise(m,2,{status:'archived'},now);assert.equal(a.pinned,false);const t=revise(a,3,{status:'trashed'},now);const r=revise(t,4,{status:'active'},now);assert.equal(r.items[0].text,'Coffee');assert.equal(r.revision,5);});
+test('checklist search, labels and status filters',()=>{const m=fixture();assert.equal(visible([m],'coffee','active','family').length,1);assert.equal(visible([m],'coffee','archived').length,0);assert.equal(visible([m],'coffee','active','work').length,0);});
+test('export preserves note contents and schema version',()=>{const m=fixture();const data=JSON.parse(exportJSON([m]));assert.equal(data.version,1);assert.deepEqual(data.memos,[m]);});
+test('pinned first and deterministic ordering',()=>{const a=fixture();const b=create({...blank(),title:'B'},'b','2026-12-16T00:00:00Z');assert.deepEqual(visible([a,b],'','active').map(m=>m.id),['b','a']);assert.deepEqual(visible([b,revise(a,1,{pinned:true},now)],'','active').map(m=>m.id),['a','b']);});

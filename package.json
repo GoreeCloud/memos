@@ -1,0 +1,22 @@
+{
+  "name": "goreecloud-memos",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "license": "Apache-2.0",
+  "scripts": {
+    "test": "node --test core/*.test.ts",
+    "check": "tsc --noEmit",
+    "build": "vite build"
+  },
+  "dependencies": {
+    "react": "19.3.1",
+    "react-dom": "19.3.1"
+  },
+  "devDependencies": {
+    "vite": "8.4.3",
+    "typescript": "7.0.2",
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0"
+  }
+}
