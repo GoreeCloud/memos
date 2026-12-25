@@ -2,3 +2,87 @@
 2026-12-15 — original development baseline source and domain tests, upstream audit initiated; no versioned release or deployment.
 
 2026-12-15 — CI remediation: initial run 49495727476 passed install, audit and domain tests, but TypeScript 7 rejected the CSS side-effect import (TS2882); build was skipped. Added the official Vite client ambient declarations so TypeScript can resolve CSS imports. Re-run typecheck and build in PR; rollback is a revert of this small change. Browser-runtime testing remains separate.
+
+## Local recovery development checkpoint
+
+2026-12-15 — local recovery workspace: note/history recovery bundle, backward-compatible current-note snapshots, revision consistency validation, transaction rollback and five new tests. 22/22 local tests pass. Not merged or released.
+
+## MemoLinks development checkpoint
+
+2026-12-15 — local MemoLinks candidate: reference syntax, deduplication, outgoing/incoming indexes, shared-label suggestions, editor reference picker and connections interface. Five additional tests pass, bringing local tests to 27/27. Browser build and publication remain outstanding.
+
+## Bulk organization development checkpoint
+
+2026-12-15 — local bulk organization candidate: four domain tests and four simulated storage integration tests added; 35/35 local tests passed. Source and local documentation only; no merge or release.
+
+## InstantCapture development checkpoint
+
+2026-12-15 — InstantCapture local candidate adds three domain tests and four simulated storage tests; 42/42 local tests pass. IndexedDB v3 introduces independent draft checkpoints without changing existing memo or history stores. Source and local documents only; no publication or release.
+
+## Automatic draft preservation checkpoint
+
+2026-12-15 — InstantCapture automatic checkpoint candidate supersedes the earlier manual-only checkpoint. Added generation-checked writes, capacity-safe updates, stale/deleted record rejection, and debounced editor status. Four new tests pass; 46/46 total local tests. No browser-runtime or publication claim.
+
+## Draft-inclusive recovery checkpoint
+
+2026-12-15 — recovery format v2 adds draft checkpoints and atomic three-store restoration. Six additional tests pass; 52/52 local tests. No build, runtime, merge or release claim.
+
+## Qualification and benchmark checkpoint
+
+2026-12-15 — qualification checkpoint: aligned memo identity, UTC timestamp and checklist identity validation with draft and recovery acceptance. Two new regression tests passed (54/54 total). Added a repeatable synthetic 50,000-memo benchmark; post-change targeted search p95 13.45 ms, broad search 17.76 ms, related discovery 2.11 ms and link index construction 134.99 ms on Node 24.19.0. No browser or publication claim.
+
+## Import compatibility assessment checkpoint
+
+2026-12-15 — local import compatibility assessment and five synthetic domain tests added; 59/59 local tests pass. Candidate archive schema and exact-tag dependency license metadata reviewed. No upstream engine, archive import, build or publication claim.
+
+## Issue remediation checkpoint
+
+2026-12-15 — remediation: shared explicit mutation guard, committed outcome handling, stale backup preview rejection and lossless recovery validation; four additional regression tests, 63/63 passing. Candidate archive tests and dependency verification pass on authorized existing VPS Go 1.27.5. No publication, browser build, deployment or release.
+
+## Storage and dependency qualification checkpoint
+
+2026-12-15 — storage upgrade retry remediation and simulated regression, 64/64 local tests passing. Corrected upstream candidate package/dependency classification, OSV lookup and coverage assessment completed. No publication, deployment or release.
+
+## Candidate provenance verification checkpoint
+
+2026-12-15 — isolated upstream candidate file inventory verified against the exact Git revision, missing objx license obtained and five dependency license/notice files preserved. Go tests and vet passed; local regression suite unchanged at 64 tests. No engine admitted or published.
+
+## Concurrent storage and chronological ordering checkpoint
+
+2026-12-15 — fixed stale checkpoint deletion, mutable asynchronous update inputs and mixed-precision UTC chronological ordering. Memoized collection filtering and label discovery in the interface. Four new regression tests pass; 68/68 total including 24 simulated storage tests. Synthetic 50,000-memo post-change p95: targeted search 13.27 ms, broad search 17.93 ms, related discovery 2.17 ms, full link-index construction 130.65 ms. No build, publication or release claim.
+
+## Bounded recovery export checkpoint
+
+2026-12-15 — replaced recovery export getAll calls with bounded cursor serialization and exact UTF-8 accounting. Four regression tests cover Unicode byte budgets, draft record limits, inconsistent snapshots and oversized export without mutation. All 72 local tests pass, including 25 simulated storage tests. No new dependency, build, publication or release.
+
+## Selective recovery checkpoint
+
+2026-12-15 — added scoped recovery exports, selected revision validation and shared bounded export reader. Four new simulated IndexedDB tests pass, including restoration of an oversized 170-note collection using two disjoint 85-note bundles. Total 76/76 local tests. No build, publication or release claim.
+
+## Automatic multipart recovery checkpoint
+
+2026-12-15 — automatic multipart recovery writer, consistent cursor-based snapshot, orphan history rejection and explicit numbered download interface. Five additional regression tests pass; 81/81 total, including 31 simulated storage tests. Oversized synthetic collection restored with all 170 memos, 171 revisions and one draft independently compared. No release, publication or browser qualification.
+
+## Verified recovery-set checkpoint
+
+2026-12-15 — added recovery-set manifests, SHA-256 integrity verification, cross-part identity validation and atomic multipart restore. Six additional tests pass, 87/87 total including 33 simulated storage tests. Verified later-part collision rolls back earlier records. No publication, browser build or release.
+
+## Authenticated recovery encryption checkpoint
+
+2026-12-15 — implemented Web Crypto authenticated single-bundle recovery and strict UTF-8 file decoding, with explicit export/import controls. Six additional tests passed; 93/93 total including 34 simulated storage tests. npm lockfile audit zero known vulnerabilities; diff check clean. No actual browser build, source publication or release.
+
+## Encrypted multipart recovery checkpoint
+
+2026-12-15 — extended authenticated recovery encryption to multipart sets; distinct encrypted manifest format, validation before persistence and explicit application controls. Four new tests pass, 97/97 total including 35 simulated storage tests. Damaged final part causes no writes; late collision rolls back prior writes; successful restore compares original notes, history and drafts. No publication, browser build or release.
+
+## Atomic capture commit checkpoint
+
+2026-12-15 — atomic editor commit and conditional automatic checkpoint retirement. Four additional simulated storage tests passed: successful capture, newer/manual checkpoint preservation, stale edit rollback and successful edit history preservation. Total 101/101 local tests; no dependency or schema change. Browser build and runtime remain outstanding.
+
+## Recovery interface refactoring checkpoint
+
+2026-12-15 — extracted recovery controller and panels, centralized validated preview data, corrected stale preview and postcommit refresh handling. Two new pure preview tests pass; 103/103 total including 39 simulated IndexedDB tests. npm audit zero reported vulnerabilities; diff check clean. No new dependency or schema migration. Browser and TypeScript build outstanding.
+
+## Memo board modularity checkpoint
+
+2026-12-15 — extracted typed MemoCard presentation, centralized board grouping and selection, guarded history response order, corrected checkpoint help text and added three board-domain regression tests. 106/106 local tests passed including 39 simulated IndexedDB tests. npm lockfile audit zero reported vulnerabilities; git diff check clean. No browser compilation, publication or release.

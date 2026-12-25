@@ -10,3 +10,18 @@ test('archive unpins and trash restore retains content',()=>{const m=revise(fixt
 test('checklist search, labels and status filters',()=>{const m=fixture();assert.equal(visible([m],'coffee','active','family').length,1);assert.equal(visible([m],'coffee','archived').length,0);assert.equal(visible([m],'coffee','active','work').length,0);});
 test('export preserves note contents and schema version',()=>{const m=fixture();const data=JSON.parse(exportJSON([m]));assert.equal(data.version,1);assert.deepEqual(data.memos,[m]);});
 test('pinned first and deterministic ordering',()=>{const a=fixture();const b=create({...blank(),title:'B'},'b','2026-12-16T00:00:00Z');assert.deepEqual(visible([a,b],'','active').map(m=>m.id),['b','a']);assert.deepEqual(visible([b,revise(a,1,{pinned:true},now)],'','active').map(m=>m.id),['a','b']);});
+test('revision cannot overflow safe integer',()=>{const m={...fixture(),revision:Number.MAX_SAFE_INTEGER};assert.throws(()=>revise(m,m.revision,{title:'new'},now),/exhausted/);});
+
+test('memo creation and updates reject identities or dates incompatible with portable recovery',()=>{
+ assert.throws(()=>create({...blank(),title:'note'},'invalid id',now),/ID/);
+ assert.throws(()=>create({...blank(),title:'note'},'a','2026-02-30T00:00:00Z'),/timestamp/);
+ assert.throws(()=>revise(fixture(),1,{title:'changed'},'yesterday'),/timestamp/);
+ assert.throws(()=>create({...blank(),title:'note',items:[{id:'x'.repeat(81),text:'task',done:false}]},'a',now),/checklist/);
+});
+
+test('chronological order handles UTC fractions and equivalent timestamps',()=>{
+ const a=create({...blank(),title:'A'},'a','2026-12-15T08:00:00Z');
+ const b=create({...blank(),title:'B'},'b','2026-12-15T08:00:00.1Z');
+ const c=create({...blank(),title:'C'},'c','2026-12-15T08:00:00.100Z');
+ assert.deepEqual(visible([c,a,b],'','active').map(m=>m.id),['b','c','a']);
+});

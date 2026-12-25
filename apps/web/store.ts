@@ -1,26 +1,260 @@
-import {create,revise,type Draft,type Memo} from '../../core/model.ts';
-let opened:Promise<IDBDatabase>|undefined;
-function database():Promise<IDBDatabase>{
- if(!opened) opened=new Promise((resolve,reject)=>{
- const request=indexedDB.open('goreecloud-memos-development',1);
- request.onupgradeneeded=()=>{request.result.createObjectStore('memos',{keyPath:'id'});};
- request.onsuccess=()=>{request.result.onversionchange=()=>{request.result.close();opened=undefined;};resolve(request.result);};
- request.onerror=()=>{opened=undefined;reject(request.error);};
- request.onblocked=()=>{opened=undefined;reject(Error('Storage upgrade blocked by another tab'));};
- });
- return opened;
+import {create,revise,compareUTC,type Draft,type Memo} from '../../core/model.ts';
+import {applyBulk,validateSelection,type BulkAction,type MemoSelection} from '../../core/bulk.ts';
+import {makeCheckpoint,nextAutomaticCheckpoint,MAX_DRAFTS,type CaptureCheckpoint,type DraftTarget} from '../../core/capture.ts';
+import {decryptRecoverySet} from '../../core/encrypted-set.ts';
+import {verifyRecoverySet,type RecoveryFile} from '../../core/recovery-set.ts';
+import {createPartitionWriter,type RecoveryPart} from '../../core/partition.ts';
+import {createRecoveryWriter,parseRecoveryBundle,recoveryPatch,type RecoveryBundle} from '../../core/recovery.ts';
+export function createMemoStore(name='goreecloud-memos-development'){
+ let opened:Promise<IDBDatabase>|undefined;
+ function database():Promise<IDBDatabase>{
+  if(opened)return opened;
+  const attempt=new Promise<IDBDatabase>((resolve,reject)=>{
+   const request=indexedDB.open(name,3);let blocked=false;
+   const clear=()=>{if(opened===attempt)opened=undefined;};
+   request.onupgradeneeded=()=>{
+    const db=request.result,tx=request.transaction!;
+    // A request rejected at the blocked event must not migrate later.
+    if(blocked){tx.abort();return;}
+    const memos=db.objectStoreNames.contains('memos')?tx.objectStore('memos'):db.createObjectStore('memos',{keyPath:'id'});
+    if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:'id'});
+    if(!db.objectStoreNames.contains('history')){
+     const history=db.createObjectStore('history',{keyPath:['id','revision']});
+     history.createIndex('memo','id');
+     const cursor=memos.openCursor();cursor.onsuccess=()=>{const c=cursor.result;if(c){history.add(c.value);c.continue();}};
+    }
+   };
+   request.onsuccess=()=>{if(blocked){request.result.close();return;}request.result.onversionchange=()=>{request.result.close();clear();};resolve(request.result);};
+   request.onerror=()=>{clear();reject(request.error);};
+   request.onblocked=()=>{blocked=true;clear();reject(Error('Storage upgrade blocked by another tab'));};
+  });
+  opened=attempt;return attempt;
+ }
+ async function all():Promise<Memo[]>{
+  const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('memos','readonly');const req=tx.objectStore('memos').getAll();tx.oncomplete=()=>resolve(req.result as Memo[]);tx.onabort=()=>reject(tx.error||Error('Read aborted'));});
+ }
+ async function history(id:string):Promise<Memo[]>{
+  const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('history','readonly');const req=tx.objectStore('history').index('memo').getAll(id);tx.oncomplete=()=>resolve((req.result as Memo[]).sort((a,b)=>b.revision-a.revision));tx.onabort=()=>reject(tx.error||Error('Read aborted'));});
+ }
+ async function insert(memos:Memo[],historyRows:Memo[]=memos):Promise<void>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'});let failure:unknown;
+   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
+   try{for(const m of memos)tx.objectStore('memos').add(m);for(const row of historyRows)tx.objectStore('history').add(row);}catch(e){failure=e;tx.abort();}
+  });
+ }
+ async function add(draft:Draft):Promise<void>{
+  return insert([create(draft,crypto.randomUUID(),new Date().toISOString())]);
+ }
+ async function update(memo:Memo,patch:Parameters<typeof revise>[2]):Promise<void>{
+  const target={id:memo.id,revision:memo.revision},changes=structuredClone(patch);
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos');let failure:unknown;
+   const req=store.get(target.id);req.onsuccess=()=>{try{
+    if(!req.result)throw Error('Memo no longer exists');
+    const next=revise(req.result,target.revision,changes,new Date().toISOString());store.put(next);tx.objectStore('history').add(next);
+   }catch(e){failure=e;tx.abort();}};
+   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
+  });
+ }
+ async function bulkUpdate(selection:MemoSelection[],action:BulkAction):Promise<number>{
+  const targets=selection.map(x=>({...x})),operation={...action};
+  validateSelection(targets);
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos');
+   const now=new Date().toISOString();let failure:unknown,changed=0;
+   tx.oncomplete=()=>resolve(changed);
+   tx.onabort=()=>reject(failure||tx.error||Error('Bulk operation aborted'));
+   for(const target of targets){
+    const req=store.get(target.id);
+    req.onsuccess=()=>{try{
+     const current=req.result as Memo|undefined;
+     if(!current)throw Error('Selected memo no longer exists');
+     const next=applyBulk(current,target.revision,operation,now);
+     if(next!==current){store.put(next);tx.objectStore('history').add(next);changed++;}
+    }catch(e){failure=e;tx.abort();}};
+   }
+  });
+ }
+ async function listDrafts():Promise<CaptureCheckpoint[]>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction('drafts','readonly'),req=tx.objectStore('drafts').getAll();
+   tx.oncomplete=()=>resolve((req.result as CaptureCheckpoint[]).sort((a,b)=>compareUTC(b.createdAt,a.createdAt)||a.id.localeCompare(b.id)));
+   tx.onabort=()=>reject(tx.error||Error('Draft read aborted'));
+  });
+ }
+ async function saveDraft(draft:Draft,target:DraftTarget|null):Promise<CaptureCheckpoint>{
+  const record=makeCheckpoint(draft,target,crypto.randomUUID(),new Date().toISOString()),db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('drafts','readwrite',{durability:'strict'}),store=tx.objectStore('drafts');let failure:unknown;
+   tx.oncomplete=()=>resolve(record);tx.onabort=()=>reject(failure||tx.error||Error('Draft save aborted'));
+   const count=store.count();count.onsuccess=()=>{try{
+    if(count.result>=MAX_DRAFTS)throw Error('Draft checkpoint limit reached; remove a checkpoint first');
+    store.add(record);
+   }catch(e){failure=e;tx.abort();}};
+  });
+ }
+ async function saveAutomaticDraft(draft:Draft,target:DraftTarget|null,id:string,expected:number):Promise<CaptureCheckpoint>{
+  const candidate=makeCheckpoint(draft,target,id,new Date().toISOString()),db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('drafts','readwrite',{durability:'strict'}),store=tx.objectStore('drafts');
+   let failure:unknown,record:CaptureCheckpoint;
+   tx.oncomplete=()=>resolve(record);tx.onabort=()=>reject(failure||tx.error||Error('Autosave aborted'));
+   const request=store.get(id);request.onsuccess=()=>{try{
+    const current=request.result as CaptureCheckpoint|undefined;
+    record=nextAutomaticCheckpoint(candidate.draft,candidate.target,id,candidate.createdAt,expected,current);
+    if(current){store.put(record);return;}
+    const count=store.count();count.onsuccess=()=>{try{
+     if(count.result>=MAX_DRAFTS)throw Error('Draft checkpoint limit reached; remove a checkpoint first');
+     store.add(record);
+    }catch(e){failure=e;tx.abort();}};
+   }catch(e){failure=e;tx.abort();}};
+  });
+ }
+ // Commit the editor and retire only its exact, superseded automatic checkpoint.
+ async function commitCapture(draft:Draft,target:DraftTarget|null,reviewed?:CaptureCheckpoint):Promise<{memo:Memo;retiredDraftId?:string}>{
+  const now=new Date().toISOString(),candidate=makeCheckpoint(draft,target,crypto.randomUUID(),now);
+  const expected=reviewed?structuredClone(reviewed):undefined;
+  const db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'});
+   const memos=tx.objectStore('memos'),historyStore=tx.objectStore('history'),drafts=tx.objectStore('drafts');
+   let failure:unknown,result:{memo:Memo;retiredDraftId?:string};
+   tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(failure||tx.error||Error('Capture commit aborted'));
+   function commit(memo:Memo){
+    result={memo};
+    if(candidate.target)memos.put(memo);else memos.add(memo);
+    historyStore.add(memo);
+    if(expected?.automatic!==true||!Number.isSafeInteger(expected.generation)||JSON.stringify(expected.target)!==JSON.stringify(candidate.target))return;
+    const req=drafts.get(expected.id);
+    req.onsuccess=()=>{try{
+     const current=req.result as CaptureCheckpoint|undefined;
+     if(current&&JSON.stringify(current)===JSON.stringify(expected)){
+      drafts.delete(expected.id);result.retiredDraftId=expected.id;
+     }
+    }catch(e){failure=e;tx.abort();}};
+   }
+   if(candidate.target){
+    const base=candidate.target,request=memos.get(base.id);
+    request.onsuccess=()=>{try{
+     if(!request.result)throw Error('Memo no longer exists');
+     commit(revise(request.result,base.revision,candidate.draft,now));
+    }catch(e){failure=e;tx.abort();}};
+   }else{try{commit(create(candidate.draft,candidate.id,now));}catch(e){failure=e;tx.abort();}}
+  });
+ }
+ async function removeDraft(reviewed:CaptureCheckpoint):Promise<void>{
+  const expected=structuredClone(reviewed),db=await database();
+  return new Promise((resolve,reject)=>{
+   const tx=db.transaction('drafts','readwrite',{durability:'strict'}),store=tx.objectStore('drafts');
+   let failure:unknown;
+   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Draft removal aborted'));
+   const request=store.get(expected.id);
+   request.onsuccess=()=>{try{
+    const current=request.result as CaptureCheckpoint|undefined;
+    if(!current||JSON.stringify(current)!==JSON.stringify(expected))throw Error('Draft checkpoint changed or was removed; reopen saved drafts');
+    store.delete(expected.id);
+   }catch(e){failure=e;tx.abort();}};
+  });
+ }
+ async function restoreRevision(memo:Memo,revision:number):Promise<void>{
+  const versions=await history(memo.id),snapshot=versions.find(v=>v.revision===revision);
+  if(!snapshot||revision>=memo.revision)throw Error('Previous revision not found');
+  return update(memo,recoveryPatch(snapshot));
+ }
+ // Snapshot import is all-or-nothing and never replaces an existing ID.
+ async function restoreBackup(source:string):Promise<void>{return restoreBundle(parseRecoveryBundle(source));}
+ async function restoreRecoverySet(manifest:string,files:readonly RecoveryFile[]):Promise<void>{return restoreBundle(await verifyRecoverySet(manifest,files));}
+ async function restoreEncryptedSet(files:readonly {name:string;data:Uint8Array}[],passphrase:string):Promise<void>{return restoreBundle(await decryptRecoverySet(files,passphrase));}
+ async function restoreBundle(bundle:RecoveryBundle):Promise<void>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'});
+   const draftStore=tx.objectStore('drafts');let failure:unknown;
+   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Recovery import aborted'));
+   const count=draftStore.count();count.onsuccess=()=>{try{
+    const drafts=bundle.drafts??[];
+    if(count.result+drafts.length>MAX_DRAFTS)throw Error('Recovery exceeds local draft checkpoint limit');
+    for(const m of bundle.memos)tx.objectStore('memos').add(m);
+    for(const h of bundle.history)tx.objectStore('history').add(h);
+    for(const draft of drafts)draftStore.add(draft);
+   }catch(e){failure=e;tx.abort();}};
+  });
+ }
+ type ExportScope={kind:'all'}|{kind:'selected';targets:MemoSelection[]}|{kind:'drafts'};
+ async function exportRecovery(scope:ExportScope):Promise<string>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const writer=createRecoveryWriter(),tx=db.transaction(['memos','history','drafts'],'readonly');
+   let failure:unknown,failed=false;
+   tx.oncomplete=()=>{try{resolve(writer.finish());}catch(e){reject(e);}};
+   tx.onabort=()=>reject(failure||tx.error||Error('Snapshot read aborted'));
+   function abort(error:unknown){if(!failed){failed=true;failure=error;tx.abort();}}
+   function appendCursor(section:'memos'|'history'|'drafts',request:IDBRequest<IDBCursorWithValue|null>){
+    request.onsuccess=()=>{if(failed)return;try{
+     const cursor=request.result;if(!cursor)return;
+     writer.append(section,cursor.value);cursor.continue();
+    }catch(e){abort(e);}};
+   }
+   if(scope.kind==='all'){
+    for(const section of ['memos','history','drafts'] as const)appendCursor(section,tx.objectStore(section).openCursor());
+   }else if(scope.kind==='drafts'){
+    appendCursor('drafts',tx.objectStore('drafts').openCursor());
+   }else{
+    const memos=tx.objectStore('memos'),historyIndex=tx.objectStore('history').index('memo');
+    for(const target of scope.targets){
+     const request=memos.get(target.id);
+     request.onsuccess=()=>{if(failed)return;try{
+      const memo=request.result as Memo|undefined;
+      if(!memo||memo.revision!==target.revision)throw Error('Selected memo changed or is unavailable; refresh selection before exporting');
+      writer.append('memos',memo);
+      appendCursor('history',historyIndex.openCursor(target.id));
+     }catch(e){abort(e);}};
+    }
+   }
+  });
+ }
+ async function exportBackup():Promise<string>{return exportRecovery({kind:'all'});}
+ async function exportSelectedBackup(selection:MemoSelection[]):Promise<string>{
+  const targets=selection.map(x=>({id:x.id,revision:x.revision}));validateSelection(targets);
+  return exportRecovery({kind:'selected',targets});
+ }
+ async function exportDraftBackup():Promise<string>{return exportRecovery({kind:'drafts'});}
+ async function exportPartitionedBackup():Promise<RecoveryPart[]>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const writer=createPartitionWriter(),tx=db.transaction(['memos','history','drafts'],'readonly');
+   let failure:unknown,failed=false,historyCount=0,visited=0;
+   function abort(error:unknown){if(!failed){failed=true;failure=error;tx.abort();}}
+   tx.onabort=()=>reject(failure||tx.error||Error('Multipart recovery read aborted'));
+   tx.oncomplete=()=>{try{
+    if(visited!==historyCount)throw Error('Recovery contains orphaned history');
+    resolve(writer.finish());
+   }catch(e){reject(e);}};
+   const history=tx.objectStore('history'),countRequest=history.count();
+   countRequest.onsuccess=()=>{historyCount=countRequest.result;};
+   const memos=tx.objectStore('memos').openCursor();
+   memos.onsuccess=()=>{if(failed)return;try{
+    const cursor=memos.result;
+    if(!cursor){
+     const group=createRecoveryWriter(),request=tx.objectStore('drafts').openCursor();
+     request.onsuccess=()=>{if(failed)return;try{
+      const draft=request.result;
+      if(draft){group.append('drafts',draft.value);draft.continue();}
+      else writer.appendGroup(group.finish());
+     }catch(e){abort(e);}};
+     return;
+    }
+    const group=createRecoveryWriter(),memo=cursor.value as Memo;
+    group.append('memos',memo);
+    const request=history.index('memo').openCursor(memo.id);
+    request.onsuccess=()=>{if(failed)return;try{
+     const revision=request.result;
+     if(revision){group.append('history',revision.value);visited++;revision.continue();}
+     else{writer.appendGroup(group.finish());cursor.continue();}
+    }catch(e){abort(e);}};
+   }catch(e){abort(e);}};
+  });
+ }
+ async function close(){if(opened){const db=await opened;db.close();opened=undefined;}}
+ return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
 }
-export async function all():Promise<Memo[]>{
- const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('memos','readonly');const req=tx.objectStore('memos').getAll();tx.oncomplete=()=>resolve(req.result as Memo[]);tx.onabort=()=>reject(tx.error||Error('Read aborted'));});
-}
-export async function add(draft:Draft):Promise<void>{
- const m=create(draft,crypto.randomUUID(),new Date().toISOString());const db=await database();
- return new Promise((resolve,reject)=>{const tx=db.transaction('memos','readwrite',{durability:'strict'});tx.objectStore('memos').add(m);tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error||Error('Save aborted'));});
-}
-export async function update(memo:Memo,patch:Parameters<typeof revise>[2]):Promise<void>{
- const db=await database();return new Promise((resolve,reject)=>{
- const tx=db.transaction('memos','readwrite',{durability:'strict'});const store=tx.objectStore('memos');let failure:unknown;
- const req=store.get(memo.id);req.onsuccess=()=>{try{if(!req.result)throw Error('Memo no longer exists');store.put(revise(req.result,memo.revision,patch,new Date().toISOString()));}catch(e){failure=e;tx.abort();}};
- tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
- });
-}
+const instance=createMemoStore();
+export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;
