@@ -18,6 +18,7 @@ Not released.
 
 **Changed**
 - Undo in a memo takes back whole steps. It went letter by letter, because the starting text of the box and every icon were rewritten on each key.
+- Fast typing right after picking a link, using a format button or opening find stays in order. The cursor used to move one frame late.
 - On a phone, Done stays beside Discard.
 - Ticking, pinning, coloring, labeling or filing a memo keeps its date. Before, any of these moved it to the top.
 - The work described in the December 15 entries below is now in the repository. It had been kept only on a development computer.

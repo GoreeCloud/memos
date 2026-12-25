@@ -212,6 +212,18 @@ test('Escape closes only the link list, and typing a whole name links it too',as
  await page.getByLabel('Title').fill('Plan');await page.getByRole('button',{name:'Turn text into checklist'}).click();assert.equal(await page.getByLabel('Checklist item 1').inputValue(),'[[Podcast idea]] and [[Packing]] then [[Nobody]]!');
  await page.getByRole('button',{name:'Done'}).click();await tile('Plan').getByText('Podcast idea and Packing then [[Nobody]]!').waitFor();
 });
+test('typing right after a pick, a format or find never lands in the wrong place',async()=>{
+ await fill(linked());
+ // Every frame comes late here, as on a busy phone. Work left for the next frame would arrive between two letters.
+ await page.evaluate(()=>{const real=window.requestAnimationFrame.bind(window);window.requestAnimationFrame=run=>setTimeout(()=>real(run),120);});
+ await page.keyboard.press('c');const body=page.getByRole('textbox',{name:'Memo'}),slowly={delay:40};
+ await page.keyboard.type('Bring [[pac');await page.getByRole('listbox').waitFor();await page.keyboard.press('Enter');await page.keyboard.type(' today, ',slowly);
+ assert.equal(await body.inputValue(),'Bring [[Packing]] today, ');
+ await page.keyboard.press('Control+b');await page.keyboard.type('really',slowly);assert.equal(await body.inputValue(),'Bring [[Packing]] today, **really**');
+ await page.keyboard.press('Control+f');await page.keyboard.type('today',slowly);
+ assert.equal(await page.getByRole('searchbox',{name:'Find in this memo'}).inputValue(),'today');assert.equal(await body.inputValue(),'Bring [[Packing]] today, **really**');
+ await page.keyboard.press('Escape');await page.keyboard.type('tomorrow',slowly);assert.equal(await body.inputValue(),'Bring [[Packing]] tomorrow, **really**');
+});
 test('find goes through the text and the checklist and leaves the memo as it was',async()=>{
  const long=Array.from({length:60},(_,i)=>'Line '+(i+1)+(i===50?' with a kit':'')).join('\n');
  await fill([memo(1,{title:'Long',body:'A Kit first\n'+long,items:[{id:'a',text:'First aid kit',done:false},{id:'b',text:'Rope',done:false}]})]);await openMemo('Long');
