@@ -10,6 +10,7 @@ Not released.
 - Markdown in memos, highlighted search, checklists that turn into text and back, paste onto the board, memo menus and keyboard shortcuts.
 - Import from Google Keep.
 - Permanent deletion from the trash, with the history of those memos.
+- The approved icon in the browser tab, on home screens and under About, with a web manifest.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**
@@ -20,7 +21,7 @@ Not released.
 - The built page may load only its own files and may not open connections.
 
 **Decisions**
-- The screens are approved and kept in [docs/design](design/README.md). The icon is not.
+- The screens and the standard icon are approved and recorded in [docs/design](design/README.md). The app stays berry.
 - The roadmap puts the self-hosted service before Android. The service will be written in Codi, and no Use Memos engine will be imported.
 
 ## Earlier development

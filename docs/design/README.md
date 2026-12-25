@@ -9,4 +9,10 @@ The founder approved these screens on December 25, 2026: “I approve the screen
 | [phone-dark.png](approved/phone-dark.png) | Board on a phone, dark | 390 × 844, at 2× |
 | [phone-editor.png](approved/phone-editor.png) | Editor with a checklist | 390 × 844, at 2× |
 
-The icon is not approved. Screens that are not listed have not been shown to the founder.
+Screens that are not listed have not been shown to the founder.
+
+## Icon
+
+The founder approved the standard icon on December 25, 2026: “Y1”. The original is in [brand-assets](https://github.com/GoreeCloud/brand-assets/tree/main/products/memos), and `public/` holds exact copies of `favicon.svg`, `favicon.ico`, `icon-192.png` and `icon-512.png`. `apple-touch-icon.png` and `icon-maskable-512.png` show the same drawing on a full square, because phones cut the corners themselves. In the maskable one the drawing is 80 percent of its size, so nothing is cut off.
+
+The dark, light and one-color versions wait for approval. The app keeps its berry color, as the founder decided the same day.
