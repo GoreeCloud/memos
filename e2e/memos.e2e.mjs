@@ -1,13 +1,13 @@
-// Runs the built app in a real Chrome. Usage: npm run build && npm run e2e
+// Runs the built app in a real browser, Chrome unless MEMOS_BROWSER says firefox or webkit. Usage: npm run build && npm run e2e
 import {test,before,after,beforeEach,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
 import {createRequire} from 'node:module';
 import {mkdir,readFile} from 'node:fs/promises';
 import {extname,join,normalize} from 'node:path';
+import {contextOptions,isChrome,launch} from './browser.mjs';
 
 const require=createRequire(import.meta.url);
-const {chromium}=require(process.env.PLAYWRIGHT_MODULE??'playwright-core');
 const root=process.env.MEMOS_DIST??'dist',shots=process.env.MEMOS_SHOTS;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 let server,browser,origin,context,page,problems,requests;
@@ -20,7 +20,7 @@ before(async()=>{
  });
  await new Promise(done=>server.listen(0,'127.0.0.1',done));
  origin=`http://127.0.0.1:${server.address().port}/`;
- browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'});
+ browser=await launch();
  if(shots)await mkdir(shots,{recursive:true});
 });
 after(async()=>{await browser?.close();server?.close();});
@@ -33,7 +33,7 @@ afterEach(async()=>{
 
 async function open(options={},preferences={welcomed:true,tipsOff:true}){
  await context?.close();problems=[];requests=[];
- context=await browser.newContext({viewport:{width:1280,height:860},acceptDownloads:true,...options});
+ context=await browser.newContext(contextOptions({viewport:{width:1280,height:860},acceptDownloads:true,...options}));
  context.setDefaultTimeout(8_000);page=await context.newPage();
  page.on('pageerror',error=>problems.push(String(error)));
  page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
@@ -130,7 +130,7 @@ test('the approved icon is found by browsers, phones and password managers',asyn
  assert.deepEqual(png((await read('apple-touch-icon.png')).body),[180,180]);
  const manifest=JSON.parse((await read('manifest.webmanifest')).body);assert.equal(manifest.name,'GoreeCloud Memos');for(const purpose of ['maskable','monochrome'])assert.ok(manifest.icons.some(icon=>icon.purpose===purpose),purpose);
  for(const icon of manifest.icons)assert.equal(png((await read(icon.src)).body).join('x'),icon.sizes);
- const session=await context.newCDPSession(page),seen=await session.send('Page.getAppManifest');assert.deepEqual(seen.errors,[]);assert.ok(seen.data,'the browser could not load the manifest');
+ if(isChrome){const session=await context.newCDPSession(page),seen=await session.send('Page.getAppManifest');assert.deepEqual(seen.errors,[]);assert.ok(seen.data,'the browser could not load the manifest');}
  await page.goto(origin+'#/settings');await page.locator('#settings-about>summary').click();
  assert.ok(await page.locator('.about-head img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
 });
@@ -309,7 +309,7 @@ test('everything is exported as Markdown files, a web page and a backup',async()
  assert.equal(await copy.title(),'Memos');assert.equal(await copy.locator('article').count(),3);assert.equal(await copy.locator('article :is(img,script)').count(),0);assert.equal(await copy.getByText('Never').count(),0);
  assert.deepEqual(await copy.locator('h2').allTextContents(),['Pinned 1','Everything else','Archive 1']);await copy.getByRole('link',{name:'Packing'}).waitFor();await copy.waitForTimeout(150);if(shots)await copy.screenshot({path:join(shots,'export-page.png')});assert.deepEqual([errors,asked],[[],[]]);
  let axe;try{axe=await readFile(require.resolve('axe-core/axe.min.js'),'utf8');}catch{assert.ok(!process.env.CI);}
- if(axe){const session=await context.newCDPSession(copy);await session.send('Page.setBypassCSP',{enabled:true});await copy.evaluate(axe);const found=await copy.evaluate(()=>window.axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}));assert.deepEqual(found.violations.map(v=>v.id+': '+v.nodes.map(n=>n.target.join(' ')).slice(0,3).join(' | ')),[]);}
+ if(axe&&isChrome){const session=await context.newCDPSession(copy);await session.send('Page.setBypassCSP',{enabled:true});await copy.evaluate(axe);const found=await copy.evaluate(()=>window.axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}));assert.deepEqual(found.violations.map(v=>v.id+': '+v.nodes.map(n=>n.target.join(' ')).slice(0,3).join(' | ')),[]);}
  await copy.close();await open();await page.getByRole('radio',{name:/^Memos backup/}).check();const backup=await saved(save);assert.match(backup.name,/\.json$/);assert.equal(JSON.parse(backup.body.toString()).memos.length,4);
 });
 test('selected memos and the memos of a label are exported on their own',async()=>{
