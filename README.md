@@ -21,6 +21,7 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 - **Version history.** Every saved change can be restored.
 - **Many at once.** Label, color, pin, archive, export or delete up to 200 memos together.
 - **A short start.** Three setup steps, then four tips that point at the real controls and leave once you have used them.
+- **Numbers only if you want them.** Optional analytics show which features you use and how quick the app is. They are off by default, never contain text and never leave the browser.
 - **Your data stays yours.** Encrypted or readable backups, and import from Google Keep.
 
 The full list, with evidence and limits, is in [implemented features](docs/IMPLEMENTED%20FEATURES.md).

@@ -18,6 +18,7 @@ Not released.
 - Export as Markdown files or as one web page, for a selection, a label or everything, with archived memos in their own section. Selections can still be saved as a Memos backup.
 - Setup in three steps that fills the screen, with a sample board that changes as you choose. It goes on where it stopped and is asked only once.
 - Four tips that point at the real controls: checklist, pin, links and search. Each leaves once it is done, and none comes for what is already in use.
+- Optional analytics, off until you turn them on: memos written, features used, typical times and problems, for a week, four weeks or a year. Only daily totals are kept, in this browser and for one year. They can be saved as a table and deleted.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**

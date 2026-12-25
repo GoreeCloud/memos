@@ -409,6 +409,73 @@ test('tips fit a phone and give way when there is no room',async()=>{
  const inside=()=>page.evaluate(()=>{const box=document.querySelector('.tip-note').getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight;});assert.ok(await inside());assert.ok(await page.locator('.tip-note').getByText('Tap here').isVisible());for(const button of await tip('checklist').getByRole('button').all())assert.ok((await button.boundingBox()).height>=44);await shoot('phone-tip');
  await page.setViewportSize({width:390,height:430});await noTip(700);await page.setViewportSize({width:390,height:844});await shown('Make it a checklist');
 });
+const NUMBERS='goreecloud-memos-analytics',numbers=(where=page)=>where.evaluate(name=>Object.fromEntries(Object.entries(localStorage).filter(([key])=>key.startsWith(name))),NUMBERS);
+const counts=async()=>{const kept=await numbers(),days=Object.keys(kept).filter(key=>key!==NUMBERS);assert.ok(days.length<=1);return days.length?JSON.parse(kept[days[0]]).counts??{}:null;};
+const daysAgo=(n,of)=>page.evaluate(([n,of,name])=>{const d=new Date(),x=new Date(d.getFullYear(),d.getMonth(),d.getDate()-n,12),day=[x.getFullYear(),String(x.getMonth()+1).padStart(2,'0'),String(x.getDate()).padStart(2,'0')].join('-');if(of)localStorage.setItem(name+'-'+day,JSON.stringify(of));return day;},[n,of??null,NUMBERS]);
+const searchFor=async words=>{const box=page.getByRole('searchbox',{name:/^Search memos/i});await box.pressSequentially(words,{delay:60});await page.waitForTimeout(1_150);await box.fill('');await page.waitForTimeout(100);};
+// Uses each feature once, some of them twice, and takes one of them back.
+async function useEverything(mark){
+ const closed=()=>page.locator('dialog[open]').waitFor({state:'detached'});
+ await write('Quokka '+mark,'Private words '+mark);await closed();await write('Zebra '+mark,'More');await closed();
+ await page.keyboard.press('l');await page.getByLabel('Title').fill('Shopping '+mark);await page.locator('[data-item]').first().fill('Saffron');await page.getByRole('button',{name:'Done'}).click();await closed();
+ await tile('Shopping '+mark).getByRole('checkbox').click();await tile('Shopping '+mark).getByText('1 of 1 done').waitFor();
+ await page.getByRole('button',{name:'Open: Zebra '+mark,exact:true}).focus();await page.keyboard.press('p');await toast('Pinned');await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');
+ await page.getByRole('button',{name:'Open: Quokka '+mark,exact:true}).focus();await page.keyboard.press('p');await toast('Pinned');await page.keyboard.press('Escape');
+ await page.getByRole('button',{name:'Open: Zebra '+mark,exact:true}).focus();await page.keyboard.press('Enter');await page.getByRole('textbox',{name:'Memo'}).press('End');await page.keyboard.type(' [[Quokka '+mark);await page.keyboard.press('Enter');await page.getByRole('button',{name:'Done'}).click();await closed();
+ await searchFor('Quokka');
+ await page.goto(origin+'#/settings');await page.locator('#settings-export>summary').click();await page.getByRole('button',{name:'Export all memos'}).click();await Promise.all([page.waitForEvent('download'),save()]);await toast('exported');await page.goto(origin+'#/');
+}
+const counting=()=>page.getByRole('switch',{name:'Count how I use Memos'});
+const openSetting=async()=>{await page.goto(origin+'#/settings');await page.locator('#settings-analytics').evaluate(section=>{section.open=true;});};
+test('nothing at all is counted until it is turned on, and nothing after it is turned off',async()=>{
+ await useEverything('one');assert.deepEqual(await numbers(),{},'something was kept without a yes');
+ await openSetting();assert.ok(!await counting().isChecked());assert.equal(await page.getByRole('link',{name:'See your numbers'}).count(),0);
+ await page.goto(origin+'#/settings/analytics');await page.getByText('Counting is off, and there are no numbers.').waitFor();assert.deepEqual(await numbers(),{});
+ await openSetting();await counting().check();const only=await numbers();assert.deepEqual(Object.keys(only),[NUMBERS],'what happened before was counted');
+ await page.goto(origin+'#/');await useEverything('two');
+ assert.deepEqual(await counts(),{memos:3,ticked:1,searches:1,checklists:1,pinned:2,links:1,files:1});
+ const kept=JSON.stringify(await numbers());for(const word of ['Quokka','Private','Zebra','Shopping','Saffron','two','one'])assert.ok(!kept.includes(word),word+' was kept');
+ const ids=await page.locator('[data-tile]').evaluateAll(all=>all.map(one=>one.dataset.tile));for(const id of ids)assert.ok(!kept.includes(id));
+ assert.match(kept.replaceAll('\\',''),/^[{}\[\]":,.a-z0-9-]+$/);
+ await openSetting();await counting().uncheck();const last=await numbers();await page.goto(origin+'#/');await useEverything('three');
+ const {[NUMBERS]:before,...rest}=last,{[NUMBERS]:after,...same}=await numbers();assert.deepEqual(same,rest);assert.equal(after,before);
+});
+test('a no in one tab stops the other at once, and damaged consent means no',async()=>{
+ await openSetting();await counting().check();await page.goto(origin+'#/');await write('First','a');assert.equal((await counts()).memos,1);
+ const other=await context.newPage();await other.goto(origin+'#/settings/analytics');await other.getByRole('switch',{name:'Count how I use Memos'}).uncheck();await page.bringToFront();
+ await write('Second','b');assert.equal((await counts()).memos,1,'the other tab went on counting');await other.close();
+ for(const bad of ['{','{"on":true}','{"on":"true","since":"2026-12-01"}','null']){await page.evaluate(([name,bad])=>localStorage.setItem(name,bad),[NUMBERS,bad]);await page.reload();await page.locator('.tile').first().waitFor();await write('More '+bad.length,'c');assert.equal((await counts()).memos,1,bad);}
+});
+test('the numbers page shows, saves and deletes the numbers, and a year is enough',async()=>{
+ await write('Kept memo','x');await page.evaluate(([name,since])=>localStorage.setItem(name,JSON.stringify({on:true,since})),[NUMBERS,await daysAgo(400)]);
+ await daysAgo(0,{counts:{memos:2,ticked:5,title:'secret'},times:{saving:{26:3},opening:{43:50}}});await daysAgo(3,{counts:{memos:5,searches:9},problems:{files:1}});await daysAgo(20,{counts:{memos:1}});await daysAgo(200,{counts:{memos:30}});await daysAgo(364,{counts:{ticked:1}});await daysAgo(365,{counts:{memos:100}});await daysAgo(399,{counts:{memos:100}});
+ await page.goto(origin+'#/settings');await page.reload();await page.locator('#settings-analytics>summary').click();await page.getByRole('link',{name:'See your numbers'}).click();
+ const big=page.locator('.numbers-big strong'),row=name=>page.locator('.numbers-rows li').filter({hasText:name}).locator('b').textContent();
+ await big.waitFor();assert.equal(await big.textContent(),'8');assert.equal(await row('Searches'),'9');assert.deepEqual(await page.locator('.numbers-rows span').first().textContent(),'Searches');
+ assert.equal(await page.getByText('Problems: 1 with an export or backup.').count(),1);assert.match(await page.locator('.numbers-speed').textContent(),/Opening0\.4s/);
+ await page.getByRole('radio',{name:'Week',exact:true}).check();assert.equal(await big.textContent(),'7');await page.getByRole('radio',{name:'Year'}).check();assert.equal(await big.textContent(),'38','old numbers stayed');assert.equal(await page.locator('.numbers-columns>span').count(),52);
+ await page.getByRole('radio',{name:'4 weeks'}).check();const plot=page.locator('.numbers-columns');await plot.focus();await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');await page.keyboard.press('ArrowLeft');await page.locator('.numbers-hint').filter({hasText:'5 memos'}).waitFor().catch(async()=>{throw Error('hint: '+await page.locator('.numbers-hint').textContent());});
+ await page.keyboard.press('Escape');assert.equal(await page.locator('.numbers-hint').count(),0);const box=await plot.boundingBox();await page.mouse.move(box.x+box.width-3,box.y+40);await page.locator('.numbers-hint').filter({hasText:'2 memos'}).waitFor();await page.mouse.move(5,5);
+ const file=await saved(()=>page.getByRole('button',{name:'Save as a file'}).click()),text=file.body.toString();assert.equal(file.name,'goreecloud-memos-analytics.csv');assert.equal(text.trim().split('\r\n').length,6);assert.ok(!text.includes('secret'));
+ // A backup of the memos never carries the numbers.
+ await page.getByRole('link',{name:'Back to Settings'}).click();await page.waitForFunction(()=>document.activeElement?.closest('#settings-analytics')?.open);await page.locator('#settings-export>summary').click();await page.getByRole('button',{name:'Export all memos'}).click();await page.getByRole('radio',{name:/^Memos backup/}).check();
+ const backup=await saved(save);assert.ok(backup.body.includes('Kept memo'));assert.doesNotMatch(backup.body.toString(),/analytics|"counts"|"times"/);
+ await page.goto(origin+'#/settings/analytics');await page.getByRole('button',{name:'Delete numbers'}).click();await page.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();assert.equal(await big.textContent(),'8');
+ await page.getByRole('button',{name:'Delete numbers'}).click();await page.getByRole('dialog').getByRole('button',{name:'Delete numbers'}).click();await toast('Numbers deleted');assert.equal(await big.textContent(),'0');
+ const left=await numbers();assert.deepEqual(Object.keys(left),[NUMBERS]);assert.deepEqual(JSON.parse(left[NUMBERS]),{on:true,since:await daysAgo(0)});
+ await counting().uncheck();assert.deepEqual(await numbers(),{},'a no without numbers left something behind');await page.goto(origin+'#/');await tile('Kept memo').waitFor();
+});
+test('the numbers fit every screen, are quiet when empty and can be read by everyone',async()=>{
+ for(const wide of [false,true])for(const [width,height] of [[1280,860],[800,900],[390,844],[320,640],[844,390]]){
+  await open({viewport:{width,height}});await openSetting();await counting().check();await page.goto(origin+'#/settings/analytics');await page.locator('.numbers').waitFor();
+  assert.equal(await page.locator('.numbers-big strong').textContent(),'0');for(let i=0;i<28;i++)await daysAgo(i,{counts:{memos:(i*7)%5+1111*(i===9),ticked:96},times:{saving:{26:3},searching:{22:9},opening:{43:1}}});await page.reload();await page.locator('.numbers').waitFor();
+  if(wide)await page.evaluate(()=>{const sheet=[...document.styleSheets].at(-1);sheet.insertRule('.numbers *{letter-spacing:.05em!important}',sheet.cssRules.length);});
+  const outside=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.numbers :is(h1,h2,strong,b,dd,button,label,a,p)')].filter(item=>{const box=item.getBoundingClientRect();return box.width&&(box.right>innerWidth+1||box.left<-1);}).map(item=>item.className+item.textContent.slice(0,30))]);assert.deepEqual(outside,[0],width+(wide?' with wide letters':'')+' is too narrow');if(wide)continue;
+  await page.locator('.numbers-meaning>summary').click();
+  for(const theme of ['light','dark']){await page.evaluate(theme=>{document.documentElement.dataset.gcTheme=theme;},theme);await accessible(`numbers ${width} ${theme}`);}
+ }
+ await openSetting();await accessible('analytics setting');
+});
 test('the phone layout shows two columns, large targets and the full-screen editor',async()=>{
  await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(varied(20));
  assert.equal(new Set((await boxes()).map(b=>Math.round(b.left))).size,2);

@@ -24,7 +24,8 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 | Tips | Checklist, pin, links and search, each pointing at the real control. Can wait, stop for good and come back. Kept only in this browser | `core/guide.test.ts`, browser tests |
 | Icon | Favicon as ICO and SVG, home-screen icons and a web manifest. Not yet seen on a real phone or in a password manager | Browser test |
 | Accessibility | Full keyboard use, reduced motion and transparency, high contrast, light and dark | WCAG 2.2 AA rule checks in CI, both themes |
-| Privacy | No analytics, tracking or outside requests | The browser tests fail if the page contacts another site |
+| Analytics | Off by default. Daily totals of features used, typical times and kinds of problems, kept in this browser for one year. Never text, names, labels, search words, memo ids or the time of day. Saved as a table, deleted at once, and never part of a backup | `core/analytics.test.ts`, browser tests that nothing is kept before a yes or after a no |
+| Privacy | No ads, tracking or outside requests | The browser tests fail if the page contacts another site |
 
 ## Limits
 

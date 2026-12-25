@@ -6,7 +6,6 @@ None of this exists yet. [FEATURES](FEATURES.md) holds the complete approved sco
 | --- | --- | --- |
 | 2 | The icon on a real phone and in a password manager | Seen on a home screen and fetched by the vault in use |
 | 2 | Install as an app, seen on a real phone and computer | It starts from its own icon and updates without losing a draft |
-| 2 | Optional analytics | Off by default, kept on the device, never containing memo text |
 | 3 | Self-hosted service with sync | Two devices edit offline, reconnect and lose nothing. Conflicts are shown |
 | 3 | Sign-in, API, command line and administration | Every call checks who is asking. Refused calls are tested |
 | 4 | Android app with quick capture, checklist and board widgets | Tested on a real phone, with the same backup format |

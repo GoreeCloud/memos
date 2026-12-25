@@ -22,9 +22,9 @@ function plain(error:unknown):string{
 type RecoveryOptions={
  ready:boolean;busy:boolean;editorOccupied:boolean;selection:MemoSelection[];captureLock:RefObject<boolean>;
  setBusy:(value:boolean)=>void;setReady:(value:boolean)=>void;setMessage:(value:string)=>void;
- refresh:()=>Promise<void>;refreshDrafts:()=>Promise<void>;
+ refresh:()=>Promise<void>;refreshDrafts:()=>Promise<void>;saved:()=>void;failed:()=>void;
 };
-export function useRecovery({ready,busy,editorOccupied,selection,captureLock,setBusy,setReady,setMessage,refresh,refreshDrafts}:RecoveryOptions){
+export function useRecovery({ready,busy,editorOccupied,selection,captureLock,setBusy,setReady,setMessage,refresh,refreshDrafts,saved,failed}:RecoveryOptions){
  const backupReadGeneration=useRef(0);
  const exportPassphrase=useRef<HTMLInputElement>(null),confirmPassphrase=useRef<HTMLInputElement>(null),importPassphrase=useRef<HTMLInputElement>(null);
  const [multipart,setMultipart]=useState<{id:string;parts:RecoveryPart[];manifest:string}|null>(null);
@@ -37,8 +37,8 @@ export function useRecovery({ready,busy,editorOccupied,selection,captureLock,set
    const parts=await storage.exportPartitionedBackup();
    const id=crypto.randomUUID(),manifest=await createRecoveryManifest(id,parts);
    setMultipart({id,parts,manifest});
-   setMessage('The set is ready. Save the list and every part.');
-  }catch(e){setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
+   saved();setMessage('The set is ready. Save the list and every part.');
+  }catch(e){failed();setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
  }
  function downloadManifest(id:string,source:string){
   const url=URL.createObjectURL(new Blob([source],{type:'application/json'})),a=document.createElement('a');
@@ -75,8 +75,8 @@ export function useRecovery({ready,busy,editorOccupied,selection,captureLock,set
    const blob=new Blob([source],{type:'application/json'}),url=URL.createObjectURL(blob),a=document.createElement('a');
    a.href=url;a.download='goreecloud-memos-'+(mode==='all'?'recovery':mode==='selected'?'selected-notes':'saved-drafts')+'.json';
    a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   setMessage(mode==='selected'?'Selected memos saved to a file':mode==='drafts'?'Drafts saved to a file':'Backup saved to a file');
-  }catch(e){setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
+   setMessage(mode==='selected'?'Selected memos saved to a file':mode==='drafts'?'Drafts saved to a file':'Backup saved to a file');saved();
+  }catch(e){failed();setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
  }
  async function prepareEncryptedSet(){
   if(captureLock.current||busy||!ready)return;
@@ -88,8 +88,8 @@ export function useRecovery({ready,busy,editorOccupied,selection,captureLock,set
   try{
    const parts=await storage.exportPartitionedBackup();
    setEncryptedParts(await encryptRecoverySet(crypto.randomUUID(),parts,passphrase));
-   setMessage('The encrypted set is ready. Save every file.');
-  }catch(e){setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
+   saved();setMessage('The encrypted set is ready. Save every file.');
+  }catch(e){failed();setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
  }
  function downloadEncryptedPart(file:EncryptedRecoveryFile){
   const url=URL.createObjectURL(new Blob([file.data],{type:'application/octet-stream'})),a=document.createElement('a');
@@ -122,8 +122,8 @@ export function useRecovery({ready,busy,editorOccupied,selection,captureLock,set
    const source=await storage.exportBackup(),encrypted=await encryptRecovery(source,passphrase);
    const url=URL.createObjectURL(new Blob([encrypted],{type:'application/octet-stream'})),a=document.createElement('a');
    a.href=url;a.download='goreecloud-memos-encrypted.gcmemo';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000);
-   setMessage('Encrypted backup saved. Keep the passphrase somewhere safe.');
-  }catch(e){setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
+   saved();setMessage('Encrypted backup saved. Keep the passphrase somewhere safe.');
+  }catch(e){failed();setMessage(plain(e));}finally{captureLock.current=false;setBusy(false);}
  }
  async function readEncryptedBackup(file:File|undefined){
   if(!file||captureLock.current||busy||!ready||editorOccupied)return;

@@ -7,6 +7,8 @@ import type {Memo} from '../../core/model.ts';
 import {plainNames} from '../../core/names.ts';
 import {nameOf} from './memo-tile.tsx';
 import {build,repository} from './build.ts';
+import {AnalyticsSetting} from './analytics-page.tsx';
+import {useAnalytics} from './analytics.ts';
 import {Icon,type IconName} from './icons.tsx';
 import {BackupPanel,type useRecovery} from './recovery-panel.tsx';
 import {fullDate} from './dates.ts';
@@ -18,6 +20,8 @@ type Props={
  recovery:ReturnType<typeof useRecovery>;ready:boolean;busy:boolean;
  commit:(write:()=>Promise<unknown>,done:string)=>Promise<boolean>;resume:(draft:CaptureCheckpoint)=>void;removeDraft:(draft:CaptureCheckpoint)=>void;
  exportAll:()=>void;showWelcome:()=>void;showTips:()=>void;notify:(message:string)=>void;
+ /** The section to open, when coming back from a page of its own. */
+ opened?:string;
 };
 type Section={id:string;group:string;title:string;icon:IconName;words:string;body:ReactNode};
 export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Ctrl or ⌘ + F','Find in the memo'],['[[','Link another memo'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
@@ -27,7 +31,7 @@ function Choice<T extends string>({label,hint,value,options,onChange}:{label:str
 }
 
 export function Settings(props:Props){
- const {preferences,change,memos,drafts,ready,busy}=props,[query,setQuery]=useState('');
+ const {preferences,change,memos,drafts,ready,busy}=props,[query,setQuery]=useState(''),[opened]=useState(props.opened);
  const memoTitle=(id:string)=>{const found=memos.find(memo=>memo.id===id&&memo.status!=='trashed');return found?nameOf(found):null;};
  const sections:Section[]=[
   {id:'appearance',group:'Look',title:'Appearance',icon:'sun',words:'theme dark light color system',body:<Choice label="Theme" value={preferences.theme} options={[['system','Match device'],['light','Light'],['dark','Dark']]} onChange={theme=>change({theme})}/>},
@@ -39,7 +43,8 @@ export function Settings(props:Props){
   {id:'keep',group:'Your memos',title:'Import from Google Keep',icon:'upload',words:'takeout google keep migrate json',body:<KeepImport {...props}/>},
   {id:'export',group:'Your memos',title:'Export',icon:'download',words:'markdown web page html print zip text other apps leave take out',body:<><p className="soft">Save every memo as Markdown or as one web page, for other apps or for printing. Archived memos come along in their own section. The trash stays out.</p><button type="button" className="button" disabled={!ready||busy||!memos.some(memo=>memo.status!=='trashed')} onClick={props.exportAll}><Icon name="download" size={18}/>Export all memos</button></>},
   {id:'drafts',group:'Your memos',title:'Kept drafts',icon:'edit',words:'draft autosave recover unsaved',body:drafts.length?<ul className="versions">{drafts.map(draft=><li key={draft.id}><div><strong>{draft.draft.title||plainNames(draft.draft.body,memoTitle).slice(0,60)||'Untitled draft'}</strong><p>{fullDate(draft.createdAt)} · {!draft.target?'new memo':checkpointTarget(draft,[...memos]).kind==='conflict'?'the memo has changed since; opens as a new memo':'changes to a memo'}</p></div><span className="row"><button type="button" className="button" disabled={busy} onClick={()=>props.resume(draft)}>Continue</button><button type="button" className="button quiet" disabled={busy} onClick={()=>props.removeDraft(draft)}>Delete</button></span></li>)}</ul>:<p className="soft">No unsaved work. Up to {MAX_DRAFTS} drafts are kept when you leave a memo without saving it.</p>},
-  {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'offline connection internet analytics tracking data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
+  {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'offline connection internet tracking ads data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
+  {id:'analytics',group:'Privacy',title:'Analytics',icon:'chart',words:'statistics numbers count usage telemetry tracking features speed problems consent',body:<AnalyticsSetting notify={props.notify}/>},
   {id:'ai',group:'Privacy',title:'AI',icon:'sparkle',words:'artificial intelligence assistant openrouter goreecloud ai key',body:<p>Memos has no AI features yet, and nothing you write is sent to one. When they arrive they will be optional, off until you connect your own GoreeCloud AI server or OpenRouter key, and every memo feature will keep working without them.</p>},
   {id:'shortcuts',group:'Help',title:'Keyboard shortcuts',icon:'keyboard',words:'keys hotkeys',body:<dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>},
   {id:'help',group:'Help',title:'Help and answers',icon:'help',words:'support faq troubleshooting questions markdown formatting setup introduction tips hints',body:<Help showWelcome={props.showWelcome} showTips={props.showTips}/>},
@@ -48,7 +53,7 @@ export function Settings(props:Props){
  ];
  const q=query.trim().toLowerCase(),shown=sections.filter(s=>!q||(s.title+' '+s.words+' '+s.group).toLowerCase().includes(q)),groups=[...new Set(shown.map(s=>s.group))];
  return <div className="settings"><header className="settings-head"><h1>Settings</h1><label className="search-box small"><Icon name="search" size={18}/><input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event=>setQuery(event.target.value)}/></label></header>
-  {groups.map(group=><section key={group} className="settings-group" aria-label={group}><h2>{group}</h2>{shown.filter(s=>s.group===group).map(s=><details key={s.id} id={'settings-'+s.id} open={!!q||s.id==='appearance'||s.id==='board'||undefined}><summary><Icon name={s.icon}/><span>{s.title}</span><Icon name="chevronDown" size={18}/></summary><div className="details-body">{s.body}</div></details>)}</section>)}
+  {groups.map(group=><section key={group} className="settings-group" aria-label={group}><h2>{group}</h2>{shown.filter(s=>s.group===group).map(s=><details key={s.id} id={'settings-'+s.id} open={!!q||s.id==='appearance'||s.id==='board'||s.id===opened||undefined}><summary><Icon name={s.icon}/><span>{s.title}</span><Icon name="chevronDown" size={18}/></summary><div className="details-body">{s.body}</div></details>)}</section>)}
   {!shown.length&&<p className="soft">No setting matches “{query}”.</p>}</div>;
 }
 
@@ -74,11 +79,11 @@ function KeepImport({memos,commit,busy,ready,notify}:Props){
 }
 
 function Storage({notify}:{notify:(message:string)=>void}){
- const {copy}=useOffline();
+ const {copy}=useOffline(),{consent}=useAnalytics();
  const offline={ready:'Memos opens without a connection in this browser.',saving:'Memos is getting ready to open without a connection.',failed:'Memos could not get ready to open without a connection. It tries again the next time you open it.',unavailable:'Memos needs a connection to open here. This browser, or the way the page was opened, does not allow keeping a copy.'}[copy];
  const [persisted,setPersisted]=useState<boolean|null>(null),[used,setUsed]=useState('');
  useMemo(()=>{void navigator.storage?.persisted?.().then(setPersisted,()=>{});void navigator.storage?.estimate?.().then(({usage})=>usage!==undefined&&setUsed(usage<1_048_576?Math.max(1,Math.round(usage/1024))+' KB':(usage/1_048_576).toFixed(1)+' MB'),()=>{});},[]);
- return <><ul className="facts"><li><Icon name="check" size={18}/>Memos are kept in this browser on this device{used&&`, using ${used}`}. They are not on a server and do not sync yet.</li><li><Icon name={copy==='ready'?'check':copy==='saving'?'clock':'alert'} size={18}/>{offline}</li><li><Icon name="check" size={18}/>The app cannot contact other sites. Released builds tell the browser to block it.</li><li><Icon name="check" size={18}/>There are no analytics, ads or tracking, so there is nothing to turn off.</li><li><Icon name="alert" size={18}/>Memos in this browser are not encrypted. Anyone who can use this browser profile can read them.</li></ul>
+ return <><ul className="facts"><li><Icon name="check" size={18}/>Memos are kept in this browser on this device{used&&`, using ${used}`}. They are not on a server and do not sync yet.</li><li><Icon name={copy==='ready'?'check':copy==='saving'?'clock':'alert'} size={18}/>{offline}</li><li><Icon name="check" size={18}/>The app cannot contact other sites. Released builds tell the browser to block it.</li><li><Icon name="check" size={18}/>There are no ads and no tracking. Analytics are {consent.on?'on, because you turned them on, and stay in this browser':'off until you turn them on, and would stay in this browser'}.</li><li><Icon name="alert" size={18}/>Memos in this browser are not encrypted. Anyone who can use this browser profile can read them.</li></ul>
   <div className="setting switch"><span>{persisted?'The browser has promised not to clear your memos to save space.':'The browser may clear stored data when the device runs low on space.'}</span>{!persisted&&navigator.storage?.persist&&<button type="button" className="button" onClick={async()=>{const kept=await navigator.storage.persist();setPersisted(kept);notify(kept?'Storage is now protected':'The browser declined. Keep a backup file.');}}>Protect storage</button>}</div></>;
 }
 

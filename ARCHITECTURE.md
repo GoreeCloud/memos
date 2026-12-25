@@ -38,6 +38,8 @@ The app runs entirely in the browser. There is no server.
 
 IndexedDB database `goreecloud-memos-development`, version 3: `memos` by `id`, `history` by `id` and `revision`, `drafts` by `id`. Preferences are one validated entry in local storage.
 
+Analytics are kept apart from the memos, so no backup can carry them: one entry in local storage for the consent, and one per day with totals. The consent is read again for every number, so a no in one tab stops all of them. Fields that are not known are dropped when a day is read. `core/analytics.ts` holds the rules.
+
 ## Later
 
 A self-hosted service with its own versioned API, PostgreSQL, and sign-in through GoreeCloud Identity. The device copy stays complete, and the network only carries changes.
