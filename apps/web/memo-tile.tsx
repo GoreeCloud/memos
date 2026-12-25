@@ -13,7 +13,9 @@ export type TileActions={
 };
 type Props={memo:Memo;query:string;selected:boolean;selecting:boolean;lines:number|null;tickedLast:boolean;actions:TileActions};
 export const MAX_TILE_ITEMS=8;
-export const nameOf=(memo:Pick<Memo,'title'|'body'|'items'>)=>memo.title||memo.body.replace(/\[\[memo:[^\]]*\]\]/g,'').replace(/[#*_~`>]/g,'').trim().split('\n')[0].slice(0,60)||memo.items.find(i=>i.text)?.text.replace(/\[\[memo:[^\]]*\]\]/g,'').trim().slice(0,60)||'Untitled memo';
+const named=(memo:Pick<Memo,'title'|'body'|'items'>)=>memo.title||memo.body.replace(/\[\[memo:[^\]]*\]\]/g,'').replace(/[#*_~`>]/g,'').trim().split('\n')[0].slice(0,60)||memo.items.find(i=>i.text)?.text.replace(/\[\[memo:[^\]]*\]\]/g,'').trim().slice(0,60)||'Untitled memo';
+const names=new WeakMap<object,string>();
+export function nameOf(memo:Pick<Memo,'title'|'body'|'items'>):string{let name=names.get(memo);if(name===undefined)names.set(memo,name=named(memo));return name;}
 // A link cut in half would show its code.
 const beginning=(body:string,length:number)=>body.length<=length?body:body.slice(0,length).replace(/\[\[memo:[^\]]*\]?$/,'');
 // A short thought on its own reads better large, and gives the board its rhythm.

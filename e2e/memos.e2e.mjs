@@ -159,6 +159,32 @@ test('two tabs cannot overwrite each other',async()=>{
  await page.getByRole('button',{name:'Save as a new memo'}).click();await toast('Saved');
  assert.equal(await page.locator('.tile').count(),2);
 });
+const board=()=>page.evaluate(()=>JSON.stringify([[...document.querySelectorAll('.board .slot')].filter(slot=>{const box=slot.getBoundingClientRect();return box.bottom>0&&box.top<innerHeight;}).map(slot=>[slot.getAttribute('aria-posinset'),slot.getAttribute('aria-setsize'),slot.style.transform,slot.textContent]),[...document.querySelectorAll('.rail a')].map(link=>link.textContent)]));
+test('after many changes the board is exactly what a fresh start shows, without reading all memos again',async()=>{
+ await fill(varied(30).map((m,i)=>({...m,labels:i%2?['Home']:['Work'],pinned:i%11===0})));await page.evaluate(()=>{window.reads=0;const all=IDBObjectStore.prototype.getAll;IDBObjectStore.prototype.getAll=function(...input){if(this.name==='memos')window.reads++;return all.apply(this,input);};});
+ await page.getByRole('button',{name:'Pin: Memo 3',exact:true}).click();await toast('Pinned');await page.getByRole('button',{name:'Unpin: Memo 0',exact:true}).click();await toast('Unpinned');
+ await openMemo('Memo 5');await page.getByRole('textbox',{name:'Memo'}).fill('Changed words');await page.getByRole('button',{name:'Done'}).click();await toast('Saved');await write('Brand new','First');
+ await tile('Memo 7').hover();await page.getByRole('button',{name:'Archive: Memo 7',exact:true}).click();await toast('Archived');await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await tile('Memo 9').hover();await page.getByRole('button',{name:'Archive: Memo 9',exact:true}).click();await toast('Archived');
+ for(const name of [/^(Open|Select): Memo 1$/,/^(Open|Select): Memo 2$/])await page.getByRole('button',{name}).click({modifiers:['Control'],position:{x:24,y:24}});await page.getByRole('button',{name:'Move to trash'}).click();await toast('2 memos moved to the trash');
+ await tile('Memo 4').getByRole('checkbox').first().click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.reads),0,'a change read every memo again');
+ const look=async()=>{const seen=[];for(const end of [0,1e6]){await page.evaluate(y=>scrollTo(0,y),end);await page.waitForTimeout(500);seen.push(await board());}return seen;};
+ const before=await look();assert.ok(JSON.parse(before[0])[0].length>8);await page.reload();await page.locator('.tile').first().waitFor();await page.waitForTimeout(500);assert.deepEqual(await look(),before);
+});
+test('another open tab shows a change by itself',async()=>{
+ await fill([memo(1,{body:'first'}),memo(2)]);const other=await context.newPage();await other.goto(origin);await other.getByText('first').waitFor();
+ await openMemo('Memo 1');await page.getByRole('textbox',{name:'Memo'}).fill('second');await page.getByRole('button',{name:'Done'}).click();await other.getByText('second').waitFor();
+ await other.getByRole('button',{name:'Pin: Memo 2'}).click();await page.getByRole('button',{name:'Unpin: Memo 2'}).waitFor();
+ await openMemo('Memo 1');await page.getByRole('textbox',{name:'Memo'}).fill('kept');await other.getByRole('button',{name:'Pin: Memo 1'}).click();await page.waitForTimeout(300);assert.equal(await page.getByRole('textbox',{name:'Memo'}).inputValue(),'kept','writing was replaced');await other.close();
+});
+test('a save during a slow full read is not hidden by the older read',async()=>{
+ await fill([memo(1,{body:'first'}),memo(2),memo(3)]);
+ await page.evaluate(()=>{const open=IDBDatabase.prototype.transaction;IDBDatabase.prototype.transaction=function(names,mode,...rest){const tx=open.call(this,names,mode,...rest);if(names==='memos'&&mode==='readonly')Object.defineProperty(tx,'oncomplete',{set(run){tx.addEventListener('complete',()=>setTimeout(run,700));}});return tx;};});
+ const again=()=>page.evaluate(()=>window.dispatchEvent(new StorageEvent('storage',{key:'goreecloud-memos-changed',newValue:'x'})));
+ await again();await page.getByRole('button',{name:'Pin: Memo 2',exact:true}).click();await page.getByRole('button',{name:'Unpin: Memo 2',exact:true}).waitFor();
+ await page.waitForTimeout(1800);assert.equal(await page.getByRole('button',{name:'Unpin: Memo 2',exact:true}).count(),1,'the pin was hidden');
+ await openMemo('Memo 1');await page.getByRole('textbox',{name:'Memo'}).fill('second');await again();await page.getByRole('button',{name:'Done'}).click();await toast('Saved');await tile('Memo 1').getByText('second').waitFor();
+ await page.waitForTimeout(1800);assert.equal(await tile('Memo 1').getByText('second').count(),1,'the save was hidden');
+});
 test('archive can be undone, and the trash deletes for good only after a question',async()=>{
  await fill([memo(1),memo(2)]);
  await tile('Memo 1').hover();await tile('Memo 1').getByRole('button',{name:'Archive: Memo 1'}).click();await toast('Archived');

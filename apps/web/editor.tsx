@@ -41,12 +41,15 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
 
  // The draft holds the codes that links are stored with. Everything on screen shows names.
  const known=useMemo(()=>{
-  const byName=new Map<string,string[]>();
-  for(const other of graph.visible.values())if(other.id!==start.memo?.id){const name=linkName(nameOf(other));byName.set(name,[...(byName.get(name)??[]),other.id]);}
-  return {graph,byName};
+  // Only needed once somebody types a name between brackets.
+  let byName:Map<string,string[]>|undefined;
+  return {graph,named(name:string){
+   if(!byName){byName=new Map();for(const other of graph.visible.values())if(other.id!==start.memo?.id){const title=linkName(nameOf(other)),same=byName.get(title);if(same)same.push(other.id);else byName.set(title,[other.id]);}}
+   return byName.get(name)??[];
+  }};
  },[graph,start.memo?.id]);
  const latest=useRef(known);latest.current=known;
- const [names]=useState(()=>new LinkNames(id=>{const found=latest.current.graph.visible.get(id);return found?nameOf(found):null;},name=>latest.current.byName.get(name)??[]));
+ const [names]=useState(()=>new LinkNames(id=>{const found=latest.current.graph.visible.get(id);return found?nameOf(found):null;},name=>latest.current.named(name)));
  const shown=useMemo(()=>names.toNames(draft.body),[names,draft.body]),links=useMemo(()=>names.links(shown),[names,shown]);
  const caret=useRef<[number,number]|null>(null);
  function write(node:HTMLTextAreaElement){

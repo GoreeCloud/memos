@@ -8,20 +8,30 @@ type Props={memos:readonly Memo[];label:string;minTile:(width:number)=>number;la
 export function MasonryBoard({memos,label,minTile,layoutKey,estimate,render}:Props){
  const board=useRef<HTMLDivElement>(null);
  const heights=useRef(new Map<string,number>()),remembered=useRef({key:'',columns:new Map<string,number>()});
- const [width,setWidth]=useState(0),[range,setRange]=useState({from:-OVERSCAN,to:2_000}),[,measuredAgain]=useState(0),[settled,setSettled]=useState(false);
+ const [width,setWidth]=useState(0),[range,setRange]=useState({from:-OVERSCAN,to:2_000}),[measured,measuredAgain]=useState(0),[settled,setSettled]=useState(false);
  const GAP=width<560?10:16,columns=columnCount(width,minTile(width),GAP),tile=tileWidth(width,columns,GAP);
  const measureKey=layoutKey+'|'+Math.round(tile),lastMeasureKey=useRef(measureKey);
  if(lastMeasureKey.current!==measureKey){lastMeasureKey.current=measureKey;heights.current=new Map();}
 
- const {byId,position,ids,joined}=useMemo(()=>{
-  const ids=memos.map(memo=>memo.id);
-  return {ids,joined:ids.join(),byId:new Map(memos.map(memo=>[memo.id,memo])),position:new Map(ids.map((id,i)=>[id,i+1]))};
- },[memos]);
- const orderKey=measureKey+'|'+columns+'|'+joined;
- if(remembered.current.key!==orderKey)remembered.current={key:orderKey,columns:new Map()};
- const layout=placeTiles(ids,heights.current,id=>estimate(byId.get(id)!,tile),columns,GAP,remembered.current.columns);
- remembered.current.columns=layout.columns;
- const shown=width?tilesInView(layout.tiles,range.from,range.to):[];
+ // Guesses are kept per memo. Only a memo that changed is looked at again.
+ const guesses=useRef({key:'',heights:new WeakMap<Memo,number>()}),order=useRef({memos,ids:[] as string[],version:0});
+ if(guesses.current.key!==measureKey)guesses.current={key:measureKey,heights:new WeakMap()};
+ if(order.current.memos!==memos||!order.current.version){
+  const before=order.current.ids,ids=memos.map(memo=>memo.id),same=before.length===ids.length&&ids.every((id,i)=>id===before[i]);
+  order.current={memos,ids:same?before:ids,version:order.current.version+(same&&order.current.version?0:1)};
+ }
+ const orderKey=measureKey+'|'+columns+'|'+order.current.version;
+ const guessed=useMemo(()=>{
+  const known=guesses.current.heights,all=new Float64Array(memos.length);
+  for(let i=0;i<memos.length;i++){let height=known.get(memos[i]);if(height===undefined)known.set(memos[i],height=estimate(memos[i],tile));all[i]=height;}
+  return all;
+ },[memos,measureKey]);
+ const layout=useMemo(()=>{
+  if(remembered.current.key!==orderKey)remembered.current={key:orderKey,columns:new Map()};
+  const placed=placeTiles(order.current.ids,heights.current,(_,index)=>guessed[index],columns,GAP,remembered.current.columns);
+  remembered.current.columns=placed.columns;return placed;
+ },[guessed,orderKey,tile,GAP,measured]);
+ const shown=width?tilesInView(layout,range.from,range.to):[];
 
  const measure=useCallback((nodes:Iterable<HTMLElement>)=>{
   let changed=false;
@@ -66,7 +76,7 @@ export function MasonryBoard({memos,label,minTile,layoutKey,estimate,render}:Pro
 
  return <div ref={board} className="board" role="list" aria-label={label} data-settled={settled} style={{height:layout.height}}>
   {shown.map(place=><div key={place.id} role="listitem" data-tile={place.id} className="slot"
-   aria-setsize={memos.length} aria-posinset={position.get(place.id)}
-   style={{width:tile,transform:`translate(${Math.round(place.column*(tile+GAP))}px, ${Math.round(place.top)}px)`}}>{render(byId.get(place.id)!)}</div>)}
+   aria-setsize={memos.length} aria-posinset={place.index+1}
+   style={{width:tile,transform:`translate(${Math.round(place.column*(tile+GAP))}px, ${Math.round(place.top)}px)`}}>{render(memos[place.index])}</div>)}
  </div>;
 }
