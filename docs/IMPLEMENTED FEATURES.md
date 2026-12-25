@@ -5,6 +5,7 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 | Capability | What works | Checked by |
 | --- | --- | --- |
 | Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
+| Offline | Opens and saves without a connection after one visit. New versions wait for the person, damaged ones are refused | `e2e/offline.e2e.mjs`, with the server switched off |
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
 | Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, six colors | Browser tests |
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
@@ -27,5 +28,5 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 - Automatic checks find only part of accessibility problems. No screen reader, real phone, Firefox or Safari has been tried.
 - The Keep import was tested with made-up files in Google's format, not with a real export. Pictures, drawings, recordings, reminders and people are not imported.
 - Links between memos show as `[[memo:…]]` while editing.
-- The app does not open offline after the tab is closed, because it has no service worker yet.
+- Offline opening needs HTTPS and a host that does not alter the files. It has been tested in Chrome only.
 - Search in memory was measured in December at 13 ms for targeted and 18 ms for broad queries (95th percentile, 50,000 made-up memos, Node.js). Save and search times in a browser have not been measured.

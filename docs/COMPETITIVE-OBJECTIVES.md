@@ -9,7 +9,7 @@ Reviewed on December 25, 2026. Reviews and issue lists are leads, not proof of a
 | Google Keep | [No import or export in the app, and limited formatting](https://www.capterra.com/p/233847/Google-Keep/reviews/) | Backup, Keep import, Markdown | Works |
 | Google Keep | [Search opens a note without showing the match](https://9to5google.com/2024/11/09/google-keep-features/) | Matches are highlighted on the board | Works. Finding inside an open memo is planned |
 | Google Keep | [Place reminders lost in the move to Google Tasks](https://android.gadgethacks.com/news/google-keep-loses-key-reminder-features-in-tasks-migration/) | Reminders owned by Memos | Planned |
-| Use Memos | [Offline use named as a roadmap item](https://www.github.com/usememos/memos/discussions/2064) | Local first, sync second | Local works. Offline opening is planned |
+| Use Memos | [Offline use named as a roadmap item](https://www.github.com/usememos/memos/discussions/2064) | Local first, sync second | Works, tested in Chrome |
 | Use Memos | [Requests to turn off collapsed memos](https://git.tdem.in/usememos/memos/issues) | The reader chooses how much to show | Works |
 | Use Memos | [Slow queries reported](https://WWW.GITHUB.COM/usememos/memos/issues) | 50,000 memos, search within 200 ms | Met in memory, not measured in a browser |
 

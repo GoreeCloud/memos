@@ -11,6 +11,7 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 ## What it does
 
 - **A board that stays put.** Memos of any height pack into two to eight columns, with two on a phone. Ticking an item or changing a color never moves a memo to another column.
+- **Works without a connection.** After the first visit the board opens offline. A new version waits until you ask for it.
 - **Quick capture.** Press `C`, or paste onto the board. Unfinished writing is kept as a draft if the tab closes.
 - **Formatting and checklists.** Markdown for headings, lists, quotes, code, links, bold, italic and strikethrough. Text turns into a checklist and back.
 - **Finding things.** Search with highlighted matches, labels, pins, colors, archive and trash.
@@ -43,6 +44,8 @@ npx vite preview
 | Types | `npm run check` |
 | Browser and accessibility tests, after a build, with Chrome installed | `npm run e2e` |
 
+Offline opening needs HTTPS, or `localhost`, and a built app. The development server leaves it off.
+
 Set `CHROME_PATH` to use another Chromium, and `MEMOS_SHOTS` to a folder to keep screenshots.
 
 ## How it is built
@@ -50,7 +53,8 @@ Set `CHROME_PATH` to use another Chromium, and `MEMOS_SHOTS` to a folder to keep
 React and TypeScript on [GoreeCloud UI](https://github.com/GoreeCloud/gc-ui), with IndexedDB for storage. [Architecture](ARCHITECTURE.md) explains the parts, and [security](SECURITY.md) the limits.
 
 - `core/` holds the rules: memos, masonry, Markdown, links, drafts, backups and imports. It has no interface code.
-- `apps/web/` holds the web app.
+- `apps/web/` holds the web app, with the service worker that keeps it available offline.
+- `scripts/` holds the build step that lists and hashes the files for it.
 - `e2e/` holds the browser tests.
 
 ## License and credits

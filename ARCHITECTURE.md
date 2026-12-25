@@ -14,6 +14,8 @@ The app runs entirely in the browser. There is no server.
 | `core/links.ts`, `core/bulk.ts`, `core/board.ts`, `core/capture.ts` | Links, group changes, pinned groups and drafts |
 | `core/recovery*.ts`, `core/partition.ts`, `core/encrypted-*.ts` | Backup formats |
 | `apps/web/store.ts` | The only code that writes to IndexedDB |
+| `apps/web/service-worker.js`, `scripts/offline.js` | The copy of the app that opens offline |
+| `apps/web/offline.ts` | Tells the interface about that copy and about new versions |
 | `apps/web/*.tsx` | Interface |
 
 ## Decisions
@@ -25,6 +27,10 @@ The app runs entirely in the browser. There is no server.
 **Every write is one transaction with a revision check.** A memo and its history row are saved together. A change based on an old revision is refused, and the editor offers to save the text as a new memo. Changes in one tab run one after another.
 
 **Memo text stays data.** The Markdown reader returns a small tree and React draws it as text. Glyphs are the only markup inserted directly, and they are constants.
+
+**Offline means a complete, checked copy.** The build lists every file with its SHA-256 hash. The service worker fetches them all and keeps them only if every hash matches. If one file is missing or different, the update is dropped and the version in use carries on. The worker answers only for those files, and it never sees a memo.
+
+**A new version waits.** It starts when the person presses Reload. Other open tabs keep running with whatever is being written in them, and say that they can be reloaded. Going back to an earlier version works the same way as going forward. A host must deliver the files unchanged, because an altered page does not match its hash and then offline opening stays off.
 
 **Discrete memos on an open canvas.** Each tile is one memo that can be opened, moved and filed. That is the documented reason for separate surfaces under the content-first design rule. Navigation and settings do not use cards.
 

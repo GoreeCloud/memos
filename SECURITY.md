@@ -5,6 +5,7 @@ Memos is development software. Report problems through GitHub issues without pri
 ## Protections in place
 
 - **No way out for memo text.** The built page carries a content policy that allows only its own files and blocks every connection. The development server is exempt, because it needs one.
+- **The offline copy is checked.** Every file must match the hash from the build before it is kept, and the copy can hold nothing but the app's own files. The service worker sees no memo. It runs outside the page policy, so it is kept short, makes requests only for those files, and is covered by tests.
 - **Text cannot become code.** Memo text is never inserted as HTML. Only `http`, `https`, `mailto` and `tel` links without embedded credentials are clickable, and they open without a referrer.
 - **Changes cannot silently overwrite each other.** Every write checks the revision it was based on and saves the memo with its history in one transaction.
 - **Imports and restores are checked first.** Files are limited in size, read as strict UTF-8 and validated in full. A restore only adds memos and undoes itself if anything fails.

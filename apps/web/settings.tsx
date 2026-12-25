@@ -8,6 +8,7 @@ import {build,repository} from './build.ts';
 import {Icon,type IconName} from './icons.tsx';
 import {BackupPanel,type useRecovery} from './recovery-panel.tsx';
 import {fullDate} from './dates.ts';
+import {checkForUpdate,openNewVersion,useOffline} from './offline.ts';
 import * as storage from './store.ts';
 
 type Props={
@@ -34,12 +35,12 @@ export function Settings(props:Props){
   {id:'backup',group:'Your memos',title:'Backup and restore',icon:'shield',words:'export import recovery encrypted passphrase download json file set parts',body:<BackupPanel recovery={props.recovery} ready={ready} busy={busy}/>},
   {id:'keep',group:'Your memos',title:'Import from Google Keep',icon:'upload',words:'takeout google keep migrate json',body:<KeepImport {...props}/>},
   {id:'drafts',group:'Your memos',title:'Kept drafts',icon:'edit',words:'draft autosave recover unsaved',body:drafts.length?<ul className="versions">{drafts.map(draft=><li key={draft.id}><div><strong>{draft.draft.title||draft.draft.body.slice(0,60)||'Untitled draft'}</strong><p>{fullDate(draft.createdAt)} · {!draft.target?'new memo':checkpointTarget(draft,[...memos]).kind==='conflict'?'the memo has changed since; opens as a new memo':'changes to a memo'}</p></div><span className="row"><button type="button" className="button" disabled={busy} onClick={()=>props.resume(draft)}>Continue</button><button type="button" className="button quiet" disabled={busy} onClick={()=>props.removeDraft(draft)}>Delete</button></span></li>)}</ul>:<p className="soft">No unsaved work. Up to {MAX_DRAFTS} drafts are kept when you leave a memo without saving it.</p>},
-  {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'analytics tracking data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
+  {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'offline connection internet analytics tracking data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
   {id:'ai',group:'Privacy',title:'AI',icon:'sparkle',words:'artificial intelligence assistant openrouter goreecloud ai key',body:<p>Memos has no AI features yet, and nothing you write is sent to one. When they arrive they will be optional, off until you connect your own GoreeCloud AI server or OpenRouter key, and every memo feature will keep working without them.</p>},
   {id:'shortcuts',group:'Help',title:'Keyboard shortcuts',icon:'keyboard',words:'keys hotkeys',body:<dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>},
   {id:'help',group:'Help',title:'Help and answers',icon:'help',words:'support faq troubleshooting questions markdown formatting setup tips',body:<Help showWelcome={props.showWelcome}/>},
   {id:'feedback',group:'Help',title:'Report a problem or suggest a feature',icon:'info',words:'bug report feature request feedback issue github contact',body:<><p>Reports are public on GitHub. Please leave out anything private from your memos.</p><div className="row"><a className="button" href={repository+'/issues/new?title=Bug%3A%20'} target="_blank" rel="noopener noreferrer">Report a problem<Icon name="external" size={16}/></a><a className="button" href={repository+'/issues/new?title=Idea%3A%20'} target="_blank" rel="noopener noreferrer">Suggest a feature<Icon name="external" size={16}/></a></div></>},
-  {id:'about',group:'Help',title:'About',icon:'memo',words:'version build channel date revision license changelog known issues acknowledgments github source updates',body:<About/>},
+  {id:'about',group:'Help',title:'About',icon:'memo',words:'version build channel date revision license changelog known issues acknowledgments github source updates',body:<About notify={props.notify}/>},
  ];
  const q=query.trim().toLowerCase(),shown=sections.filter(s=>!q||(s.title+' '+s.words+' '+s.group).toLowerCase().includes(q)),groups=[...new Set(shown.map(s=>s.group))];
  return <div className="settings"><header className="settings-head"><h1>Settings</h1><label className="search-box small"><Icon name="search" size={18}/><input type="search" aria-label="Search settings" placeholder="Search settings" value={query} onChange={event=>setQuery(event.target.value)}/></label></header>
@@ -69,9 +70,11 @@ function KeepImport({memos,commit,busy,ready,notify}:Props){
 }
 
 function Storage({notify}:{notify:(message:string)=>void}){
+ const {copy}=useOffline();
+ const offline={ready:'Memos opens without a connection in this browser.',saving:'Memos is getting ready to open without a connection.',failed:'Memos could not get ready to open without a connection. It tries again the next time you open it.',unavailable:'Memos needs a connection to open here. This browser, or the way the page was opened, does not allow keeping a copy.'}[copy];
  const [persisted,setPersisted]=useState<boolean|null>(null),[used,setUsed]=useState('');
  useMemo(()=>{void navigator.storage?.persisted?.().then(setPersisted,()=>{});void navigator.storage?.estimate?.().then(({usage})=>usage!==undefined&&setUsed(usage<1_048_576?Math.max(1,Math.round(usage/1024))+' KB':(usage/1_048_576).toFixed(1)+' MB'),()=>{});},[]);
- return <><ul className="facts"><li><Icon name="check" size={18}/>Memos are kept in this browser on this device{used&&`, using ${used}`}. They are not on a server and do not sync yet.</li><li><Icon name="check" size={18}/>The app cannot contact other sites. Released builds tell the browser to block it.</li><li><Icon name="check" size={18}/>There are no analytics, ads or tracking, so there is nothing to turn off.</li><li><Icon name="alert" size={18}/>Memos in this browser are not encrypted. Anyone who can use this browser profile can read them.</li></ul>
+ return <><ul className="facts"><li><Icon name="check" size={18}/>Memos are kept in this browser on this device{used&&`, using ${used}`}. They are not on a server and do not sync yet.</li><li><Icon name={copy==='ready'?'check':copy==='saving'?'clock':'alert'} size={18}/>{offline}</li><li><Icon name="check" size={18}/>The app cannot contact other sites. Released builds tell the browser to block it.</li><li><Icon name="check" size={18}/>There are no analytics, ads or tracking, so there is nothing to turn off.</li><li><Icon name="alert" size={18}/>Memos in this browser are not encrypted. Anyone who can use this browser profile can read them.</li></ul>
   <div className="setting switch"><span>{persisted?'The browser has promised not to clear your memos to save space.':'The browser may clear stored data when the device runs low on space.'}</span>{!persisted&&navigator.storage?.persist&&<button type="button" className="button" onClick={async()=>{const kept=await navigator.storage.persist();setPersisted(kept);notify(kept?'Storage is now protected':'The browser declined. Keep a backup file.');}}>Protect storage</button>}</div></>;
 }
 
@@ -80,6 +83,7 @@ function Help({showWelcome}:{showWelcome:()=>void}){
   ['Where did my memo go?','Check the archive and the trash, then search. Search looks through titles, text, checklists and labels in the view you are in. If you closed the tab while writing, look in Kept drafts.'],
   ['How do I format text?',<>Use the buttons in the editor or type Markdown: <code>**bold**</code>, <code>*italic*</code>, <code>~~struck~~</code>, <code>`code`</code>, <code># Heading</code>, <code>- list</code> and <code>&gt; quote</code>.</>],
   ['Can I get an earlier version back?','Yes. Open the memo, choose Version history and restore the version you want. The current one is kept too.'],
+  ['Can I use Memos without a connection?','Yes. After the first visit the app is kept in this browser, and Settings, Privacy and storage says when it is ready. Memos never needed a connection to save.'],
   ['Why do I not see my memos on another device?','Memos does not sync yet. Make a backup here and restore it in the other browser.'],
   ['What happens if I clear my browser data?','Your memos are removed with it. Keep a backup file, ideally an encrypted one.'],
   ['It says the memo was changed in another tab.','Two tabs edited the same memo. Your text stays in the editor, and you can save it as a new memo so that neither is lost.'],
@@ -87,11 +91,17 @@ function Help({showWelcome}:{showWelcome:()=>void}){
  return <>{answers.map(([question,answer])=><details key={question} className="answer"><summary>{question}</summary><p>{answer}</p></details>)}<button type="button" className="button" onClick={showWelcome}>Show the introduction again</button></>;
 }
 
-function About(){
+function About({notify}:{notify:(message:string)=>void}){
+ const {copy,newVersion}=useOffline(),[checking,setChecking]=useState(false);
+ async function check(){
+  setChecking(true);const found=await checkForUpdate();setChecking(false);
+  if(found!=='new')notify(found==='current'?'You have the newest version':'Memos could not check for a new version. Try again when you are online.');
+ }
  const link=(path:string,label:string)=><a href={repository+path} target="_blank" rel="noopener noreferrer">{label}</a>;
  return <><div className="about-head"><img src="./favicon.svg" width="64" height="64" alt=""/><div><p className="about-name">GoreeCloud Memos</p><p className="soft">Capture everything. Remember effortlessly.</p></div></div>
   <dl className="facts-table"><div><dt>Version</dt><dd>{build.version}</dd></div><div><dt>Channel</dt><dd>{build.channel}</dd></div><div><dt>Build</dt><dd>{build.revision}</dd></div>{build.date&&<div><dt>Built</dt><dd>{build.date}</dd></div>}<div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
   <p>This is a development version. It has not been released.</p>
+  {newVersion?<div className="row"><strong>A new version is ready.</strong><button type="button" className="button primary" onClick={openNewVersion}>Reload</button></div>:copy==='ready'&&<button type="button" className="button" disabled={checking} onClick={()=>void check()}>{checking?'Checking…':'Check for a new version'}</button>}
   <p className="link-row">{link('','Source on GitHub')}{link('/blob/main/docs/CHANGELOGS.md','Changes')}{link('/issues','Known issues')}{link('/releases','Updates')}{link('/blob/main/LICENSE','License')}</p>
   <p className="soft">Built with React (MIT) and GoreeCloud UI (MIT). Google Keep and Use Memos inspired features. No code or artwork from either is included, and Memos is not connected with them.</p></>;
 }
