@@ -55,8 +55,9 @@ async function fill(memos){
 const memo=(n,extra={})=>({id:'m-'+n,title:'Memo '+n,body:'',labels:[],items:[],color:'neutral',pinned:false,status:'active',revision:1,updatedAt:new Date(Date.UTC(2026,10,1)-n*60_000).toISOString(),...extra});
 const varied=count=>Array.from({length:count},(_,i)=>memo(i,{color:['neutral','iris','moss','sand','sky','rose'][i%6],body:'Words that fill a line. '.repeat(1+(i*7)%14),items:i%4?[]:Array.from({length:1+i%5},(_,j)=>({id:'i'+j,text:'Item '+j,done:j===0}))}));
 const boxes=()=>page.locator('[data-tile]').evaluateAll(nodes=>nodes.map(node=>{const {left,top,width,height}=node.getBoundingClientRect();return {id:node.dataset.tile,left,top,right:left+width,bottom:top+height};}));
-// Memos slide to their places. How long that takes depends on the browser and the computer.
-const still=async()=>{let before='';for(let i=0;i<60;i++){await page.waitForTimeout(150);const now=JSON.stringify(await boxes());if(now===before&&now!=='[]')return;before=now;}throw Error('the board never came to rest');};
+// Memos slide to their places. How long that takes depends on the browser and the computer, and WebKit
+// reports the old places until the slide is over. So the browser is asked whether anything still moves.
+const still=async()=>{let before='';for(let i=0;i<80;i++){await page.waitForTimeout(120);const now=await page.evaluate(()=>[...document.querySelectorAll('.slot')].some(slot=>slot.getAnimations().length)?'':'at rest')&&JSON.stringify(await boxes());if(now&&now===before&&now!=='[]')return;before=now;}throw Error('the board never came to rest');};
 // The columns together fill the board of this window, so the new width has been applied.
 const fitted=width=>page.waitForFunction(width=>{const board=document.querySelector('.board'),slots=[...board.children],columns=new Set(slots.map(slot=>slot.style.transform.split('px')[0])).size,gap=board.clientWidth<560?10:16;return innerWidth===width&&Math.abs(columns*parseFloat(slots[0].style.width)+(columns-1)*gap-board.clientWidth)<2;},width);
 const tile=name=>page.getByRole('article').filter({has:page.getByRole('button',{name:'Open: '+name,exact:true})});
