@@ -89,7 +89,7 @@ function Help({showWelcome}:{showWelcome:()=>void}){
 
 function About(){
  const link=(path:string,label:string)=><a href={repository+path} target="_blank" rel="noopener noreferrer">{label}</a>;
- return <><p className="about-name">GoreeCloud Memos</p><p className="soft">Capture everything. Remember effortlessly.</p>
+ return <><div className="about-head"><img src="./favicon.svg" width="64" height="64" alt=""/><div><p className="about-name">GoreeCloud Memos</p><p className="soft">Capture everything. Remember effortlessly.</p></div></div>
   <dl className="facts-table"><div><dt>Version</dt><dd>{build.version}</dd></div><div><dt>Channel</dt><dd>{build.channel}</dd></div><div><dt>Build</dt><dd>{build.revision}</dd></div>{build.date&&<div><dt>Built</dt><dd>{build.date}</dd></div>}<div><dt>License</dt><dd>Apache-2.0</dd></div></dl>
   <p>This is a development version. It has not been released.</p>
   <p className="link-row">{link('','Source on GitHub')}{link('/blob/main/docs/CHANGELOGS.md','Changes')}{link('/issues','Known issues')}{link('/releases','Updates')}{link('/blob/main/LICENSE','License')}</p>

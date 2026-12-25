@@ -8,7 +8,7 @@ const build={version,revision:git('rev-parse','--short=12','HEAD')||'unknown',da
 
 // The built page may load only its own files and may not open any connection, so memo
 // text has no way out of the browser. The development server needs a socket, so it is exempt.
-const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'";
+const policy="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' data: blob:; font-src 'self'; manifest-src 'self'; connect-src 'none'; form-action 'none'; base-uri 'none'";
 const lockdown={name:'memos-content-policy',apply:'build',transformIndexHtml:()=>[{tag:'meta',attrs:{'http-equiv':'Content-Security-Policy',content:policy},injectTo:'head-prepend'}]};
 
 export default defineConfig({base:'./',define:{__MEMOS_BUILD__:JSON.stringify(build)},plugins:[lockdown]});

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="GoreeCloud Memos">
+  <rect width="512" height="512" rx="118" fill="#FFC21A"/>
+  <rect x="84" y="330" width="160" height="98" rx="34" fill="#1FA37A"/>
+  <rect x="268" y="84" width="160" height="98" rx="34" fill="#2F6FDB"/>
+  <rect x="84" y="112" width="160" height="196" rx="38" fill="#FFFFFF"/>
+  <path d="M306 204h84a38 38 0 0 1 38 38v106l-80 80h-42a38 38 0 0 1-38-38V242a38 38 0 0 1 38-38z" fill="#FFFFFF"/>
+  <path d="M428 348h-44a36 36 0 0 0-36 36v44z" fill="#F0D79A"/>
+  <path d="M124 264h80M308 264h78M308 316h32" stroke="#3A2A00" stroke-width="24" stroke-linecap="round"/>
+  <g transform="translate(164 122) scale(.86)">
+    <path d="M0 40v72" stroke="#5A0F12" stroke-width="18" stroke-linecap="round"/>
+    <circle r="56" fill="#E5383B"/>
+    <circle cx="-18" cy="-18" r="14" fill="#FFC9C5"/>
+  </g>
+</svg>

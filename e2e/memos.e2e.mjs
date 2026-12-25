@@ -9,7 +9,7 @@ import {extname,join,normalize} from 'node:path';
 const require=createRequire(import.meta.url);
 const {chromium}=require(process.env.PLAYWRIGHT_MODULE??'playwright-core');
 const root=process.env.MEMOS_DIST??'dist',shots=process.env.MEMOS_SHOTS;
-const types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 let server,browser,origin,context,page,problems,requests;
 
 before(async()=>{
@@ -36,7 +36,7 @@ async function open(options={},preferences={welcomed:true}){
  context=await browser.newContext({viewport:{width:1280,height:860},acceptDownloads:true,...options});
  context.setDefaultTimeout(8_000);page=await context.newPage();
  page.on('pageerror',error=>problems.push(String(error)));
- page.on('console',message=>{if(message.type()==='error'&&!/favicon|404/.test(message.text()))problems.push(message.text());});
+ page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
  page.on('request',request=>requests.push(request.url()));
  await page.addInitScript(value=>{const key='goreecloud-memos-preferences';if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},preferences);
  await page.goto(origin);await page.locator('.empty,.tile').first().waitFor();
@@ -121,6 +121,18 @@ test('keyboard focus is never hidden behind the floating bars',async()=>{
   const seen=await page.evaluate(()=>{const tile=document.activeElement.getBoundingClientRect(),bar=document.querySelector('.topbar').getBoundingClientRect(),dock=document.querySelector('.dock').getBoundingClientRect();return Math.min(tile.bottom,dock.top)-Math.max(tile.top,bar.bottom)>=Math.min(60,tile.height-2);});
   assert.ok(seen,'memo '+i+' is hidden');
  }
+});
+test('the approved icon is found by browsers, phones and password managers',async()=>{
+ const read=async path=>{const response=await fetch(new URL(path,origin));assert.equal(response.status,200,path);return {type:response.headers.get('content-type'),body:Buffer.from(await response.arrayBuffer())};};
+ const png=body=>{assert.equal(body.subarray(1,4).toString(),'PNG');return [body.readUInt32BE(16),body.readUInt32BE(20)];};
+ const ico=await read('favicon.ico');assert.deepEqual([...ico.body.subarray(0,4)],[0,0,1,0]);assert.equal(ico.type,'image/x-icon');
+ for(const link of await page.locator('link[rel~=icon],link[rel=apple-touch-icon],link[rel=manifest]').evaluateAll(all=>all.map(a=>a.href)))await read(link);
+ assert.deepEqual(png((await read('apple-touch-icon.png')).body),[180,180]);
+ const manifest=JSON.parse((await read('manifest.webmanifest')).body);assert.equal(manifest.name,'GoreeCloud Memos');assert.ok(manifest.icons.some(icon=>icon.purpose==='maskable'));
+ for(const icon of manifest.icons)assert.equal(png((await read(icon.src)).body).join('x'),icon.sizes);
+ const session=await context.newCDPSession(page),seen=await session.send('Page.getAppManifest');assert.deepEqual(seen.errors,[]);assert.ok(seen.data,'the browser could not load the manifest');
+ await page.goto(origin+'#/settings');await page.locator('#settings-about>summary').click();
+ assert.ok(await page.locator('.about-head img').evaluate(async img=>{await img.decode();return img.naturalWidth>0;}));
 });
 test('memo text can never become markup or script',async()=>{
  await write('Hostile','<img src=x onerror="document.title=1"> [x](javascript:alert(1)) <script>document.title=2</script>');
