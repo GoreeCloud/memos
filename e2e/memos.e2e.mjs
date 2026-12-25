@@ -296,14 +296,15 @@ test('removing a label keeps the memos, and unfinished writing follows a new nam
  await page.getByRole('heading',{name:'Memos',level:1}).waitFor();assert.equal(await page.locator('.tile').count(),4);assert.deepEqual((await labelsOf())[1],[]);
  await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await page.getByRole('heading',{name:'House',level:1}).waitFor();assert.deepEqual((await labelsOf())[2],['Garden','House']);
 });
-const saved=async run=>{const [file]=await Promise.all([page.waitForEvent('download'),run()]);return {name:file.suggestedFilename(),path:await file.path(),body:await readFile(await file.path())};};
+// WebKit reports spaces in the name of a file as underscores.
+const saved=async run=>{const [file]=await Promise.all([page.waitForEvent('download'),run()]);return {name:isWebKit?file.suggestedFilename().replaceAll('_',' '):file.suggestedFilename(),path:await file.path(),body:await readFile(await file.path())};};
 const save=()=>page.getByRole('dialog').getByRole('button',{name:'Save'}).click();
 test('everything is exported as Markdown files, a web page and a backup',async()=>{
  const bad='<img src=x onerror="document.title=1"><script>document.title=2</script>';
  await fill([memo(1,{title:'Cabin / weekend',pinned:true,color:'sky',labels:['Travel'],body:'**Leave** with [[memo:m-2]].\n'+bad}),memo(2,{title:'Packing',items:[{id:'a',text:'Boots',done:true},{id:'b',text:'Rope',done:false}]}),memo(3,{title:'Lease',status:'archived',body:'See [[memo:m-1]]'}),memo(4,{title:'Never',status:'trashed'})]);
  await page.goto(origin+'#/settings');await page.locator('#settings-export>summary').click();const open=()=>page.getByRole('button',{name:'Export all memos'}).click();
  await open();await page.getByRole('heading',{name:'Export 3 memos'}).waitFor();await accessible('export');await shoot('export');
- const zipped=await saved(save);await toast('3 memos exported');assert.match(zipped.name,isWebKit?/^Memos[ _]\d{4}-\d\d-\d\d\.zip$/:/^Memos \d{4}-\d\d-\d\d\.zip$/);
+ const zipped=await saved(save);await toast('3 memos exported');assert.match(zipped.name,/^Memos \d{4}-\d\d-\d\d\.zip$/);
  const {execFileSync}=await import('node:child_process'),python=(code,...args)=>execFileSync('python3',['-I','-c',code,...args],{encoding:'utf8'});
  const files=JSON.parse(python('import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))',zipped.path));
  assert.deepEqual(Object.keys(files).sort(),['Archive/Lease.md','Cabin weekend.md','Packing.md']);assert.match(files['Cabin weekend.md'],/# Cabin \/ weekend\n\n\*\*Leave\*\* with \[Packing\]\(Packing\.md\)\./);assert.match(files['Packing.md'],/- \[x\] Boots\n- \[ \] Rope/);assert.match(files['Archive/Lease.md'],/\(\.\.\/Cabin%20weekend\.md\)/);
@@ -316,7 +317,7 @@ test('everything is exported as Markdown files, a web page and a backup',async()
  await copy.close();await open();await page.getByRole('radio',{name:/^Memos backup/}).check();const backup=await saved(save);assert.match(backup.name,/\.json$/);assert.equal(JSON.parse(backup.body.toString()).memos.length,4);
 });
 test('selected memos and the memos of a label are exported on their own',async()=>{
- await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Export these memos');await page.getByRole('heading',{name:'Export 4 memos'}).waitFor();await page.getByRole('radio',{name:/^Web page/}).check();const page1=await saved(save);assert.match(page1.name,isWebKit?/^Home[ _].*\.html$/:/^Home .*\.html$/);
+ await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Export these memos');await page.getByRole('heading',{name:'Export 4 memos'}).waitFor();await page.getByRole('radio',{name:/^Web page/}).check();const page1=await saved(save);assert.match(page1.name,/^Home .*\.html$/);
  await page.goto(origin+'#/');await tile('Bike').getByRole('button',{name:'Open: Bike'}).click({modifiers:['Control'],position:{x:24,y:24}});await page.getByRole('button',{name:'Export'}).click();await page.getByText('One text file. Opens in any notes app.').waitFor();await page.getByText('This file is not encrypted.').waitFor();
  const single=await saved(save);assert.equal(single.name,'Bike.md');assert.match(single.body.toString(),/labels: \["Home"\]\n---\n\n# Bike\n$/);
  await page.getByRole('button',{name:'Export'}).click();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');assert.ok(await page.getByRole('radio',{name:/^Memos backup/}).isChecked());const some=await saved(save);assert.equal(JSON.parse(some.body.toString()).memos.length,1);
