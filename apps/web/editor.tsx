@@ -1,3 +1,4 @@
+import {flushSync} from 'react-dom';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
 import {blank,type Draft,type Item,type Memo} from '../../core/model.ts';
 import {AUTOSAVE_DELAY_MS,type CaptureCheckpoint} from '../../core/capture.ts';
@@ -47,11 +48,11 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  const latest=useRef(known);latest.current=known;
  const [names]=useState(()=>new LinkNames(id=>{const found=latest.current.graph.visible.get(id);return found?nameOf(found):null;},name=>latest.current.byName.get(name)??[]));
  const shown=useMemo(()=>names.toNames(draft.body),[names,draft.body]),links=useMemo(()=>names.links(shown),[names,shown]);
- const caret=useRef<number|null>(null);
+ const caret=useRef<[number,number]|null>(null);
  function write(node:HTMLTextAreaElement){
   const stored=names.toCodes(node.value);
   // Only pasted codes change on the way back. The cursor then belongs after the name.
-  if(names.toNames(stored)!==node.value)caret.current=names.toNames(names.toCodes(node.value.slice(0,node.selectionStart))).length;
+  if(names.toNames(stored)!==node.value){const at=names.toNames(names.toCodes(node.value.slice(0,node.selectionStart))).length;caret.current=[at,at];}
   update({body:stored});
  }
 
@@ -99,19 +100,17 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  const step=(by:number)=>{if(find&&total)setFind({...find,at:(current+by+total)%total});};
  function openFind(){
   const node=body.current,picked=node&&document.activeElement===node?node.value.slice(node.selectionStart,node.selectionEnd):'';
-  setPreview(false);setLinking(null);
-  setFind(old=>({query:picked&&picked.length<=80&&!picked.includes('\n')?picked:old?.query??'',at:0}));
-  requestAnimationFrame(()=>{findField.current?.focus();findField.current?.select();});
+  // Drawn at once, so that the next key already lands in the field.
+  flushSync(()=>{setPreview(false);setLinking(null);setFind(old=>({query:picked&&picked.length<=80&&!picked.includes('\n')?picked:old?.query??'',at:0}));});
+  findField.current?.focus();findField.current?.select();
  }
  function closeFind(){
   const hit=inBody[current],item=hit?-1:inItems.findIndex(entry=>current>=entry.first&&current<entry.first+entry.found.length);
-  setFind(null);
-  requestAnimationFrame(()=>{
-   // A phone would open its keyboard for this, so there the button gets the focus back.
-   if(matchMedia('(pointer:coarse)').matches){findButton.current?.focus();return;}
-   if(current>=0&&item>=0){list.current?.querySelectorAll<HTMLInputElement>('input[type=text]')[item]?.focus();return;}
-   body.current?.focus({preventScroll:!!hit});if(hit)body.current?.setSelectionRange(hit.from,hit.to);
-  });
+  flushSync(()=>setFind(null));
+  // A phone would open its keyboard for this, so there the button gets the focus back.
+  if(matchMedia('(pointer:coarse)').matches){findButton.current?.focus();return;}
+  if(current>=0&&item>=0){list.current?.querySelectorAll<HTMLInputElement>('input[type=text]')[item]?.focus();return;}
+  body.current?.focus({preventScroll:!!hit});if(hit)body.current?.setSelectionRange(hit.from,hit.to);
  }
  useEffect(()=>{
   const hit=form.current?.querySelector<HTMLElement>('.hit.now'),area=scroller.current;if(!hit||!area)return;
@@ -151,7 +150,7 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
   // The box is filled from here instead of through React's value, which also rewrites the
   // starting text on every key and so breaks the browser's undo into single letters.
   if(node.value!==shown)node.value=shown;
-  if(caret.current!==null){node.setSelectionRange(caret.current,caret.current);caret.current=null;}
+  if(caret.current!==null){node.setSelectionRange(...caret.current);caret.current=null;}
   node.style.height='auto';node.style.height=node.scrollHeight+2+'px';
  },[shown,preview]);
  useLayoutEffect(place);
@@ -199,8 +198,9 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  // execCommand keeps the browser's own undo history working for toolbar edits.
  function replace(from:number,to:number,text:string,start:number,end:number){
   const node=body.current!;node.focus();node.setSelectionRange(from,to);
-  if(!document.execCommand('insertText',false,text))update({body:names.toCodes(node.value.slice(0,from)+text+node.value.slice(to))});
-  requestAnimationFrame(()=>node.setSelectionRange(start,end));
+  // The cursor moves at once. A frame later, the next letter may already have been typed.
+  if(document.execCommand('insertText',false,text))node.setSelectionRange(start,end);
+  else{caret.current=[start,end];update({body:names.toCodes(node.value.slice(0,from)+text+node.value.slice(to))});}
  }
  function toggleChecklist(){
   setError('');
