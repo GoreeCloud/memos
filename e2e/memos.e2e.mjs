@@ -57,6 +57,8 @@ const varied=count=>Array.from({length:count},(_,i)=>memo(i,{color:['neutral','i
 const boxes=()=>page.locator('[data-tile]').evaluateAll(nodes=>nodes.map(node=>{const {left,top,width,height}=node.getBoundingClientRect();return {id:node.dataset.tile,left,top,right:left+width,bottom:top+height};}));
 // Memos slide to their places. How long that takes depends on the browser and the computer.
 const still=async()=>{let before='';for(let i=0;i<60;i++){await page.waitForTimeout(150);const now=JSON.stringify(await boxes());if(now===before&&now!=='[]')return;before=now;}throw Error('the board never came to rest');};
+// The columns together fill the board of this window, so the new width has been applied.
+const fitted=width=>page.waitForFunction(width=>{const board=document.querySelector('.board'),slots=[...board.children],columns=new Set(slots.map(slot=>slot.style.transform.split('px')[0])).size,gap=board.clientWidth<560?10:16;return innerWidth===width&&Math.abs(columns*parseFloat(slots[0].style.width)+(columns-1)*gap-board.clientWidth)<2;},width);
 const tile=name=>page.getByRole('article').filter({has:page.getByRole('button',{name:'Open: '+name,exact:true})});
 const toast=text=>page.locator('.toast').filter({hasText:text}).waitFor();
 async function write(title,body){await page.keyboard.press('c');await page.getByLabel('Title').fill(title);await page.getByRole('textbox',{name:'Memo'}).fill(body);await page.getByRole('button',{name:'Done'}).click();await toast('Saved');}
@@ -71,7 +73,7 @@ const shoot=async name=>{if(shots)await page.screenshot({path:join(shots,name+'.
 test('masonry packs tiles without overlap and at every width',async()=>{
  await fill(varied(60));
  for(const [width,columns] of [[1600,5],[1280,3],[700,2],[390,2],[340,2]]){
-  await page.setViewportSize({width,height:860});await page.waitForTimeout(200);await still();
+  await page.setViewportSize({width,height:860});await fitted(width);await still();
   const all=await boxes(),lefts=[...new Set(all.map(b=>Math.round(b.left)))].sort((a,b)=>a-b);
   assert.ok(lefts.length>=Math.min(columns,2),`${width}px shows ${lefts.length} columns`);
   if(width===1600)assert.ok(lefts.length>=4);
