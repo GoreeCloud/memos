@@ -4,7 +4,9 @@ import {createRequire} from 'node:module';
 const playwright=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright-core');
 export const name=process.env.MEMOS_BROWSER??'chrome';
 if(!['chrome','firefox','webkit'].includes(name))throw Error('MEMOS_BROWSER must be chrome, firefox or webkit');
-export const isChrome=name==='chrome';
+export const isChrome=name==='chrome',isWebKit=name==='webkit';
+// Safari ignores one setting for Android keyboards and says so. Nothing else is let through.
+export const isHarmless=text=>isWebKit&&text==='Viewport argument key "interactive-widget" not recognized and ignored.';
 export const launch=()=>{
  const executablePath=process.env.MEMOS_BROWSER_PATH??(isChrome?process.env.CHROME_PATH:undefined);
  if(!isChrome)return playwright[name].launch({executablePath});

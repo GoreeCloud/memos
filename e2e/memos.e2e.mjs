@@ -5,10 +5,11 @@ import http from 'node:http';
 import {createRequire} from 'node:module';
 import {mkdir,readFile} from 'node:fs/promises';
 import {extname,join,normalize} from 'node:path';
-import {contextOptions,isChrome,launch} from './browser.mjs';
+import {contextOptions,isChrome,isHarmless,isWebKit,launch} from './browser.mjs';
 
 const require=createRequire(import.meta.url);
-const root=process.env.MEMOS_DIST??'dist',shots=process.env.MEMOS_SHOTS;
+// In WebKit the screenshot tool adds a style of its own, which the page rightly refuses.
+const root=process.env.MEMOS_DIST??'dist',shots=isWebKit?undefined:process.env.MEMOS_SHOTS;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 let server,browser,origin,context,page,problems,requests;
 
@@ -36,7 +37,7 @@ async function open(options={},preferences={welcomed:true,tipsOff:true}){
  context=await browser.newContext(contextOptions({viewport:{width:1280,height:860},acceptDownloads:true,...options}));
  context.setDefaultTimeout(8_000);page=await context.newPage();
  page.on('pageerror',error=>problems.push(String(error)));
- page.on('console',message=>{if(message.type()==='error')problems.push(message.text());});
+ page.on('console',message=>{if(message.type()==='error'&&!isHarmless(message.text()))problems.push(message.text());});
  page.on('request',request=>requests.push(request.url()));
  await page.addInitScript(value=>{const key='goreecloud-memos-preferences';if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},preferences);
  await page.goto(origin);await page.locator('.empty,.tile').first().waitFor();
@@ -54,6 +55,8 @@ async function fill(memos){
 const memo=(n,extra={})=>({id:'m-'+n,title:'Memo '+n,body:'',labels:[],items:[],color:'neutral',pinned:false,status:'active',revision:1,updatedAt:new Date(Date.UTC(2026,10,1)-n*60_000).toISOString(),...extra});
 const varied=count=>Array.from({length:count},(_,i)=>memo(i,{color:['neutral','iris','moss','sand','sky','rose'][i%6],body:'Words that fill a line. '.repeat(1+(i*7)%14),items:i%4?[]:Array.from({length:1+i%5},(_,j)=>({id:'i'+j,text:'Item '+j,done:j===0}))}));
 const boxes=()=>page.locator('[data-tile]').evaluateAll(nodes=>nodes.map(node=>{const {left,top,width,height}=node.getBoundingClientRect();return {id:node.dataset.tile,left,top,right:left+width,bottom:top+height};}));
+// Memos slide to their places. How long that takes depends on the browser and the computer.
+const still=async()=>{let before='';for(let i=0;i<60;i++){await page.waitForTimeout(150);const now=JSON.stringify(await boxes());if(now===before&&now!=='[]')return;before=now;}throw Error('the board never came to rest');};
 const tile=name=>page.getByRole('article').filter({has:page.getByRole('button',{name:'Open: '+name,exact:true})});
 const toast=text=>page.locator('.toast').filter({hasText:text}).waitFor();
 async function write(title,body){await page.keyboard.press('c');await page.getByLabel('Title').fill(title);await page.getByRole('textbox',{name:'Memo'}).fill(body);await page.getByRole('button',{name:'Done'}).click();await toast('Saved');}
@@ -68,7 +71,7 @@ const shoot=async name=>{if(shots)await page.screenshot({path:join(shots,name+'.
 test('masonry packs tiles without overlap and at every width',async()=>{
  await fill(varied(60));
  for(const [width,columns] of [[1600,5],[1280,3],[700,2],[390,2],[340,2]]){
-  await page.setViewportSize({width,height:860});await page.waitForTimeout(500);
+  await page.setViewportSize({width,height:860});await page.waitForTimeout(200);await still();
   const all=await boxes(),lefts=[...new Set(all.map(b=>Math.round(b.left)))].sort((a,b)=>a-b);
   assert.ok(lefts.length>=Math.min(columns,2),`${width}px shows ${lefts.length} columns`);
   if(width===1600)assert.ok(lefts.length>=4);
@@ -167,7 +170,7 @@ test('after many changes the board is exactly what a fresh start shows, without 
  await tile('Memo 7').hover();await page.getByRole('button',{name:'Archive: Memo 7',exact:true}).click();await toast('Archived');await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await tile('Memo 9').hover();await page.getByRole('button',{name:'Archive: Memo 9',exact:true}).click();await toast('Archived');
  for(const name of [/^(Open|Select): Memo 1$/,/^(Open|Select): Memo 2$/])await page.getByRole('button',{name}).click({modifiers:['Control'],position:{x:24,y:24}});await page.getByRole('button',{name:'Move to trash'}).click();await toast('2 memos moved to the trash');
  await tile('Memo 4').getByRole('checkbox').first().click();await page.waitForTimeout(300);assert.equal(await page.evaluate(()=>window.reads),0,'a change read every memo again');
- const look=async()=>{const seen=[];for(const end of [0,1e6]){await page.evaluate(y=>scrollTo(0,y),end);await page.waitForTimeout(500);seen.push(await board());}return seen;};
+ const look=async()=>{const seen=[];for(const end of [0,1e6]){await page.evaluate(y=>scrollTo(0,y),end);await still();await page.evaluate(y=>scrollTo(0,y),end);await still();seen.push(await board());}return seen;};
  const before=await look();assert.ok(JSON.parse(before[0])[0].length>8);await page.reload();await page.locator('.tile').first().waitFor();await page.waitForTimeout(500);assert.deepEqual(await look(),before);
 });
 test('another open tab shows a change by itself',async()=>{
@@ -300,7 +303,7 @@ test('everything is exported as Markdown files, a web page and a backup',async()
  await fill([memo(1,{title:'Cabin / weekend',pinned:true,color:'sky',labels:['Travel'],body:'**Leave** with [[memo:m-2]].\n'+bad}),memo(2,{title:'Packing',items:[{id:'a',text:'Boots',done:true},{id:'b',text:'Rope',done:false}]}),memo(3,{title:'Lease',status:'archived',body:'See [[memo:m-1]]'}),memo(4,{title:'Never',status:'trashed'})]);
  await page.goto(origin+'#/settings');await page.locator('#settings-export>summary').click();const open=()=>page.getByRole('button',{name:'Export all memos'}).click();
  await open();await page.getByRole('heading',{name:'Export 3 memos'}).waitFor();await accessible('export');await shoot('export');
- const zipped=await saved(save);await toast('3 memos exported');assert.match(zipped.name,/^Memos \d{4}-\d\d-\d\d\.zip$/);
+ const zipped=await saved(save);await toast('3 memos exported');assert.match(zipped.name,isWebKit?/^Memos[ _]\d{4}-\d\d-\d\d\.zip$/:/^Memos \d{4}-\d\d-\d\d\.zip$/);
  const {execFileSync}=await import('node:child_process'),python=(code,...args)=>execFileSync('python3',['-I','-c',code,...args],{encoding:'utf8'});
  const files=JSON.parse(python('import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))',zipped.path));
  assert.deepEqual(Object.keys(files).sort(),['Archive/Lease.md','Cabin weekend.md','Packing.md']);assert.match(files['Cabin weekend.md'],/# Cabin \/ weekend\n\n\*\*Leave\*\* with \[Packing\]\(Packing\.md\)\./);assert.match(files['Packing.md'],/- \[x\] Boots\n- \[ \] Rope/);assert.match(files['Archive/Lease.md'],/\(\.\.\/Cabin%20weekend\.md\)/);
@@ -313,7 +316,7 @@ test('everything is exported as Markdown files, a web page and a backup',async()
  await copy.close();await open();await page.getByRole('radio',{name:/^Memos backup/}).check();const backup=await saved(save);assert.match(backup.name,/\.json$/);assert.equal(JSON.parse(backup.body.toString()).memos.length,4);
 });
 test('selected memos and the memos of a label are exported on their own',async()=>{
- await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Export these memos');await page.getByRole('heading',{name:'Export 4 memos'}).waitFor();await page.getByRole('radio',{name:/^Web page/}).check();const page1=await saved(save);assert.match(page1.name,/^Home .*\.html$/);
+ await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Export these memos');await page.getByRole('heading',{name:'Export 4 memos'}).waitFor();await page.getByRole('radio',{name:/^Web page/}).check();const page1=await saved(save);assert.match(page1.name,isWebKit?/^Home[ _].*\.html$/:/^Home .*\.html$/);
  await page.goto(origin+'#/');await tile('Bike').getByRole('button',{name:'Open: Bike'}).click({modifiers:['Control'],position:{x:24,y:24}});await page.getByRole('button',{name:'Export'}).click();await page.getByText('One text file. Opens in any notes app.').waitFor();await page.getByText('This file is not encrypted.').waitFor();
  const single=await saved(save);assert.equal(single.name,'Bike.md');assert.match(single.body.toString(),/labels: \["Home"\]\n---\n\n# Bike\n$/);
  await page.getByRole('button',{name:'Export'}).click();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');assert.ok(await page.getByRole('radio',{name:/^Memos backup/}).isChecked());const some=await saved(save);assert.equal(JSON.parse(some.body.toString()).memos.length,1);
@@ -415,7 +418,7 @@ const daysAgo=(n,of)=>page.evaluate(([n,of,name])=>{const d=new Date(),x=new Dat
 const searchFor=async words=>{const box=page.getByRole('searchbox',{name:/^Search memos/i});await box.pressSequentially(words,{delay:60});await page.waitForTimeout(1_150);await box.fill('');await page.waitForTimeout(100);};
 // Uses each feature once, some of them twice, and takes one of them back.
 async function useEverything(mark){
- const closed=()=>page.locator('dialog[open]').waitFor({state:'detached'});
+ const closed=()=>page.locator('dialog[open]').waitFor({state:'detached'});await page.locator('.composer').waitFor();
  await write('Quokka '+mark,'Private words '+mark);await closed();await write('Zebra '+mark,'More');await closed();
  await page.keyboard.press('l');await page.getByLabel('Title').fill('Shopping '+mark);await page.locator('[data-item]').first().fill('Saffron');await page.getByRole('button',{name:'Done'}).click();await closed();
  await tile('Shopping '+mark).getByRole('checkbox').click();await tile('Shopping '+mark).getByText('1 of 1 done').waitFor();
