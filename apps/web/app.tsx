@@ -75,7 +75,7 @@ export function App(){
  },[refresh]);
  useEffect(()=>{
   const media=matchMedia('(prefers-color-scheme: dark)');
-  const apply=()=>{const dark=preferences.theme==='dark'||(preferences.theme==='system'&&media.matches);document.documentElement.dataset.gcTheme=dark?'dark':'light';document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#141316':'#f6f4f6');};
+  const apply=()=>{const dark=preferences.theme==='dark'||(preferences.theme==='system'&&media.matches);document.documentElement.dataset.gcTheme=dark?'dark':'light';document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#151410':'#f7f5ef');};
   apply();media.addEventListener('change',apply);return ()=>media.removeEventListener('change',apply);
  },[preferences.theme]);
 

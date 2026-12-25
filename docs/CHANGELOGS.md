@@ -18,11 +18,13 @@ Not released.
 - Ticking, pinning, coloring, labeling or filing a memo keeps its date. Before, any of these moved it to the top.
 - The work described in the December 15 entries below is now in the repository. It had been kept only on a development computer.
 
+- The app is Sunflower yellow with dark text, instead of berry. Pins, ticks and links are dark gold in light mode so that they can be seen. A test keeps it that way.
+
 **Security**
 - The built page may load only its own files and may not open connections.
 
 **Decisions**
-- The screens and the icon in four versions are approved and recorded in [docs/design](design/README.md). The app stays berry.
+- The screens and the icon in four versions are approved and recorded in [docs/design](design/README.md). The app color is Sunflower, the yellow of the icon. It replaced berry.
 - The roadmap puts the self-hosted service before Android. The service will be written in Codi, and no Use Memos engine will be imported.
 
 ## Earlier development
