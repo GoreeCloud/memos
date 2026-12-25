@@ -4,6 +4,8 @@ import {readKeepFiles,MAX_KEEP_FILE_BYTES,type KeepReport} from '../../core/keep
 import {encodeRecoveryBundle} from '../../core/recovery.ts';
 import {checkpointTarget,MAX_DRAFTS,type CaptureCheckpoint} from '../../core/capture.ts';
 import type {Memo} from '../../core/model.ts';
+import {plainNames} from '../../core/names.ts';
+import {nameOf} from './memo-tile.tsx';
 import {build,repository} from './build.ts';
 import {Icon,type IconName} from './icons.tsx';
 import {BackupPanel,type useRecovery} from './recovery-panel.tsx';
@@ -18,7 +20,7 @@ type Props={
  showWelcome:()=>void;notify:(message:string)=>void;
 };
 type Section={id:string;group:string;title:string;icon:IconName;words:string;body:ReactNode};
-export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
+export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Ctrl or ⌘ + F','Find in the memo'],['[[','Link another memo'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
 
 function Choice<T extends string>({label,hint,value,options,onChange}:{label:string;hint?:string;value:T;options:[T,string][];onChange:(value:T)=>void}){
  return <fieldset className="setting choice"><legend>{label}</legend>{hint&&<p className="soft">{hint}</p>}<div className="segments">{options.map(([option,name])=><label key={option}><input type="radio" name={label} checked={value===option} onChange={()=>onChange(option)}/><span>{name}</span></label>)}</div></fieldset>;
@@ -26,6 +28,7 @@ function Choice<T extends string>({label,hint,value,options,onChange}:{label:str
 
 export function Settings(props:Props){
  const {preferences,change,memos,drafts,ready,busy}=props,[query,setQuery]=useState('');
+ const memoTitle=(id:string)=>{const found=memos.find(memo=>memo.id===id&&memo.status!=='trashed');return found?nameOf(found):null;};
  const sections:Section[]=[
   {id:'appearance',group:'Look',title:'Appearance',icon:'sun',words:'theme dark light color system',body:<Choice label="Theme" value={preferences.theme} options={[['system','Match device'],['light','Light'],['dark','Dark']]} onChange={theme=>change({theme})}/>},
   {id:'board',group:'Look',title:'Board',icon:'grid',words:'masonry columns density size preview length collapse checklist ticked',body:<>
@@ -34,7 +37,7 @@ export function Settings(props:Props){
    <label className="setting switch"><span>Move finished checklist items to the end</span><input type="checkbox" role="switch" checked={preferences.tickedLast} onChange={event=>change({tickedLast:event.target.checked})}/></label></>},
   {id:'backup',group:'Your memos',title:'Backup and restore',icon:'shield',words:'export import recovery encrypted passphrase download json file set parts',body:<BackupPanel recovery={props.recovery} ready={ready} busy={busy}/>},
   {id:'keep',group:'Your memos',title:'Import from Google Keep',icon:'upload',words:'takeout google keep migrate json',body:<KeepImport {...props}/>},
-  {id:'drafts',group:'Your memos',title:'Kept drafts',icon:'edit',words:'draft autosave recover unsaved',body:drafts.length?<ul className="versions">{drafts.map(draft=><li key={draft.id}><div><strong>{draft.draft.title||draft.draft.body.slice(0,60)||'Untitled draft'}</strong><p>{fullDate(draft.createdAt)} · {!draft.target?'new memo':checkpointTarget(draft,[...memos]).kind==='conflict'?'the memo has changed since; opens as a new memo':'changes to a memo'}</p></div><span className="row"><button type="button" className="button" disabled={busy} onClick={()=>props.resume(draft)}>Continue</button><button type="button" className="button quiet" disabled={busy} onClick={()=>props.removeDraft(draft)}>Delete</button></span></li>)}</ul>:<p className="soft">No unsaved work. Up to {MAX_DRAFTS} drafts are kept when you leave a memo without saving it.</p>},
+  {id:'drafts',group:'Your memos',title:'Kept drafts',icon:'edit',words:'draft autosave recover unsaved',body:drafts.length?<ul className="versions">{drafts.map(draft=><li key={draft.id}><div><strong>{draft.draft.title||plainNames(draft.draft.body,memoTitle).slice(0,60)||'Untitled draft'}</strong><p>{fullDate(draft.createdAt)} · {!draft.target?'new memo':checkpointTarget(draft,[...memos]).kind==='conflict'?'the memo has changed since; opens as a new memo':'changes to a memo'}</p></div><span className="row"><button type="button" className="button" disabled={busy} onClick={()=>props.resume(draft)}>Continue</button><button type="button" className="button quiet" disabled={busy} onClick={()=>props.removeDraft(draft)}>Delete</button></span></li>)}</ul>:<p className="soft">No unsaved work. Up to {MAX_DRAFTS} drafts are kept when you leave a memo without saving it.</p>},
   {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'offline connection internet analytics tracking data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
   {id:'ai',group:'Privacy',title:'AI',icon:'sparkle',words:'artificial intelligence assistant openrouter goreecloud ai key',body:<p>Memos has no AI features yet, and nothing you write is sent to one. When they arrive they will be optional, off until you connect your own GoreeCloud AI server or OpenRouter key, and every memo feature will keep working without them.</p>},
   {id:'shortcuts',group:'Help',title:'Keyboard shortcuts',icon:'keyboard',words:'keys hotkeys',body:<dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>},

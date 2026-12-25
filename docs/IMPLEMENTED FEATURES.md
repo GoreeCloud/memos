@@ -11,8 +11,8 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
 | Organizing | Pin, color, label, archive, trash, restore, undo, permanent deletion | Storage and browser tests |
 | Several at once | Up to 200 memos: label, color, pin, archive, restore, trash, export, delete | `core/bulk.test.ts`, storage and browser tests |
-| Finding | Search in titles, text, checklists and labels with highlights, and label filters | Core and browser tests |
-| Links | Links between memos, backlinks, memos with shared labels | `core/links.test.ts` |
+| Finding | Search in titles, text, checklists and labels with highlights, and label filters. Find inside a memo, with a count, next and previous. A memo opened from a search shows the words at once | Core and browser tests |
+| Links | `[[` offers memos by name. Names are shown and fixed codes are stored, so a new title never breaks a link. Backlinks, and memos with shared labels | `core/names.test.ts`, `core/links.test.ts`, browser tests |
 | Version history | See and restore earlier versions | Storage and browser tests |
 | Two tabs | A stale change is refused and can be saved as a new memo | Storage and browser tests |
 | Backup | Encrypted file or set, readable file or set, drafts only, selected memos | Recovery and storage tests. The encrypted file is also tested in the browser |
@@ -27,6 +27,7 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 
 - Automatic checks find only part of accessibility problems. No screen reader, real phone, Firefox or Safari has been tried.
 - The Keep import was tested with made-up files in Google's format, not with a real export. Pictures, drawings, recordings, reminders and people are not imported.
-- Links between memos show as `[[memo:…]]` while editing.
+- Exports and backups hold links as codes. Open exports with names are planned.
+- On an iPhone the link list should stay above the keyboard. That has not been tried on a real one.
 - Offline opening needs HTTPS and a host that does not alter the files. It has been tested in Chrome only.
 - Search in memory was measured in December at 13 ms for targeted and 18 ms for broad queries (95th percentile, 50,000 made-up memos, Node.js). Save and search times in a browser have not been measured.

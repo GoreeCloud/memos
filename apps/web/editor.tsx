@@ -3,15 +3,18 @@ import {blank,type Draft,type Item,type Memo} from '../../core/model.ts';
 import {AUTOSAVE_DELAY_MS,type CaptureCheckpoint} from '../../core/capture.ts';
 import {itemsToLines,linesToItems,MAX_ITEMS} from '../../core/checklist.ts';
 import {connections,memoReference,relatedMemos,type MemoLinkIndex} from '../../core/links.ts';
+import {findIn,linkName,LinkNames,MAX_FOUND,openLink,paintRuns,plainNames,suggestMemos} from '../../core/names.ts';
 import * as storage from './store.ts';
 import {Dialog} from './dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
+import {LinkPicker,optionId,PICKER} from './link-picker.tsx';
 import {Swatches} from './menu.tsx';
+import {boxAt,Painted} from './painted.tsx';
 import {RichText} from './rich-text.tsx';
 import {nameOf} from './memo-tile.tsx';
 import {fullDate,shortDate} from './dates.ts';
 
-export type EditorStart={memo:Memo|null;draft:Draft;checkpoint?:CaptureCheckpoint;detached?:boolean;focus?:'body'|'items'};
+export type EditorStart={memo:Memo|null;draft:Draft;checkpoint?:CaptureCheckpoint;detached?:boolean;focus?:'body'|'items';find?:string};
 type Props={
  start:EditorStart;graph:MemoLinkIndex;allLabels:readonly string[];
  onClose:()=>void;onSaved:(memo:Memo)=>Promise<void>;openMemo:(memo:Memo)=>void;
@@ -30,9 +33,104 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  const body=useRef<HTMLTextAreaElement>(null),title=useRef<HTMLInputElement>(null),lock=useRef(false),focusItem=useRef<string|null>(null),list=useRef<HTMLDivElement>(null);
  const resumed=start.checkpoint?.automatic&&!start.detached?start.checkpoint:undefined;
  const session=useRef<{id:string;generation:number;tail:Promise<void>;last?:CaptureCheckpoint}>({id:resumed?.id??crypto.randomUUID(),generation:resumed?.generation??0,tail:Promise.resolve(),last:resumed});
+ const form=useRef<HTMLFormElement>(null),scroller=useRef<HTMLDivElement>(null),paint=useRef<HTMLDivElement>(null),picker=useRef<HTMLDivElement>(null),findField=useRef<HTMLInputElement>(null),findButton=useRef<HTMLButtonElement>(null);
  const target=memo?{id:memo.id,revision:memo.revision}:null;
  const changed=JSON.stringify(draft)!==original.current;
  const update=(patch:Partial<Draft>)=>{setError('');setDraft(previous=>({...previous,...patch}));};
+
+ // The draft holds the codes that links are stored with. Everything on screen shows names.
+ const known=useMemo(()=>{
+  const byName=new Map<string,string[]>();
+  for(const other of graph.visible.values())if(other.id!==start.memo?.id){const name=linkName(nameOf(other));byName.set(name,[...(byName.get(name)??[]),other.id]);}
+  return {graph,byName};
+ },[graph,start.memo?.id]);
+ const latest=useRef(known);latest.current=known;
+ const [names]=useState(()=>new LinkNames(id=>{const found=latest.current.graph.visible.get(id);return found?nameOf(found):null;},name=>latest.current.byName.get(name)??[]));
+ const shown=useMemo(()=>names.toNames(draft.body),[names,draft.body]),links=useMemo(()=>names.links(shown),[names,shown]);
+ const caret=useRef<number|null>(null);
+ function write(node:HTMLTextAreaElement){
+  const stored=names.toCodes(node.value);
+  // Only pasted codes change on the way back. The cursor then belongs after the name.
+  if(names.toNames(stored)!==node.value)caret.current=names.toNames(names.toCodes(node.value.slice(0,node.selectionStart))).length;
+  update({body:stored});
+ }
+
+ // Two opening brackets offer memos to link.
+ const [linking,setLinking]=useState<{from:number;query:string}|null>(null),[choice,setChoice]=useState(0),dismissed=useRef(-1);
+ const suggestions=useMemo(()=>linking?suggestMemos([...graph.visible.values()].filter(other=>other.id!==memo?.id),linking.query,nameOf):[],[linking,graph,memo?.id]);
+ function look(){
+  const node=body.current,open=node&&document.activeElement===node&&node.selectionStart===node.selectionEnd?openLink(node.value,node.selectionStart):null;
+  if(!open)dismissed.current=-1;
+  const next=open&&open.from!==dismissed.current?open:null;
+  if(next?.from===linking?.from&&next?.query===linking?.query)return;
+  setLinking(next);setChoice(0);
+ }
+ function choose(chosen:Memo){
+  const link='[['+names.nameOf(chosen.id)+']]',from=linking!.from;
+  replace(from,body.current!.selectionStart,link,from+link.length,from+link.length);setLinking(null);
+ }
+ function linkKeys(event:KeyboardEvent<HTMLTextAreaElement>){
+  if(!linking||event.nativeEvent.isComposing||event.ctrlKey||event.metaKey||event.altKey)return;
+  const stop=()=>{event.preventDefault();event.stopPropagation();};
+  if(event.key==='Escape'){stop();dismissed.current=linking.from;setLinking(null);}
+  else if(!suggestions.length)return;
+  else if(event.key==='ArrowDown'||event.key==='ArrowUp'){stop();setChoice((choice+(event.key==='ArrowDown'?1:suggestions.length-1))%suggestions.length);}
+  else if((event.key==='Enter'&&!event.shiftKey)||(event.key==='Tab'&&!event.shiftKey)){stop();choose(suggestions[choice]);}
+ }
+ function place(){
+  const list=picker.current;if(!list||!linking||!paint.current)return;
+  const line=boxAt(paint.current,linking.from),area=scroller.current!;
+  if(getComputedStyle(list).position!=='fixed'){
+   // On a phone the list sits above the tools, and the line being written stays in sight.
+   const over=line.bottom+8-area.getBoundingClientRect().bottom;if(over>0)area.scrollTop+=over;return;
+  }
+  const below=line.bottom+8;
+  list.style.left=Math.max(12,Math.min(line.left-14,innerWidth-list.offsetWidth-12))+'px';
+  list.style.top=(below+list.offsetHeight<=innerHeight-12?below:Math.max(12,line.top-8-list.offsetHeight))+'px';
+ }
+ useEffect(()=>{if(!linking)return;window.addEventListener('resize',place);return ()=>window.removeEventListener('resize',place);});
+
+ // Find looks through the text and the checklist, in the order they are read.
+ const itemNames=useMemo(()=>draft.items.map(item=>names.toNames(item.text)),[names,draft.items]);
+ const [find,setFind]=useState<{query:string;at:number}|null>(()=>start.find&&[shown,...itemNames].some(part=>findIn(part,start.find!,1).length)?{query:start.find,at:0}:null);
+ const inBody=useMemo(()=>find?findIn(shown,find.query):[],[find?.query,shown]);
+ const inItems=useMemo(()=>{let first=inBody.length;return itemNames.map(text=>{const found=find?findIn(text,find.query):[],entry={found,first};first+=found.length;return entry;});},[find?.query,itemNames,inBody]);
+ const total=inBody.length+inItems.reduce((sum,entry)=>sum+entry.found.length,0),current=find&&total?Math.min(find.at,total-1):-1;
+ const step=(by:number)=>{if(find&&total)setFind({...find,at:(current+by+total)%total});};
+ function openFind(){
+  const node=body.current,picked=node&&document.activeElement===node?node.value.slice(node.selectionStart,node.selectionEnd):'';
+  setPreview(false);setLinking(null);
+  setFind(old=>({query:picked&&picked.length<=80&&!picked.includes('\n')?picked:old?.query??'',at:0}));
+  requestAnimationFrame(()=>{findField.current?.focus();findField.current?.select();});
+ }
+ function closeFind(){
+  const hit=inBody[current],item=hit?-1:inItems.findIndex(entry=>current>=entry.first&&current<entry.first+entry.found.length);
+  setFind(null);
+  requestAnimationFrame(()=>{
+   // A phone would open its keyboard for this, so there the button gets the focus back.
+   if(matchMedia('(pointer:coarse)').matches){findButton.current?.focus();return;}
+   if(current>=0&&item>=0){list.current?.querySelectorAll<HTMLInputElement>('input[type=text]')[item]?.focus();return;}
+   body.current?.focus({preventScroll:!!hit});if(hit)body.current?.setSelectionRange(hit.from,hit.to);
+  });
+ }
+ useEffect(()=>{
+  const hit=form.current?.querySelector<HTMLElement>('.hit.now'),area=scroller.current;if(!hit||!area)return;
+  const box=hit.getBoundingClientRect(),view=area.getBoundingClientRect();
+  if(box.top<view.top+12||box.bottom>view.bottom-12)area.scrollTop+=box.top-view.top-view.height/2;
+  const row=hit.closest<HTMLElement>('.item-text>.paint');if(row)row.scrollLeft+=Math.max(0,box.right-row.getBoundingClientRect().right+24);
+ },[find?.query,current]);
+
+ // An on-screen keyboard leaves little room. Some phones lay it over the page without telling the layout.
+ const [tight,setTight]=useState(false);
+ useEffect(()=>{
+  const view=window.visualViewport;if(!view)return;
+  const fit=()=>{
+   if(view.scale>1.01)return;
+   setTight(view.height<520);form.current?.style.setProperty('--keyboard',Math.max(0,Math.round(innerHeight-view.height-view.offsetTop))+'px');
+  };
+  fit();view.addEventListener('resize',fit);view.addEventListener('scroll',fit);
+  return ()=>{view.removeEventListener('resize',fit);view.removeEventListener('scroll',fit);};
+ },[]);
 
  // A pause in typing keeps a draft in this browser, so closing the tab does not lose it.
  useEffect(()=>{
@@ -50,9 +148,14 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
 
  useLayoutEffect(()=>{
   const node=body.current;if(!node)return;
+  // The box is filled from here instead of through React's value, which also rewrites the
+  // starting text on every key and so breaks the browser's undo into single letters.
+  if(node.value!==shown)node.value=shown;
+  if(caret.current!==null){node.setSelectionRange(caret.current,caret.current);caret.current=null;}
   node.style.height='auto';node.style.height=node.scrollHeight+2+'px';
- },[draft.body,preview]);
- useEffect(()=>{(start.focus==='items'?list.current?.querySelector<HTMLInputElement>('input[type=text]'):body.current)?.focus();},[]);
+ },[shown,preview]);
+ useLayoutEffect(place);
+ useEffect(()=>{(find?form.current?.querySelector<HTMLElement>('[data-next]'):start.focus==='items'?list.current?.querySelector<HTMLInputElement>('input[type=text]'):body.current)?.focus();},[]);
  useLayoutEffect(()=>{
   if(!focusItem.current)return;
   list.current?.querySelector<HTMLInputElement>(`[data-item="${focusItem.current}"]`)?.focus();focusItem.current=null;
@@ -96,7 +199,7 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  // execCommand keeps the browser's own undo history working for toolbar edits.
  function replace(from:number,to:number,text:string,start:number,end:number){
   const node=body.current!;node.focus();node.setSelectionRange(from,to);
-  if(!document.execCommand('insertText',false,text))update({body:node.value.slice(0,from)+text+node.value.slice(to)});
+  if(!document.execCommand('insertText',false,text))update({body:names.toCodes(node.value.slice(0,from)+text+node.value.slice(to))});
   requestAnimationFrame(()=>node.setSelectionRange(start,end));
  }
  function toggleChecklist(){
@@ -128,36 +231,51 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
   if(!(event.ctrlKey||event.metaKey))return;
   const key=event.key.toLowerCase();
   if(key==='enter'||key==='s'){event.preventDefault();void save();}
+  // Pressed again in its own field, the browser's own search still opens.
+  else if(key==='f'&&!event.shiftKey&&!event.altKey&&event.target!==findField.current){event.preventDefault();openFind();}
   else if(event.target===body.current&&(key==='b'||key==='i')){event.preventDefault();wrap(key==='b'?'**':'*');}
  }
  const tool=(label:string,icon:IconName,run:()=>void,pressed?:boolean,disabled?:boolean)=><button type="button" className="icon-button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={run}><Icon name={icon}/></button>;
  const memoTitle=(id:string)=>{const found=graph.visible.get(id);return found?nameOf(found):null;};
 
- return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+draft.color} onDismiss={()=>void save()}>
-  <form className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
+ const painted=!!links.length||!!inBody.length||!!linking;
+
+ return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+draft.color+(tight?' tight':'')+(linking?' linking':'')} onDismiss={()=>void save()}>
+  <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
    <header className="editor-head">
     <input ref={title} className="editor-title" aria-label="Title" placeholder="Title" maxLength={240} value={draft.title} onChange={event=>update({title:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();body.current?.focus();}}}/>
+    {!find&&<button ref={findButton} type="button" className="icon-button" title="Find in this memo" aria-label="Find in this memo" onClick={openFind}><Icon name="search"/></button>}
    </header>
-   <div className="editor-scroll">
+   {find&&<div className="find" role="search" aria-label="In this memo" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeFind();}}}>
+    <Icon name="search"/><input ref={findField} type="search" aria-label="Find in this memo" placeholder="Find" enterKeyHint="next" autoComplete="off" maxLength={200} value={find.query} onChange={event=>setFind({query:event.target.value,at:0})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();step(event.shiftKey?-1:1);}}}/>
+    <span className="find-count" role="status">{find.query.trim()?total?`${current+1} of ${total}${total>=MAX_FOUND?'+':''}`:'No matches':''}</span>
+    <button type="button" className="icon-button up" title="Previous" aria-label="Previous match" disabled={!total} onClick={()=>step(-1)}><Icon name="chevronDown"/></button>
+    <button type="button" className="icon-button" data-next title="Next" aria-label="Next match" disabled={!total} onClick={()=>step(1)}><Icon name="chevronDown"/></button>
+    <button type="button" className="icon-button" title="Close" aria-label="Close find" onClick={closeFind}><Icon name="close"/></button></div>}
+   <div className="editor-scroll" ref={scroller} onScroll={linking?place:undefined}>
     {preview?<div className="editor-preview">{draft.body.trim()?<RichText source={draft.body} memoTitle={memoTitle} openMemo={id=>{const next=graph.visible.get(id);if(next)void follow(next);}}/>:<p className="soft">Nothing written yet.</p>}</div>:
-     <textarea ref={body} className="editor-body" aria-label="Memo" rows={draft.items.length?1:4} placeholder={draft.items.length?'Add a note':'Write a memo…'} maxLength={100_000} value={draft.body} onChange={event=>update({body:event.target.value})}/>}
+     <div className="editor-text">{painted&&<div className="paint" ref={paint} aria-hidden="true"><Painted runs={paintRuns(shown,links,inBody,0,linking?.from)} current={current}/></div>}
+     <textarea ref={body} className={'editor-body'+(painted?' painted':'')} aria-label="Memo" rows={draft.items.length?1:4} placeholder={draft.items.length?'Add a note':'Write a memo…'} maxLength={100_000} onChange={event=>{write(event.target);look();}} onSelect={look} onBlur={()=>setLinking(null)} onKeyDown={linkKeys}
+      aria-autocomplete="list" aria-controls={linking&&suggestions.length?PICKER:undefined} aria-activedescendant={linking&&suggestions.length?optionId(choice):undefined}/></div>}
     {draft.items.length>0&&<div className="editor-items" ref={list}>{draft.items.map((item,index)=><div className="editor-item" key={item.id}>
-     <input type="checkbox" aria-label={'Done: '+(item.text||'item '+(index+1))} checked={item.done} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,done:event.target.checked}:other)})}/>
-     <input type="text" data-item={item.id} aria-label={'Checklist item '+(index+1)} placeholder="List item" className={item.done?'done':undefined} maxLength={1000} value={item.text} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,text:event.target.value}:other)})} onKeyDown={event=>itemKeys(event,index)}/>
+     <input type="checkbox" aria-label={'Done: '+(itemNames[index]||'item '+(index+1))} checked={item.done} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,done:event.target.checked}:other)})}/>
+     <span className="item-text">{inItems[index].found.length>0&&<span className={'paint'+(item.done?' done':'')} aria-hidden="true"><Painted runs={paintRuns(itemNames[index],[],inItems[index].found,inItems[index].first)} current={current}/></span>}<input type="text" data-item={item.id} aria-label={'Checklist item '+(index+1)} placeholder="List item" className={(item.done?'done':'')+(inItems[index].found.length?' painted':'')||undefined} maxLength={1000} value={itemNames[index]} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,text:names.toCodes(event.target.value)}:other)})} onKeyDown={event=>itemKeys(event,index)}/></span>
      <button type="button" className="icon-button small" aria-label={'Remove item '+(index+1)} onClick={()=>update({items:draft.items.filter(other=>other.id!==item.id)})}><Icon name="close" size={16}/></button></div>)}
      <button type="button" className="add-item" disabled={draft.items.length>=MAX_ITEMS} onClick={()=>{const next=newItem();focusItem.current=next.id;update({items:[...draft.items,next]});}}><Icon name="plus" size={18}/>Add item</button></div>}
     <LabelField labels={draft.labels} known={allLabels} onChange={labels=>update({labels})}/>
     {panel==='links'&&<Links memo={memo} draft={draft} graph={graph} insert={id=>update({body:draft.body+(draft.body&&!draft.body.endsWith('\n')?'\n':'')+memoReference(id)})} follow={follow}/>}
-    {panel==='history'&&memo&&<History memo={memo} dirty={changed} onRestore={async revision=>{
+    {panel==='history'&&memo&&<History memo={memo} memoTitle={memoTitle} dirty={changed} onRestore={async revision=>{
      try{await storage.restoreRevision(memo,revision);await onRestored();notify('Earlier version restored');onClose();}catch(problem){setError(message(problem));}
     }}/>}
    </div>
    {error&&<div className="editor-error" role="alert"><Icon name="alert" size={18}/><p>{error}</p>{conflict&&<button type="button" className="button" onClick={()=>{setConflict(false);setMemo(null);void save(true);}}>Save as a new memo</button>}</div>}
+   {linking&&<LinkPicker ref={picker} found={suggestions} query={linking.query} current={choice} choose={choose}/>}
+   <p className="unseen" role="status">{linking?suggestions.length?suggestions.length+(suggestions.length===1?' memo':' memos')+' to link':'No memo has that name':''}</p>
    <footer className="editor-foot">
     <div className="editor-tools" role="toolbar" aria-label="Formatting">
      {!preview&&<>{tool('Bold','bold',()=>wrap('**'))}{tool('Italic','italic',()=>wrap('*'))}{tool('Strikethrough','strike',()=>wrap('~~'))}{tool('Heading','heading',()=>prefix('# '))}{tool('Bulleted list','bullets',()=>prefix('- '))}</>}
      {tool(draft.items.length?'Turn checklist into text':'Turn text into checklist','checklist',toggleChecklist,draft.items.length>0)}
-     {tool('Preview formatting','eye',()=>setPreview(!preview),preview)}
+     {tool('Preview formatting','eye',()=>{setFind(null);setPreview(!preview);},preview)}
     </div>
     <div className="editor-tools">
      {tool('Connections','link',()=>setPanel(panel==='links'?'none':'links'),panel==='links')}
@@ -196,12 +314,12 @@ function Links({memo,draft,graph,insert,follow}:{memo:Memo|null;draft:Draft;grap
   {!query.trim()&&!linked.outgoing.length&&!linked.incoming.length&&!related.length&&<p className="soft">Nothing is connected yet. Linked memos show each other here.</p>}</section>;
 }
 
-function History({memo,dirty,onRestore}:{memo:Memo;dirty:boolean;onRestore:(revision:number)=>void}){
+function History({memo,memoTitle,dirty,onRestore}:{memo:Memo;memoTitle:(id:string)=>string|null;dirty:boolean;onRestore:(revision:number)=>void}){
  const [rows,setRows]=useState<Memo[]|null>(null),[failed,setFailed]=useState('');
  useEffect(()=>{let live=true;storage.history(memo.id).then(all=>live&&setRows(all),problem=>live&&setFailed(message(problem)));return ()=>{live=false;};},[memo.id]);
  return <section className="panel" aria-label="Version history"><h3>Version history</h3>{failed&&<p role="alert">{failed}</p>}{!rows&&!failed&&<p className="soft">Loading versions…</p>}
   {rows&&rows.length<2&&<p className="soft">This is the first version. Each saved change is kept here.</p>}
-  {rows&&rows.length>1&&<ol className="versions">{rows.map(row=><li key={row.revision}><div><strong>{row.revision===memo.revision?'Current version':fullDate(row.updatedAt)}</strong><p>{[row.title,row.body,row.items.map(item=>(item.done?'✓ ':'○ ')+item.text).join('  ')].filter(Boolean).join(' · ').slice(0,220)}</p></div>{row.revision<memo.revision&&<button type="button" className="button" disabled={dirty} onClick={()=>onRestore(row.revision)}>Restore</button>}</li>)}</ol>}
+  {rows&&rows.length>1&&<ol className="versions">{rows.map(row=><li key={row.revision}><div><strong>{row.revision===memo.revision?'Current version':fullDate(row.updatedAt)}</strong><p>{plainNames([row.title,row.body,row.items.map(item=>(item.done?'✓ ':'○ ')+item.text).join('  ')].filter(Boolean).join(' · '),memoTitle).slice(0,220)}</p></div>{row.revision<memo.revision&&<button type="button" className="button" disabled={dirty} onClick={()=>onRestore(row.revision)}>Restore</button>}</li>)}</ol>}
   {dirty&&rows&&rows.length>1&&<p className="soft">Save or discard your changes before restoring a version.</p>}</section>;
 }
 export const emptyStart=(focus:'body'|'items'='body',body=''):EditorStart=>({memo:null,draft:{...blank(),body},focus});

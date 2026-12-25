@@ -24,7 +24,16 @@ export type IconName=keyof typeof extra|'archive'|'home'|'search'|'close'|'chevr
 const markup=(name:string,size:number)=>hasIcon(name)?iconSvg(name,{size}):
  `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${extra[name as keyof typeof extra]}</svg>`;
 
+// Each glyph is made once. A new object per render would make React draw every icon again on
+// every key, and that also breaks the browser's undo into single letters.
+const made=new Map<string,{__html:string}>();
+function glyph(name:string,size:number){
+ const key=name+size;let html=made.get(key);
+ if(!html)made.set(key,html={__html:markup(name,size)});
+ return html;
+}
+
 // Glyphs are constants from this file and GoreeCloud UI. Memo text never reaches this markup.
 export function Icon({name,size=20}:{name:IconName;size?:16|18|20|24|32}){
- return <span className="icon" aria-hidden="true" dangerouslySetInnerHTML={{__html:markup(name,size)}}/>;
+ return <span className="icon" aria-hidden="true" dangerouslySetInnerHTML={glyph(name,size)}/>;
 }

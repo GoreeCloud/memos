@@ -5,6 +5,7 @@ import {MAX_BULK_MEMOS,type BulkAction,type MemoSelection} from '../../core/bulk
 import {checkpointTarget,type CaptureCheckpoint} from '../../core/capture.ts';
 import {itemsToLines,orderItems} from '../../core/checklist.ts';
 import {buildLinkIndex} from '../../core/links.ts';
+import {plainNames} from '../../core/names.ts';
 import {runMutation} from '../../core/mutation.ts';
 import {minimumTileFor,previewLines,readPreferences,type Preferences} from '../../core/preferences.ts';
 import * as storage from './store.ts';
@@ -16,7 +17,7 @@ import {MasonryBoard} from './masonry-board.tsx';
 import {isShortThought,MemoTile,nameOf,type TileActions} from './memo-tile.tsx';
 import {ContextMenu,Swatches,type MenuItem,type MenuState} from './menu.tsx';
 import {useRecovery} from './recovery-panel.tsx';
-import {RichText} from './rich-text.tsx';
+import {Highlight,RichText} from './rich-text.tsx';
 import {openNewVersion,useOffline} from './offline.ts';
 import {Settings,shortcuts} from './settings.tsx';
 import {Welcome} from './welcome.tsx';
@@ -112,7 +113,9 @@ export function App(){
  const selected=useMemo(()=>new Set(selection.map(x=>x.id)),[selection]),selecting=selection.length>0;
 
  const edit=useCallback((start:EditorStart)=>{setMenu(null);setEditor({start,key:++counter.current});},[]);
- const open=useCallback((memo:Memo)=>{if(memo.status==='trashed')setReading(memo);else edit({memo,draft:memo});},[edit]);
+ // Opened from a search, a memo shows where the words are.
+ const searched=useRef('');searched.current=query.trim();
+ const open=useCallback((memo:Memo,find='')=>{if(memo.status==='trashed')setReading(memo);else edit({memo,draft:memo,find});},[edit]);
  const create=useCallback((focus:'body'|'items'='body',body='')=>{
   const first=emptyStart(focus,body);
   if(route.label)first.draft.labels=[route.label];
@@ -121,20 +124,20 @@ export function App(){
  const openById=useCallback((id:string)=>{const memo=latest.current.find(other=>other.id===id);if(memo)open(memo);},[open]);
  const toggle=useCallback((memo:Memo)=>{setSelection(old=>{if(old.length>=MAX_BULK_MEMOS&&!old.some(x=>x.id===memo.id)){notify('You can select up to '+MAX_BULK_MEMOS+' memos at a time');return old;}return toggleMemoSelection(old,memo);});},[notify]);
  const remove=useCallback((targets:MemoSelection[])=>setQuestion({title:targets.length===1?'Delete this memo forever?':`Delete ${targets.length} memos forever?`,body:'All saved versions are deleted too. This cannot be undone.',action:'Delete forever',danger:true,run:()=>{void commit(()=>storage.purge(targets),targets.length===1?'Memo deleted':targets.length+' memos deleted').then(()=>{setSelection([]);setReading(null);});}}),[commit]);
+ const memoTitle=useCallback((id:string)=>{const memo=graph.visible.get(id);return memo?nameOf(memo):null;},[graph]);
  const copyMemo=useCallback(async(memo:Memo)=>{
-  try{await navigator.clipboard.writeText([memo.title,memo.body,itemsToLines(memo.items)].filter(Boolean).join('\n\n'));notify('Copied');}catch{notify('The browser did not allow copying');}
- },[notify]);
+  try{await navigator.clipboard.writeText(plainNames([memo.title,memo.body,itemsToLines(memo.items)].filter(Boolean).join('\n\n'),memoTitle));notify('Copied');}catch{notify('The browser did not allow copying');}
+ },[notify,memoTitle]);
 
  const actions=useMemo<TileActions>(()=>({
-  open,select:toggle,openById,
+  open:memo=>open(memo,searched.current),select:toggle,openById,memoTitle,
   pin:memo=>void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned'),
   archive:memo=>void patch(memo,{status:'archived'},'Archived'),
   restore:memo=>void patch(memo,{status:'active'},memo.status==='trashed'?'Restored':'Back on the board'),
   tick:(memo,item)=>void patch(memo,now=>({items:now.items.map(other=>other.id===item.id?{...other,done:!item.done}:other)}),''),
-  memoTitle:id=>{const memo=graph.visible.get(id);return memo?nameOf(memo):null;},
   menu:(memo,at,from)=>{
    const trashed=memo.status==='trashed',items:MenuItem[]=[
-    {label:trashed?'Read':'Open',icon:trashed?'eye':'edit',run:()=>open(memo)},
+    {label:trashed?'Read':'Open',icon:trashed?'eye':'edit',run:()=>open(memo,searched.current)},
     ...(memo.status==='active'?[{label:memo.pinned?'Unpin':'Pin',icon:(memo.pinned?'pinned':'pin') as IconName,run:()=>void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned')}]:[]),
     {label:'Select',icon:'check',run:()=>toggle(memo)},{label:'Copy text',icon:'copy',run:()=>void copyMemo(memo)},
     memo.status==='active'?{label:'Archive',icon:'archive',run:()=>void patch(memo,{status:'archived'},'Archived')}:{label:trashed?'Restore':'Move back to the board',icon:'restore',run:()=>void patch(memo,{status:'active'},trashed?'Restored':'Back on the board')},
@@ -142,7 +145,7 @@ export function App(){
    ];
    setMenu({...at,label:'Actions for '+nameOf(memo),items,returnTo:from,...(trashed?{}:{color:memo.color,onColor:(color:Color)=>{if(color!==memo.color)void patch(memo,{color},'Color changed');}})});
   },
- }),[open,toggle,openById,patch,graph,copyMemo,remove]);
+ }),[open,toggle,openById,patch,memoTitle,copyMemo,remove]);
 
  async function bulk(action:BulkAction,done:(count:number)=>string){
   let targets:MemoSelection[];
@@ -208,7 +211,7 @@ export function App(){
      <button type="button" className="icon-button" aria-label={dark?'Use the light theme':'Use the dark theme'} title={dark?'Light theme':'Dark theme'} onClick={()=>change({theme:dark?'light':'dark'})}><Icon name={dark?'sun':'moon'}/></button></header>
     {counts.labels.length>0&&route.view==='active'&&<nav className="label-strip" aria-label="Filter by label"><a href="#/" aria-current={!route.label?'page':undefined}>All</a>{counts.labels.map(([label])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}>{label}</a>)}</nav>}
     {newVersion&&<div className="banner"><Icon name="sparkle"/><p><strong>A new version of Memos is ready.</strong> <span>Your memos and drafts stay as they are.</span></p><button type="button" className="button" onClick={openNewVersion}>Reload</button></div>}
-    {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'').slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
+    {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(plainNames(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'',memoTitle)).slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
     <div className="view-head"><h1>{heading}</h1>
      {route.view==='trashed'&&groups.regular.length>0&&<button type="button" className="button quiet danger" onClick={()=>remove(selectVisible(groups.regular))}>{query?'Delete these forever':groups.regular.length>MAX_BULK_MEMOS?`Delete the first ${MAX_BULK_MEMOS} forever`:'Empty trash'}</button>}
      {route.view==='active'&&ready&&!query&&<div className="composer"><button type="button" onClick={()=>create()}>Write a memo…</button><button type="button" className="icon-button" aria-label="New checklist" title="New checklist" onClick={()=>create('items')}><Icon name="checklist"/></button></div>}</div>
@@ -230,7 +233,7 @@ export function App(){
   {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>void recovery.download('selected')} onDelete={()=>remove(selection)} onBulk={bulk}
    allPinned={selection.every(({id})=>memos.find(memo=>memo.id===id)?.pinned)}/>}
   {editor&&<Editor key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(latest.current.find(other=>other.id===memo.id)??memo)} onRestored={refresh} onSaved={async()=>{await refresh();notify('Saved');}}/>}
-  {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+reading.color} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2>{reading.title}</h2>}<RichText source={reading.body} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={item.text} checked={item.done} disabled/></label><span aria-hidden="true">{item.text}</span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
+  {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+reading.color} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
   {menu&&<ContextMenu menu={menu} onClose={()=>setMenu(null)}/>}
   {question&&<Confirm {...question} onCancel={()=>setQuestion(null)} onConfirm={()=>{const {run}=question;setQuestion(null);run();}}/>}
   {help&&<Dialog label="Keyboard shortcuts" className="confirm" onDismiss={()=>setHelp(false)}><div className="confirm-body"><h2>Keyboard shortcuts</h2><dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl><div className="row end"><button type="button" className="button primary" data-autofocus onClick={()=>setHelp(false)}>Close</button></div></div></Dialog>}

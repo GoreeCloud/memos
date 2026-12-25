@@ -6,8 +6,7 @@ None of this exists yet. [FEATURES](FEATURES.md) holds the complete approved sco
 | --- | --- | --- |
 | 2 | The icon on a real phone and in a password manager | Seen on a home screen and fetched by the vault in use |
 | 2 | Install as an app, seen on a real phone and computer | It starts from its own icon and updates without losing a draft |
-| 2 | Links by name | Typing `[[` offers memos by title, and the code never shows |
-| 2 | Find in a memo, rename and merge labels, export as Markdown and web page | Works from the keyboard. A label change reaches all memos or none |
+| 2 | Rename and merge labels, export as Markdown and web page | Works from the keyboard. A label change reaches all memos or none |
 | 2 | Optional analytics | Off by default, kept on the device, never containing memo text |
 | 3 | Self-hosted service with sync | Two devices edit offline, reconnect and lose nothing. Conflicts are shown |
 | 3 | Sign-in, API, command line and administration | Every call checks who is asking. Refused calls are tested |
