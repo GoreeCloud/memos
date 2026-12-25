@@ -76,6 +76,27 @@ export function createMemoStore(name='goreecloud-memos-development'){
    }
   });
  }
+ // Permanent removal is limited to memos already in the trash and takes their history with them.
+ async function purge(selection:MemoSelection[]):Promise<number>{
+  const targets=selection.map(x=>({...x}));
+  validateSelection(targets);
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos'),past=tx.objectStore('history');
+   let failure:unknown;
+   tx.oncomplete=()=>resolve(targets.length);tx.onabort=()=>reject(failure||tx.error||Error('Permanent deletion aborted'));
+   for(const target of targets){
+    const req=store.get(target.id);
+    req.onsuccess=()=>{try{
+     const current=req.result as Memo|undefined;
+     if(!current||current.revision!==target.revision)throw Error('Memo changed; reopen the trash before deleting');
+     if(current.status!=='trashed')throw Error('Only memos in the trash can be deleted permanently');
+     store.delete(target.id);
+     const cursor=past.index('memo').openKeyCursor(target.id);
+     cursor.onsuccess=()=>{const row=cursor.result;if(row){past.delete(row.primaryKey);row.continue();}};
+    }catch(e){failure=e;tx.abort();}};
+   }
+  });
+ }
  async function listDrafts():Promise<CaptureCheckpoint[]>{
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction('drafts','readonly'),req=tx.objectStore('drafts').getAll();
@@ -254,7 +275,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   });
  }
  async function close(){if(opened){const db=await opened;db.close();opened=undefined;}}
- return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
+ return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
 }
 const instance=createMemoStore();
-export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;
+export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;

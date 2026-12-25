@@ -25,3 +25,10 @@ test('chronological order handles UTC fractions and equivalent timestamps',()=>{
  const c=create({...blank(),title:'C'},'c','2026-12-15T08:00:00.100Z');
  assert.deepEqual(visible([c,a,b],'','active').map(m=>m.id),['b','c','a']);
 });
+test('arranging a memo keeps its date, and rewriting it does not',()=>{
+ const first='2026-12-01T08:00:00Z',later='2026-12-02T08:00:00Z',memo=create({...blank(),title:'a',items:[{id:'1',text:'x',done:false}]},'m',first);
+ for(const patch of [{pinned:true},{color:'moss' as const},{labels:['Home']},{status:'archived' as const},{items:[{id:'1',text:'x',done:true}]}]){
+  const next=revise(memo,1,patch,later);assert.equal(next.updatedAt,first);assert.equal(next.revision,2);
+ }
+ for(const patch of [{title:'b'},{body:'b'},{items:[]},{items:[{id:'1',text:'y',done:false}]}])assert.equal(revise(memo,1,patch,later).updatedAt,later);
+});

@@ -393,3 +393,20 @@ test('successful edit retires its exact checkpoint while retaining earlier memo 
   assert.deepEqual(await s.history(memo.id),[result.memo,memo]);assert.deepEqual(await s.listDrafts(),[]);
  }finally{await s.close();}
 });
+
+test('permanent deletion removes a trashed memo with its whole history',async()=>{
+ const s=fresh();await s.add({...blank(),title:'gone'});await s.add({...blank(),title:'stays'});
+ const gone=(await s.all()).find(m=>m.title==='gone')!;await s.update(gone,{status:'trashed'});
+ const trashed=(await s.all()).find(m=>m.id===gone.id)!;
+ assert.equal(await s.purge([{id:trashed.id,revision:trashed.revision}]),1);
+ assert.deepEqual((await s.all()).map(m=>m.title),['stays']);assert.deepEqual(await s.history(gone.id),[]);
+ assert.equal((await s.history((await s.all())[0].id)).length,1);await s.close();
+});
+test('permanent deletion refuses active or changed memos and then removes nothing',async()=>{
+ const s=fresh();await s.add({...blank(),title:'a'});await s.add({...blank(),title:'b'});
+ const [first,second]=await s.all();await s.update(first,{status:'trashed'});
+ const trashed=(await s.all()).find(m=>m.id===first.id)!;
+ await assert.rejects(s.purge([{id:trashed.id,revision:trashed.revision},{id:second.id,revision:second.revision}]),/Only memos in the trash/);
+ await assert.rejects(s.purge([{id:trashed.id,revision:1}]),/changed/);
+ assert.equal((await s.all()).length,2);assert.equal((await s.history(first.id)).length,2);await s.close();
+});

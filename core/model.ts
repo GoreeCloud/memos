@@ -32,7 +32,11 @@ export function revise(current:Memo,expected:number,patch:Partial<Draft>&Partial
  if(!Number.isSafeInteger(expected)||expected<1||expected>=Number.MAX_SAFE_INTEGER) throw Error('Invalid or exhausted revision');
  if(!isMemoId(current.id)||!isUTCTimestamp(now))throw Error('Invalid memo identity or timestamp');
  const next={...current,...patch}; if(!['active','archived','trashed'].includes(next.status)||typeof next.pinned!=='boolean') throw Error('Invalid memo state');
- return {...validate(next),id:current.id,pinned:next.status==='active'&&next.pinned,status:next.status,revision:expected+1,updatedAt:now};
+ const saved=validate(next);
+ // Ticking, pinning, coloring, labeling and filing arrange a memo. Only a change to its
+ // words gives it a new date, so a memo never jumps to the top of the board for being ticked.
+ const rewritten=saved.title!==current.title||saved.body!==current.body||saved.items.length!==current.items.length||saved.items.some((item,i)=>item.id!==current.items[i].id||item.text!==current.items[i].text);
+ return {...saved,id:current.id,pinned:next.status==='active'&&next.pinned,status:next.status,revision:expected+1,updatedAt:rewritten?now:current.updatedAt};
 }
 export function visible(memos:Memo[],query:string,status:Status,label=''):Memo[] {
  const q=query.trim().toLocaleLowerCase();
