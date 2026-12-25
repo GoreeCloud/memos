@@ -25,6 +25,10 @@ The founder approved the layout of these screens on December 25, 2026, “I appr
 | [phone-tip-pin.png](approved/phone-tip-pin.png) | Tip: pin | 390 × 844, at 2× |
 | [phone-tip-search.png](approved/phone-tip-search.png) | Tip: search, dark | 390 × 844, at 2× |
 | [computer-tip-link.png](approved/computer-tip-link.png) | Tip: links, on a computer | 1200 × 760, at 1.5× |
+| [phone-analytics-off.png](approved/phone-analytics-off.png) | Analytics in Settings, off | 390 × 844, at 2× |
+| [phone-analytics.png](approved/phone-analytics.png) | Analytics page | 390 × 844, at 2× |
+| [phone-analytics-dark.png](approved/phone-analytics-dark.png) | The rest of that page, dark | 390 × 844, at 2× |
+| [computer-analytics.png](approved/computer-analytics.png) | Analytics page on a computer | 1200 × 800, at 1.5× |
 
 The label and export screens were approved as drawings on December 25, 2026: “Yes, I love it!”
 
@@ -50,6 +54,15 @@ The founder approved both drawings on December 25, 2026: “Yes to all”. That 
 - **A tip points at the real control** with a ring and a thread. It never covers that control, the text being written or the Done button, and it gives way when there is no room.
 - **One tip at a time.** Doing the thing ends it for good. “Later” waits until the next visit, and “No more tips” ends them all. Settings, Help brings setup and tips back.
 - Different from the drawing: on a computer the link tip stands below the toolbar when it would otherwise cover the text.
+
+## Analytics
+
+The founder approved the drawings on December 25, 2026: “Yes to all”. That includes keeping the numbers for one year and leaving them out of backups. The numbers in the pictures are made up.
+
+- **Off until someone turns it on,** in Settings under Privacy. Before that, the section says what is counted and what is never kept. Nothing else in the app asks for it.
+- **The yellow field carries the main number,** with dark columns on it. All other bars are the dark gold of marks.
+- **No scores, streaks or goals.** The page shows use. It does not try to increase it.
+- Every column can be read by pointer, finger or arrow keys, and as a table by a screen reader.
 
 ## Icon
 

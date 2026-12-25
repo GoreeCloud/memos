@@ -15,6 +15,7 @@ const surfaces=['--gc-canvas','--gc-surface','--gc-surface-tonal'];
 for(const [theme,start] of [['light',':root{\n'],['dark',':root[data-gc-theme=dark]{\n']] as const)test(`text and marks can be seen on every background, ${theme}`,()=>{
  const color=tokens(block(start)),get=(name:string)=>{const value=color.get(name);assert.ok(value,`${theme} has no ${name}`);return value;};
  const pairs:[string,string][]=[['--gc-on-brand','--gc-brand'],['--gc-on-brand-container','--gc-brand-container'],['--on-mark-ink','--mark-ink'],['--toast-action','--gc-text'],['--gc-text','--mark'],['--mark-ink','--gc-brand-container'],
+  ['--field-text','--field'],['--field-soft','--field'],['--field-bar','--field'],['--on-field-choice','--field-choice'],
   ...[...papers,...surfaces].flatMap(back=>[['--gc-text',back],['--mark-ink',back],['--gc-text-soft',back]] as [string,string][]),...surfaces.map(back=>['--gc-focus-ring',back] as [string,string])];
  for(const [front,back] of pairs){const value=contrast(get(front),get(back));assert.ok(value>=4.5,`${front} on ${back} is ${value.toFixed(2)}, and 4.5 is needed`);}
 });

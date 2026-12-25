@@ -12,6 +12,7 @@ import {LinkPicker,optionId,PICKER} from './link-picker.tsx';
 import {looksLikeList} from '../../core/guide.ts';
 import {Swatches} from './menu.tsx';
 import {press,Tip,type Guide} from './tip.tsx';
+import {failed,isUnexpected} from './analytics.ts';
 import {boxAt,Painted} from './painted.tsx';
 import {RichText} from './rich-text.tsx';
 import {nameOf} from './memo-tile.tsx';
@@ -20,7 +21,7 @@ import {fullDate,shortDate} from './dates.ts';
 export type EditorStart={memo:Memo|null;draft:Draft;checkpoint?:CaptureCheckpoint;detached?:boolean;focus?:'body'|'items';find?:string};
 type Props={
  guide:Guide;start:EditorStart;graph:MemoLinkIndex;allLabels:readonly string[];
- onClose:()=>void;onSaved:(memo:Memo)=>Promise<void>;openMemo:(memo:Memo)=>void;
+ onClose:()=>void;onSaved:(began:number)=>Promise<void>;openMemo:(memo:Memo)=>void;
  onRestored:()=>Promise<void>;notify:(message:string)=>void;
 };
 const copy=(draft:Draft):Draft=>({title:draft.title,body:draft.body,labels:[...draft.labels],items:draft.items.map(item=>({...item})),color:draft.color});
@@ -171,18 +172,18 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
   if(lock.current)return false;
   if(!changed&&!asNew&&!start.checkpoint){if(close)onClose();return true;}
   if(isEmpty(draft)&&!memo){lock.current=true;await clearDraft();if(close)onClose();return true;}
-  lock.current=true;setSaving(true);setError('');
+  const began=performance.now();lock.current=true;setSaving(true);setError('');
   try{
    await session.current.tail;
    const kept={...draft,items:draft.items.filter(item=>item.text.trim())};
    const result=await storage.commitCapture(kept,asNew?null:target,asNew?undefined:session.current.last);
    if(asNew||start.detached){if(session.current.last&&!result.retiredDraftId)await storage.removeDraft(session.current.last).catch(()=>{});}
    if(start.checkpoint&&start.checkpoint.id!==result.retiredDraftId&&start.checkpoint!==session.current.last)await storage.removeDraft(start.checkpoint).catch(()=>{});
-   await onSaved(result.memo);
+   await onSaved(began);
    if(close)onClose();
    return true;
   }catch(problem){
-   const text=message(problem);
+   const text=message(problem);if(isUnexpected(problem))failed('saving');
    setConflict(/changed elsewhere|no longer exists/.test(text));
    setError(/changed elsewhere/.test(text)?'This memo was changed in another tab or window. Your text is still here.':/no longer exists/.test(text)?'This memo was deleted in another tab or window. Your text is still here.':/Enter a title/.test(text)?'This memo is empty. Write something, or close it and move it to the trash.':text);
    lock.current=false;setSaving(false);return false;

@@ -7,7 +7,7 @@
 | Open Sync | App settings between devices. The Memos service will sync the memos themselves | Applies later. No network code exists |
 | GoreeCloud Mesh | Memos for assistants and other apps through API and MCP | Applies later |
 | Wardveil | Security checks for the service and its releases | Applies later |
-| GoreeShield | Consent and data controls for sharing, AI and sync | Applies later. The app collects nothing today. Optional analytics, off by default, are planned |
+| GoreeShield | Consent and data controls for sharing, AI and sync | Applies later. Analytics are off by default and stay on the device, so nothing is shared |
 
 | Other | Role | License |
 | --- | --- | --- |
