@@ -29,4 +29,6 @@ Candidate provenance: corrected revision 4f2cf482e073c5638489f3108b69173e574464e
 
 ## December 25, 2026 update
 
+The Use Memos export engine will not be imported, because the service will be written in Codi. The review above is kept as a description of the format, which Memos will read with its own code.
+
 No upstream code has been imported. This version adds GoreeCloud UI 1.3.0 (MIT, first-party), pinned by hash from its release, and three test tools that are not shipped: playwright-core (Apache-2.0), axe-core (MPL-2.0) and fake-indexeddb (Apache-2.0). `npm audit` reported no known vulnerabilities on this date. Notices for React and GoreeCloud UI still have to be packaged before anything is distributed.

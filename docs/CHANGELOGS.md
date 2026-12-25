@@ -19,6 +19,10 @@ Not released.
 **Security**
 - The built page may load only its own files and may not open connections.
 
+**Decisions**
+- The screens are approved and kept in [docs/design](design/README.md). The icon is not.
+- The roadmap puts the self-hosted service before Android. The service will be written in Codi, and no Use Memos engine will be imported.
+
 ## Earlier development
 2026-12-15 — original development baseline source and domain tests, upstream audit initiated; no versioned release or deployment.
 

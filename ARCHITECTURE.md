@@ -34,6 +34,13 @@ IndexedDB database `goreecloud-memos-development`, version 3: `memos` by `id`, `
 
 ## Later
 
-A self-hosted service with its own API, sign-in through GoreeCloud Identity and sync through Open Sync. The browser copy stays usable offline. Selected Use Memos parts are candidates only, as recorded in [IMPORTS](IMPORTS.md).
+A self-hosted service with its own versioned API, PostgreSQL, and sign-in through GoreeCloud Identity. The device copy stays complete, and the network only carries changes.
+
+- Each change names the revision it was based on. The server numbers accepted changes, and a device asks for everything after the last number it saw.
+- Changes to separate parts of a memo are combined. If two devices changed the same words, both versions are kept and shown.
+- Deleting forever leaves a marker without content, so an old device cannot bring a memo back.
+- The Memos service owns memos and their sync. Open Sync carries only settings.
+
+The service will be written in Codi, which already runs web services, databases and Identity sign-in in its own tests. No Use Memos engine will be imported. Its archive format will be read with our own code. The earlier review stays in [IMPORTS](IMPORTS.md).
 
 **Language.** GoreeCloud Codi is the default for code beneath the interface and becomes required for Stable once Codi reaches Candidate. `core/` is TypeScript today and has no interface or browser storage code, so it can move to Codi in parts. No engine is imported, so there is no engine to assess.

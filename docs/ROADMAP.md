@@ -1,15 +1,22 @@
 # Roadmap
 
+A stage ends when its gate passes, not on a date. Only stage 1 exists.
+
 | Stage | Outcome | Status |
 | --- | --- | --- |
-| 1. Web board | A finished local app: capture, masonry, search, backup, import | In development, version 0.1.0 |
-| 2. Identity and look | Approved icon and screens, favicon, offline opening | Waiting for approval |
-| 3. Android | Native Kotlin and Compose app with widgets and share sheet | Not started |
-| 4. Service and sync | Self-hosted API, GoreeCloud Identity sign-in, Open Sync, conflict handling | Not started |
-| 5. Richer memos | Attachments, reminders, more views, sharing | Not started |
-| 6. More platforms | Linux with Qt Quick, then Windows, iPhone and macOS | Not started |
-| 7. Intelligence | On-device suggestions, then optional AI | Not started |
+| 1. Web board | A finished local app: capture, masonry, search, backup, import | Built, version 0.1.0, in development. Screens approved |
+| 2. Ready for every day | Icon and favicon, offline opening, links by name, find in a memo, optional analytics, measured speed, other browsers and real devices | Next. The icon waits for approval |
+| 3. Service and sync | Self-hosted service, GoreeCloud Identity sign-in, sync with visible conflicts, API | Planned |
+| 4. Android | Native Kotlin and Compose app with one to five widgets and share sheet | Planned |
+| 5. Richer memos | Attachments, reminders, nested checklists, arranging, more views | Planned |
+| 6. Family | Shared spaces and locked memos | Planned |
+| 7. More platforms | iPhone, Linux with Qt Quick, Windows, macOS, browser extension | Planned |
+| 8. Suggestions, AI and automation | On-device suggestions, optional AI, webhooks, assistants through Mesh | Planned |
 
-**Before a Candidate:** approved icon and screens, all six platform systems integrated or shown not to apply, checks on real devices and with a screen reader, measured save and search times, a restore rehearsal, and a security review.
+The service comes before Android because the self-hosted service and its web app are the first delivery priority of every GoreeCloud product.
 
-**Before Stable:** everything above on the released build, plus the Codi requirement in [Architecture](../ARCHITECTURE.md) if Codi has reached Candidate by then.
+**Gate for stage 3:** two devices edit without a connection, reconnect and lose nothing. A stranger cannot make an account, nobody can reach another person's memos, and a backup restores on an empty server.
+
+**Before a Candidate:** the gates of stages 2 and 3, all six platform systems integrated or shown not to apply, and no known security problem left open without a reason. No waiting time applies.
+
+**Before Stable:** the same evidence on the released build, a restore rehearsal, a security review, and the Codi requirement in [Architecture](../ARCHITECTURE.md) if Codi has reached Candidate by then.
