@@ -11,6 +11,7 @@ Not released.
 - Import from Google Keep.
 - Permanent deletion from the trash, with the history of those memos.
 - The approved icon in the browser tab, on home screens and under About, with a web manifest and a one-color version for tinted icons.
+- Opening without a connection after the first visit, with new versions that wait for a Reload, and a check for a new version under About.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**

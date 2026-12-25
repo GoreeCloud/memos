@@ -17,6 +17,7 @@ import {isShortThought,MemoTile,nameOf,type TileActions} from './memo-tile.tsx';
 import {ContextMenu,Swatches,type MenuItem,type MenuState} from './menu.tsx';
 import {useRecovery} from './recovery-panel.tsx';
 import {RichText} from './rich-text.tsx';
+import {openNewVersion,useOffline} from './offline.ts';
 import {Settings,shortcuts} from './settings.tsx';
 import {Welcome} from './welcome.tsx';
 
@@ -48,6 +49,7 @@ export function App(){
  const [route,setRoute]=useState<Route>(readRoute),[query,setQuery]=useState(''),[collapsed,setCollapsed]=useState(false);
  const [selection,setSelection]=useState<MemoSelection[]>([]),[editor,setEditor]=useState<{start:EditorStart;key:number}|null>(null),[reading,setReading]=useState<Memo|null>(null);
  const [menu,setMenu]=useState<MenuState|null>(null),[toast,setToast]=useState<Toast|null>(null),[question,setQuestion]=useState<Question|null>(null),[help,setHelp]=useState(false);
+ const {newVersion}=useOffline();
  const [preferences,setPreferences]=useState<Preferences>(load),[welcome,setWelcome]=useState(()=>!preferences.welcomed);
  const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0);
  latest.current=memos;
@@ -205,6 +207,7 @@ export function App(){
     <div className="top-fade" aria-hidden="true"/><header className="topbar lens"><label className="search-box"><Icon name="search"/><input ref={search} type="search" aria-label={'Search '+heading} placeholder={'Search '+(route.label||heading.toLowerCase())} value={query} onChange={event=>{setQuery(event.target.value);setSelection([]);window.scrollTo(0,0);}} onKeyDown={event=>{if(event.key==='Escape'){setQuery('');event.currentTarget.blur();}}}/>{!query&&<kbd>/</kbd>}</label>
      <button type="button" className="icon-button" aria-label={dark?'Use the light theme':'Use the dark theme'} title={dark?'Light theme':'Dark theme'} onClick={()=>change({theme:dark?'light':'dark'})}><Icon name={dark?'sun':'moon'}/></button></header>
     {counts.labels.length>0&&route.view==='active'&&<nav className="label-strip" aria-label="Filter by label"><a href="#/" aria-current={!route.label?'page':undefined}>All</a>{counts.labels.map(([label])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}>{label}</a>)}</nav>}
+    {newVersion&&<div className="banner"><Icon name="sparkle"/><p><strong>A new version of Memos is ready.</strong> <span>Your memos and drafts stay as they are.</span></p><button type="button" className="button" onClick={openNewVersion}>Reload</button></div>}
     {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'').slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
     <div className="view-head"><h1>{heading}</h1>
      {route.view==='trashed'&&groups.regular.length>0&&<button type="button" className="button quiet danger" onClick={()=>remove(selectVisible(groups.regular))}>{query?'Delete these forever':groups.regular.length>MAX_BULK_MEMOS?`Delete the first ${MAX_BULK_MEMOS} forever`:'Empty trash'}</button>}

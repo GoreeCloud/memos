@@ -5,7 +5,7 @@ A stage ends when its gate passes, not on a date. Only stage 1 exists.
 | Stage | Outcome | Status |
 | --- | --- | --- |
 | 1. Web board | A finished local app: capture, masonry, search, backup, import | Built, version 0.1.0, in development. Screens approved |
-| 2. Ready for every day | Offline opening, links by name, find in a memo, optional analytics, measured speed, other browsers and real devices | Next. The icon is approved in four versions and in the app |
+| 2. Ready for every day | Offline opening (done), links by name, find in a memo, optional analytics, measured speed, other browsers and real devices | In progress |
 | 3. Service and sync | Self-hosted service, GoreeCloud Identity sign-in, sync with visible conflicts, API | Planned |
 | 4. Android | Native Kotlin and Compose app with one to five widgets and share sheet | Planned |
 | 5. Richer memos | Attachments, reminders, nested checklists, arranging, more views | Planned |

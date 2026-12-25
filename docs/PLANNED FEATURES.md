@@ -5,7 +5,7 @@ None of this exists yet. [FEATURES](FEATURES.md) holds the complete approved sco
 | Stage | Capability | Done when |
 | --- | --- | --- |
 | 2 | The icon on a real phone and in a password manager | Seen on a home screen and fetched by the vault in use |
-| 2 | Open offline and install as an app | The board opens without a connection, and an update never loses a draft |
+| 2 | Install as an app, seen on a real phone and computer | It starts from its own icon and updates without losing a draft |
 | 2 | Links by name | Typing `[[` offers memos by title, and the code never shows |
 | 2 | Find in a memo, rename and merge labels, export as Markdown and web page | Works from the keyboard. A label change reaches all memos or none |
 | 2 | Optional analytics | Off by default, kept on the device, never containing memo text |
