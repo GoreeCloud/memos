@@ -4,7 +4,7 @@
 
 Private quick notes on a masonry board. Memos keeps thoughts, checklists and links in your browser, without an account and without sending anything anywhere.
 
-> **Status:** version 0.1.0, development. Nothing has been released or deployed. The [screens are approved](docs/design/README.md). So is the icon. Its dark, light and one-color versions are still waiting.
+> **Status:** version 0.1.0, development. Nothing has been released or deployed. The [screens are approved](docs/design/README.md). So is the icon, in four versions.
 
 ![The Memos board on a computer, with memos of different heights in four columns](docs/design/approved/computer-light.png)
 

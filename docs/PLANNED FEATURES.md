@@ -4,7 +4,6 @@ None of this exists yet. [FEATURES](FEATURES.md) holds the complete approved sco
 
 | Stage | Capability | Done when |
 | --- | --- | --- |
-| 2 | Dark, light and one-color versions of the icon | Approved, and used where a platform asks for them |
 | 2 | The icon on a real phone and in a password manager | Seen on a home screen and fetched by the vault in use |
 | 2 | Open offline and install as an app | The board opens without a connection, and an update never loses a draft |
 | 2 | Links by name | Typing `[[` offers memos by title, and the code never shows |
