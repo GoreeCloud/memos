@@ -46,6 +46,7 @@ Sunflower is the yellow of the icon. It replaced berry, which the founder did no
 The founder approved both drawings on December 25, 2026: “Yes to all”. That includes tips for people who already use Memos, but only for things they have not done yet.
 
 - **Setup fills the whole screen.** It is never a box or a card. The board beside it changes with each choice, and a closed tab goes on at the same step.
+- **It fits with other fonts too.** Every step is tested at five sizes, also with wider letters.
 - **A tip points at the real control** with a ring and a thread. It never covers that control, the text being written or the Done button, and it gives way when there is no room.
 - **One tip at a time.** Doing the thing ends it for good. “Later” waits until the next visit, and “No more tips” ends them all. Settings, Help brings setup and tips back.
 - Different from the drawing: on a computer the link tip stands below the toolbar when it would otherwise cover the text.

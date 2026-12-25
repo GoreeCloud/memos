@@ -372,10 +372,11 @@ test('first run, the board, the editor and settings meet WCAG AA checks in both 
 });
 const saidSo=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('goreecloud-memos-preferences')));
 test('setup fills the screen, goes on where it stopped and is never asked twice',async()=>{
- for(const [width,height] of [[1280,860],[390,844],[360,600],[844,390]]){
-  await open({viewport:{width,height}},{});const setup=page.getByRole('dialog',{name:'Welcome to Memos'});await setup.waitFor();await page.waitForTimeout(400);assert.deepEqual(await setup.boundingBox(),{x:0,y:0,width,height});
+ // Fonts differ between devices, so every size is also tried with wider letters.
+ for(const wide of [false,true])for(const [width,height] of [[1280,860],[390,844],[360,600],[320,640],[844,390]]){
+  await open({viewport:{width,height}},{});const setup=page.getByRole('dialog',{name:'Welcome to Memos'});await setup.waitFor();if(wide)await page.evaluate(()=>{const sheet=[...document.styleSheets].at(-1);sheet.insertRule('.setup *{letter-spacing:.05em!important}',sheet.cssRules.length);});await page.waitForTimeout(400);assert.deepEqual(await setup.boundingBox(),{x:0,y:0,width,height});
   for(const next of ['Next','Next','Start writing']){
-   const button=page.getByRole('button',{name:next}),box=await button.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,`${width}: ${next}`);assert.equal(await page.evaluate(()=>{const text=document.querySelector('.setup-text'),edge=text.getBoundingClientRect().right-parseFloat(getComputedStyle(text).paddingRight)+1,main=document.querySelector('.setup-main');return [...text.querySelectorAll('.button,label,p')].filter(item=>item.getBoundingClientRect().right>edge).map(item=>item.textContent).join()+(main.scrollHeight>main.clientHeight+1?'cut off':'');}),'',`${width}: ${next} does not fit`);
+   const button=page.getByRole('button',{name:next}),box=await button.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,`${width}: ${next}`);assert.equal(await page.evaluate(wide=>{const text=document.querySelector('.setup-text'),edge=text.getBoundingClientRect().right-parseFloat(getComputedStyle(text).paddingRight)+1,main=document.querySelector('.setup-main');return [...text.querySelectorAll('.button,label,p')].filter(item=>item.getBoundingClientRect().right>edge).map(item=>item.textContent).join()+(!wide&&main.scrollHeight>main.clientHeight+1?'cut off':'');},wide),'',`${width}${wide?' with wide letters':''}: ${next} does not fit`);
    await accessible('setup '+width);await button.click();await page.waitForTimeout(80);
   }
   await setup.waitFor({state:'detached'});
