@@ -114,6 +114,14 @@ test('a memo is written, formatted, kept after a reload and changed again',async
  await tile('Trip').getByRole('button',{name:'Open: Trip'}).click({position:{x:24,y:24}});await page.getByRole('button',{name:'Version history'}).click();
  await page.getByRole('button',{name:'Restore'}).click();await toast('Earlier version restored');await tile('Trip').getByText('Leave early').waitFor();
 });
+test('keyboard focus is never hidden behind the floating bars',async()=>{
+ await open({viewport:{width:390,height:700}});await fill(varied(30));
+ for(let i=0;i<16;i++){
+  await page.keyboard.press('j');await page.waitForTimeout(60);
+  const seen=await page.evaluate(()=>{const tile=document.activeElement.getBoundingClientRect(),bar=document.querySelector('.topbar').getBoundingClientRect(),dock=document.querySelector('.dock').getBoundingClientRect();return Math.min(tile.bottom,dock.top)-Math.max(tile.top,bar.bottom)>=Math.min(60,tile.height-2);});
+  assert.ok(seen,'memo '+i+' is hidden');
+ }
+});
 test('memo text can never become markup or script',async()=>{
  await write('Hostile','<img src=x onerror="document.title=1"> [x](javascript:alert(1)) <script>document.title=2</script>');
  assert.equal(await page.title(),'Memos');assert.equal(await page.locator('.tile :is(img,script)').count(),0);assert.equal(await tile('Hostile').getByRole('link').count(),0);

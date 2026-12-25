@@ -78,7 +78,7 @@ kbd{font:600 12px/1 var(--gc-font-ui);padding:5px 8px;border-radius:8px;backgrou
 .paper-neutral{--paper:var(--paper-neutral)}.paper-iris{--paper:var(--paper-iris)}.paper-moss{--paper:var(--paper-moss)}.paper-sand{--paper:var(--paper-sand)}.paper-sky{--paper:var(--paper-sky)}.paper-rose{--paper:var(--paper-rose)}
 .tile{position:relative;display:flex;flex-direction:column;gap:8px;padding:18px 18px 8px;border-radius:var(--gc-radius-md);background:var(--paper);box-shadow:var(--lift);overflow-wrap:anywhere;transition:box-shadow var(--gc-motion-base),transform var(--gc-motion-base)}
 .tile:hover{box-shadow:0 2px 4px rgba(0,0,0,.05),0 16px 32px -12px rgba(33,29,34,.3)}
-.tile>*{position:relative}.tile-open{position:absolute!important;inset:0;border-radius:inherit}
+.tile>*{position:relative}.tile-open{position:absolute!important;inset:0;border-radius:inherit;scroll-margin:88px 0 120px}
 .tile h3,.tile-body,.tile-labels,.tile-items{pointer-events:none}.tile-body :is(a,button){pointer-events:auto}
 .tile h3{font-size:17px;line-height:1.35;font-weight:700;letter-spacing:-.012em}.tile h3,.tile.thought .tile-body{padding-right:26px}
 .tile>.tile-body:nth-child(2),.tile>.tile-items:nth-child(2){padding-right:22px}
