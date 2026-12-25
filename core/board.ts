@@ -1,10 +1,14 @@
 import {MAX_BULK_MEMOS,validateSelection,type MemoSelection} from './bulk.ts';
-import type {Memo,Status} from './model.ts';
+import {isSorted,type Memo,type Status} from './model.ts';
 
 export function boardGroups(rows:readonly Memo[],status:Status,collapsed:boolean){
+ if(status!=='active')return {pinned:[] as Memo[],regular:rows,visible:rows};
+ // Rows come with the pinned ones first. Then two cuts are enough.
+ let cut=0;while(cut<rows.length&&rows[cut].pinned)cut++;
+ if(isSorted(rows)){const pinned=rows.slice(0,cut),regular=rows.slice(cut);return {pinned,regular,visible:collapsed?regular:rows};}
  const pinned:Memo[]=[],regular:Memo[]=[];
  for(const memo of rows){
-  if(status==='active'&&memo.pinned)pinned.push(memo);
+  if(memo.pinned)pinned.push(memo);
   else regular.push(memo);
  }
  return {pinned,regular,visible:collapsed?regular:[...pinned,...regular]};

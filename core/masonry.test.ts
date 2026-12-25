@@ -1,6 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {columnCount,placeTiles,tilesInView,tileWidth} from './masonry.ts';
+import {columnCount,placeTiles as place,tilesInView,tileWidth} from './masonry.ts';
+// Every tile of a board, for looking at all of them.
+const placeTiles=(...input:Parameters<typeof place>)=>{const board=place(...input);return {...board,tiles:tilesInView(board,-Infinity,Infinity)};};
 const guess=()=>100;
 const heights=(entries:Record<string,number>)=>new Map(Object.entries(entries));
 
@@ -42,8 +44,8 @@ test('remembered columns that no longer exist are placed again',()=>{
 });
 test('only tiles near the viewport are returned, in reading order',()=>{
  const ids=Array.from({length:1000},(_,i)=>'m'+i),board=placeTiles(ids,new Map(ids.map(id=>[id,100])),guess,4,0);
- const shown=tilesInView(board.tiles,1000,1400);
- assert.equal(shown.length,16);
+ const shown=tilesInView(board,1000,1400);
+ assert.equal(shown.length,16);assert.ok(shown.every(tile=>ids[tile.index]===tile.id));
  assert.deepEqual(shown.map(t=>t.id),[...shown.map(t=>t.id)].sort((a,b)=>Number(a.slice(1))-Number(b.slice(1))));
 });
 test('an empty board has no height and invalid columns are refused',()=>{

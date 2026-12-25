@@ -2,11 +2,21 @@ import {create,revise,compareUTC,type Draft,type Memo} from '../../core/model.ts
 import {applyBulk,validateSelection,type BulkAction,type MemoSelection} from '../../core/bulk.ts';
 import {makeCheckpoint,nextAutomaticCheckpoint,MAX_DRAFTS,type CaptureCheckpoint,type DraftTarget} from '../../core/capture.ts';
 import {changeLabels,relabel,undoLabels,type LabelUndo} from '../../core/labels.ts';
+import type {MemoChanges} from '../../core/collection.ts';
 import {decryptRecoverySet} from '../../core/encrypted-set.ts';
 import {verifyRecoverySet,type RecoveryFile} from '../../core/recovery-set.ts';
 import {createPartitionWriter,type RecoveryPart} from '../../core/partition.ts';
 import {createRecoveryWriter,parseRecoveryBundle,recoveryPatch,type RecoveryBundle} from '../../core/recovery.ts';
+export const CHANGED='goreecloud-memos-changed';
 export function createMemoStore(name='goreecloud-memos-development'){
+ // What was written since the app last asked. Nothing has to be read again to show it.
+ let changes:MemoChanges={memos:[],removed:[]},everything=false;
+ function takeChanges():MemoChanges|null{const taken=everything?null:changes;changes={memos:[],removed:[]};everything=false;return taken;}
+ function wrote(memos:readonly Memo[]|null,removed:readonly string[]=[]):void{
+  if(!memos)everything=true;else{for(const memo of memos)changes.memos.push(memo);for(const id of removed)changes.removed.push(id);}
+  // Other tabs hear about it through storage and read again. Without storage they do so when they come to the front.
+  if(typeof window!=='undefined')try{window.localStorage.setItem(CHANGED,crypto.randomUUID());}catch{/* they still refuse to overwrite */}
+ }
  let opened:Promise<IDBDatabase>|undefined;
  function database():Promise<IDBDatabase>{
   if(opened)return opened;
@@ -40,7 +50,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
  async function insert(memos:Memo[],historyRows:Memo[]=memos):Promise<void>{
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'});let failure:unknown;
-   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
+   tx.oncomplete=()=>{wrote(memos);resolve();};tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
    try{for(const m of memos)tx.objectStore('memos').add(m);for(const row of historyRows)tx.objectStore('history').add(row);}catch(e){failure=e;tx.abort();}
   });
  }
@@ -48,14 +58,14 @@ export function createMemoStore(name='goreecloud-memos-development'){
   return insert([create(draft,crypto.randomUUID(),new Date().toISOString())]);
  }
  async function update(memo:Memo,patch:Parameters<typeof revise>[2]):Promise<void>{
-  const target={id:memo.id,revision:memo.revision},changes=structuredClone(patch);
+  const target={id:memo.id,revision:memo.revision},patched=structuredClone(patch);
   const db=await database();return new Promise((resolve,reject)=>{
-   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos');let failure:unknown;
+   const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos');let failure:unknown,next:Memo;
    const req=store.get(target.id);req.onsuccess=()=>{try{
     if(!req.result)throw Error('Memo no longer exists');
-    const next=revise(req.result,target.revision,changes,new Date().toISOString());store.put(next);tx.objectStore('history').add(next);
+    next=revise(req.result,target.revision,patched,new Date().toISOString());store.put(next);tx.objectStore('history').add(next);
    }catch(e){failure=e;tx.abort();}};
-   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
+   tx.oncomplete=()=>{wrote([next]);resolve();};tx.onabort=()=>reject(failure||tx.error||Error('Save aborted'));
   });
  }
  async function bulkUpdate(selection:MemoSelection[],action:BulkAction):Promise<number>{
@@ -63,8 +73,8 @@ export function createMemoStore(name='goreecloud-memos-development'){
   validateSelection(targets);
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos');
-   const now=new Date().toISOString();let failure:unknown,changed=0;
-   tx.oncomplete=()=>resolve(changed);
+   const now=new Date().toISOString();let failure:unknown;const changed:Memo[]=[];
+   tx.oncomplete=()=>{wrote(changed);resolve(changed.length);};
    tx.onabort=()=>reject(failure||tx.error||Error('Bulk operation aborted'));
    for(const target of targets){
     const req=store.get(target.id);
@@ -72,7 +82,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
      const current=req.result as Memo|undefined;
      if(!current)throw Error('Selected memo no longer exists');
      const next=applyBulk(current,target.revision,operation,now);
-     if(next!==current){store.put(next);tx.objectStore('history').add(next);changed++;}
+     if(next!==current){store.put(next);tx.objectStore('history').add(next);changed.push(next);}
     }catch(e){failure=e;tx.abort();}};
    }
   });
@@ -81,14 +91,14 @@ export function createMemoStore(name='goreecloud-memos-development'){
  async function eachLabel(next:(id:string,labels:readonly string[])=>readonly string[]):Promise<LabelUndo>{
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'}),memos=tx.objectStore('memos'),drafts=tx.objectStore('drafts');
-   let failure:unknown,undo:LabelUndo=[];
-   tx.oncomplete=()=>resolve(undo);tx.onabort=()=>reject(failure||tx.error||Error('Label change aborted'));
+   let failure:unknown,undo:LabelUndo=[],changed:Memo[]=[];
+   tx.oncomplete=()=>{wrote(changed);resolve(undo);};tx.onabort=()=>reject(failure||tx.error||Error('Label change aborted'));
    const readMemos=memos.getAll(),readDrafts=drafts.getAll();
    readDrafts.onsuccess=()=>{try{
     const result=changeLabels(readMemos.result as Memo[],readDrafts.result as CaptureCheckpoint[],next,new Date().toISOString());
     for(const memo of result.memos){memos.put(memo);tx.objectStore('history').add(memo);}
     for(const draft of result.drafts)drafts.put(draft);
-    undo=result.undo;
+    undo=result.undo;changed=result.memos;
    }catch(e){failure=e;tx.abort();}};
   });
  }
@@ -101,7 +111,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction(['memos','history'],'readwrite',{durability:'strict'}),store=tx.objectStore('memos'),past=tx.objectStore('history');
    let failure:unknown;
-   tx.oncomplete=()=>resolve(targets.length);tx.onabort=()=>reject(failure||tx.error||Error('Permanent deletion aborted'));
+   tx.oncomplete=()=>{wrote([],targets.map(target=>target.id));resolve(targets.length);};tx.onabort=()=>reject(failure||tx.error||Error('Permanent deletion aborted'));
    for(const target of targets){
     const req=store.get(target.id);
     req.onsuccess=()=>{try{
@@ -159,7 +169,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
    const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'});
    const memos=tx.objectStore('memos'),historyStore=tx.objectStore('history'),drafts=tx.objectStore('drafts');
    let failure:unknown,result:{memo:Memo;retiredDraftId?:string};
-   tx.oncomplete=()=>resolve(result);tx.onabort=()=>reject(failure||tx.error||Error('Capture commit aborted'));
+   tx.oncomplete=()=>{wrote([result.memo]);resolve(result);};tx.onabort=()=>reject(failure||tx.error||Error('Capture commit aborted'));
    function commit(memo:Memo){
     result={memo};
     if(candidate.target)memos.put(memo);else memos.add(memo);
@@ -209,7 +219,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   const db=await database();return new Promise((resolve,reject)=>{
    const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'});
    const draftStore=tx.objectStore('drafts');let failure:unknown;
-   tx.oncomplete=()=>resolve();tx.onabort=()=>reject(failure||tx.error||Error('Recovery import aborted'));
+   tx.oncomplete=()=>{wrote(null);resolve();};tx.onabort=()=>reject(failure||tx.error||Error('Recovery import aborted'));
    const count=draftStore.count();count.onsuccess=()=>{try{
     const drafts=bundle.drafts??[];
     if(count.result+drafts.length>MAX_DRAFTS)throw Error('Recovery exceeds local draft checkpoint limit');
@@ -293,7 +303,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   });
  }
  async function close(){if(opened){const db=await opened;db.close();opened=undefined;}}
- return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
+ return {all,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
 }
 const instance=createMemoStore();
-export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;
+export const {all,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;

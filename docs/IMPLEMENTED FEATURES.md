@@ -34,4 +34,5 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 - Exports are not encrypted, and the export window says so.
 - On an iPhone the link list should stay above the keyboard. That has not been tried on a real one.
 - Offline opening needs HTTPS and a host that does not alter the files. It has been tested in Chrome only.
-- Search in memory was measured in December at 13 ms for targeted and 18 ms for broad queries (95th percentile, 50,000 made-up memos, Node.js). Save and search times in a browser have not been measured.
+- **Speed,** measured on December 25, 2026 with `e2e/speed.mjs`, 50,000 made-up memos and 40 samples in Chrome 159 on two cores of a 2.1 GHz Xeon, until the change is on the screen, 95th percentile: save 50 ms, search 65 ms. The targets are 100 and 200 ms. With the processor slowed four times, which misses the targets: save 161 ms, search 208 ms. With 5,000 memos, slowed four times: save 89 ms, search 83 ms. No real phone has been measured.
+- **Opening 50,000 memos takes about 2.4 seconds.** Nearly all of it is the browser reading its database. 5,000 memos open in about 1.1 seconds on the slowed processor.

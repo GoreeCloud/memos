@@ -11,7 +11,7 @@ export function makeCheckpoint(draft:Draft,target:DraftTarget|null,id:string,cre
  if(target&&(!isMemoId(target.id)||!Number.isSafeInteger(target.revision)||target.revision<1))throw Error('Invalid original memo revision');
  return {id,createdAt,draft:{title:draft.title,body:draft.body,labels:[...draft.labels],items:draft.items.map(i=>({...i})),color:draft.color},target:target?{id:target.id,revision:target.revision}:null};
 }
-export function checkpointTarget(checkpoint:CaptureCheckpoint,memos:Memo[]):{kind:'new'}|{kind:'edit';memo:Memo}|{kind:'conflict'}{
+export function checkpointTarget(checkpoint:CaptureCheckpoint,memos:readonly Memo[]):{kind:'new'}|{kind:'edit';memo:Memo}|{kind:'conflict'}{
  if(!checkpoint.target)return {kind:'new'};
  const memo=memos.find(m=>m.id===checkpoint.target!.id);
  if(!memo||memo.status==='trashed'||memo.revision!==checkpoint.target.revision)return {kind:'conflict'};

@@ -19,6 +19,8 @@ Not released.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**
+- Large boards are quick. With 50,000 memos a save took 2.7 seconds and now takes 50 ms, because only what a change touches is shown anew instead of reading every memo again.
+- Another open tab shows a change by itself.
 - Undo in a memo takes back whole steps. It went letter by letter, because the starting text of the box and every icon were rewritten on each key.
 - Fast typing right after picking a link, using a format button or opening find stays in order. The cursor used to move one frame late.
 - On a phone, Done stays beside Discard.

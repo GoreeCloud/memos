@@ -38,9 +38,23 @@ export function revise(current:Memo,expected:number,patch:Partial<Draft>&Partial
  const rewritten=saved.title!==current.title||saved.body!==current.body||saved.items.length!==current.items.length||saved.items.some((item,i)=>item.id!==current.items[i].id||item.text!==current.items[i].text);
  return {...saved,id:current.id,pinned:next.status==='active'&&next.pinned,status:next.status,revision:expected+1,updatedAt:rewritten?now:current.updatedAt};
 }
-export function visible(memos:Memo[],query:string,status:Status,label=''):Memo[] {
- const q=query.trim().toLocaleLowerCase();
- return memos.filter(m=>m.status===status&&(!label||m.labels.includes(label))&&(!q||[m.title,m.body,...m.labels,...m.items.map(i=>i.text)].join(' ').replace(/\[\[memo:[^\]\s]*\]\]/g,' ').toLocaleLowerCase().includes(q)))
- .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||compareUTC(b.updatedAt,a.updatedAt)||a.id.localeCompare(b.id));
+// The order of the board: pinned first, then the newest.
+export function compareMemos(a:Memo,b:Memo):number{return Number(b.pinned)-Number(a.pinned)||compareUTC(b.updatedAt,a.updatedAt)||(a.id<b.id?-1:a.id>b.id?1:0);}
+// Lists that are known to be in this order do not have to be checked or sorted again.
+const inOrder=new WeakSet<readonly Memo[]>();
+export function markSorted(memos:Memo[]):Memo[]{inOrder.add(memos);return memos;}
+export const isSorted=(memos:readonly Memo[])=>inOrder.has(memos);
+// A memo is never changed in place, so its text can be prepared once for every search.
+const prepared=new WeakMap<Memo,string>();
+export function searchText(memo:Memo):string{
+ let text=prepared.get(memo);
+ if(text===undefined)prepared.set(memo,text=[memo.title,memo.body,...memo.labels,...memo.items.map(item=>item.text)].join(' ').replace(/\[\[memo:[^\]\s]*\]\]/g,' ').toLocaleLowerCase());
+ return text;
+}
+export function visible(memos:readonly Memo[],query:string,status:Status,label=''):Memo[] {
+ const q=query.trim().toLocaleLowerCase(),found=memos.filter(m=>m.status===status&&(!label||m.labels.includes(label))&&(!q||searchText(m).includes(q)));
+ if(inOrder.has(memos))return markSorted(found);
+ for(let i=1;i<found.length;i++)if(compareMemos(found[i-1],found[i])>0)return markSorted(found.sort(compareMemos));
+ return markSorted(found);
 }
 export function exportJSON(memos:Memo[]):string {return JSON.stringify({format:'goreecloud-memos-local',version:1,memos},null,2);}

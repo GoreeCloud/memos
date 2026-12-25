@@ -14,20 +14,27 @@ export type MemoLinkIndex={
  incoming:Map<string,string[]>;
  byLabel:Map<string,string[]>;
 };
-export function buildLinkIndex(memos:Memo[]):MemoLinkIndex{
- const visible=new Map(memos.filter(m=>m.status!=='trashed').map(m=>[m.id,m]));
- const outgoing=new Map<string,string[]>(),incoming=new Map<string,string[]>(),byLabel=new Map<string,string[]>();
- for(const memo of visible.values()){
-  const ids=referenceIds([memo.body,...memo.items.map(item=>item.text)].join('\n')).filter(id=>id!==memo.id);
-  outgoing.set(memo.id,ids);
-  for(const id of ids)if(visible.has(id)){
-   const sources=incoming.get(id)||[];sources.push(memo.id);incoming.set(id,sources);
+// Each part is worked out when it is first asked for. Most changes to a board ask for none of them.
+const references=new WeakMap<Memo,string[]>();
+function referencesOf(memo:Memo):string[]{
+ let ids=references.get(memo);
+ if(!ids)references.set(memo,ids=referenceIds([memo.body,...memo.items.map(item=>item.text)].join('\n')).filter(id=>id!==memo.id));
+ return ids;
+}
+export function buildLinkIndex(memos:readonly Memo[]):MemoLinkIndex{
+ let visible:Map<string,Memo>|undefined,links:Pick<MemoLinkIndex,'outgoing'|'incoming'|'byLabel'>|undefined;
+ const all=()=>visible??=new Map(memos.filter(memo=>memo.status!=='trashed').map(memo=>[memo.id,memo]));
+ const linked=()=>{
+  if(links)return links;
+  const outgoing=new Map<string,string[]>(),incoming=new Map<string,string[]>(),byLabel=new Map<string,string[]>(),known=all();
+  for(const memo of known.values()){
+   const ids=referencesOf(memo);outgoing.set(memo.id,ids);
+   for(const id of ids)if(known.has(id)){const sources=incoming.get(id);if(sources)sources.push(memo.id);else incoming.set(id,[memo.id]);}
+   if(memo.status==='active')for(const label of new Set(memo.labels)){const notes=byLabel.get(label);if(notes)notes.push(memo.id);else byLabel.set(label,[memo.id]);}
   }
-  if(memo.status==='active')for(const label of new Set(memo.labels)){
-   const notes=byLabel.get(label)||[];notes.push(memo.id);byLabel.set(label,notes);
-  }
- }
- return {visible,outgoing,incoming,byLabel};
+  return links={outgoing,incoming,byLabel};
+ };
+ return {get visible(){return all();},get outgoing(){return linked().outgoing;},get incoming(){return linked().incoming;},get byLabel(){return linked().byLabel;}};
 }
 export function connections(index:MemoLinkIndex,id:string){
  if(!index.visible.has(id))return {outgoing:[] as Memo[],incoming:[] as Memo[],unavailable:0};

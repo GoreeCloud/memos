@@ -1,5 +1,5 @@
 import {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {compareUTC,visible,type Color,type Memo,type Status} from '../../core/model.ts';
+import {compareUTC,searchText,visible,type Color,type Memo,type Status} from '../../core/model.ts';
 import {boardGroups,resolveVisibleSelection,selectVisible,toggleMemoSelection} from '../../core/board.ts';
 import {MAX_BULK_MEMOS,type BulkAction,type MemoSelection} from '../../core/bulk.ts';
 import {checkpointTarget,type CaptureCheckpoint} from '../../core/capture.ts';
@@ -7,6 +7,7 @@ import {itemsToLines,orderItems} from '../../core/checklist.ts';
 import {buildLinkIndex} from '../../core/links.ts';
 import {plainNames} from '../../core/names.ts';
 import type {LabelUndo} from '../../core/labels.ts';
+import {applyChanges,reconcile,Tally,type MemoChanges} from '../../core/collection.ts';
 import {runMutation} from '../../core/mutation.ts';
 import {minimumTileFor,previewLines,readPreferences,type Preferences} from '../../core/preferences.ts';
 import * as storage from './store.ts';
@@ -37,6 +38,7 @@ function readRoute():Route{
  if(view==='label'){try{return {view:'active',label:decodeURIComponent(label)};}catch{return {view:'active',label:''};}}
  return {view:view==='archive'?'archived':view==='trash'?'trashed':view==='settings'?'settings':'active',label:''};
 }
+const canHearOthers=()=>{try{return !!window.localStorage;}catch{return false;}};
 const go=(path:string)=>{location.hash='#/'+path;};
 
 function estimate(memo:Memo,width:number,lines:number|null):number{
@@ -48,7 +50,7 @@ function estimate(memo:Memo,width:number,lines:number|null):number{
 }
 
 export function App(){
- const [memos,setMemos]=useState<Memo[]>([]),[drafts,setDrafts]=useState<CaptureCheckpoint[]>([]);
+ const [memos,setMemos]=useState<readonly Memo[]>([]),[drafts,setDrafts]=useState<CaptureCheckpoint[]>([]);
  const [phase,setPhase]=useState<'loading'|'ready'|'failed'>('loading'),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
  const [route,setRoute]=useState<Route>(readRoute),[query,setQuery]=useState(''),[collapsed,setCollapsed]=useState(false);
  const [selection,setSelection]=useState<MemoSelection[]>([]),[editor,setEditor]=useState<{start:EditorStart;key:number}|null>(null),[reading,setReading]=useState<Memo|null>(null);
@@ -56,7 +58,7 @@ export function App(){
  const [naming,setNaming]=useState<string|null>(null),[exporting,setExporting]=useState<ExportScope|null>(null);
  const {newVersion}=useOffline();
  const [preferences,setPreferences]=useState<Preferences>(load),[welcome,setWelcome]=useState(()=>!preferences.welcomed);
- const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0);
+ const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0),stale=useRef(false),shownChanges=useRef(0);
  latest.current=memos;
  const ready=phase==='ready',status:Status=route.view==='settings'?'active':route.view;
 
@@ -67,16 +69,40 @@ export function App(){
   return next;
  }),[]);
 
- const refresh=useCallback(async()=>{const rows=await storage.all();latest.current=rows;setMemos(rows);},[]);
+ const byId=useRef(new Map<string,Memo>()),tally=useRef(new Tally());
+ const show=useCallback((rows:readonly Memo[]|null,given?:MemoChanges)=>{
+  // A version that is older than the one on the board never comes back.
+  const changes=given&&{...given,memos:given.memos.filter(memo=>(byId.current.get(memo.id)?.revision??0)<=memo.revision)};
+  const next=rows??applyChanges(latest.current,changes!,byId.current);
+  if(changes){
+   const put=(id:string,memo?:Memo)=>{const old=byId.current.get(id);if(old)tally.current.count(old,-1);if(memo){tally.current.count(memo,1);byId.current.set(id,memo);}else byId.current.delete(id);};
+   for(const memo of changes.memos)put(memo.id,memo);for(const id of changes.removed)put(id);
+  }else{byId.current=new Map(next.map(memo=>[memo.id,memo]));tally.current=new Tally(next);}
+  latest.current=next;setMemos(next);
+ },[]);
+ const refresh=useCallback(async()=>{stale.current=false;
+  for(;;){
+   const at=shownChanges.current,rows=await storage.all();
+   // Something was saved and shown while this was reading. What was read is older, so it is read again.
+   if(at!==shownChanges.current)continue;
+   const during=storage.takeChanges();show(reconcile(latest.current,rows));
+   if(during){show(null,during);return;}
+  }
+ },[show]);
+ // After a change only the memos it touched are shown anew. A restored backup is read in full.
+ const settle=useCallback(async()=>{const changes=storage.takeChanges();shownChanges.current++;if(changes)show(null,changes);else await refresh();},[refresh,show]);
  const refreshDrafts=useCallback(async()=>{setDrafts((await storage.listDrafts()).sort((a,b)=>compareUTC(b.createdAt,a.createdAt)));},[]);
  const start=useCallback(()=>{setPhase('loading');Promise.all([refresh(),refreshDrafts()]).then(()=>setPhase('ready'),error=>{setFailure(text(error));setPhase('failed');});},[refresh,refreshDrafts]);
  useEffect(start,[start]);
  useEffect(()=>{
   const changed=()=>{setRoute(readRoute());setSelection([]);setMenu(null);window.scrollTo(0,0);};
-  // Another tab may have saved something while this one was in the background.
-  const returned=()=>{if(document.visibilityState==='visible'&&!lock.current)void refresh().catch(()=>{});};
-  window.addEventListener('hashchange',changed);document.addEventListener('visibilitychange',returned);
-  return ()=>{window.removeEventListener('hashchange',changed);document.removeEventListener('visibilitychange',returned);};
+  // Another tab says when it saved something. After a long time away, or a page brought back whole, the board is read again anyway.
+  let hidden=0;
+  const again=()=>{if(stale.current&&document.visibilityState==='visible'&&!lock.current)void refresh().catch(()=>{stale.current=true;});};
+  const returned=()=>{if(document.visibilityState==='hidden'){hidden=Date.now();return;}if(Date.now()-hidden>600_000||!canHearOthers())stale.current=true;again();};
+  const heard=(event:StorageEvent)=>{if(event.key===storage.CHANGED||event.key===null){stale.current=true;again();}},shown=(event:PageTransitionEvent)=>{if(event.persisted){stale.current=true;again();}};
+  window.addEventListener('hashchange',changed);document.addEventListener('visibilitychange',returned);window.addEventListener('storage',heard);window.addEventListener('pageshow',shown);
+  return ()=>{window.removeEventListener('hashchange',changed);document.removeEventListener('visibilitychange',returned);window.removeEventListener('storage',heard);window.removeEventListener('pageshow',shown);};
  },[refresh]);
  useEffect(()=>{
   const media=matchMedia('(prefers-color-scheme: dark)');
@@ -90,30 +116,32 @@ export function App(){
    if(lock.current){notify('Memos is still working. Try again in a moment.');return false;}
    lock.current=true;setBusy(true);
    try{
-    const result=await runMutation(write,refresh);
+    const result=await runMutation(write,settle);
     if(!result.committed){notify(text(result.error));void refresh().catch(()=>{});return false;}
     if(result.refresh==='failed'){setFailure('Your change was saved, but the board could not be read again.');setPhase('failed');}
     else if(done)notify(done,undo);
     return true;
-   }finally{lock.current=false;setBusy(false);}
+   }finally{lock.current=false;setBusy(false);if(stale.current)void refresh().catch(()=>{});}
   });
   queue.current=run.catch(()=>false);return run;
- },[notify,refresh]);
+ },[notify,refresh,settle]);
  type Patch=Parameters<typeof storage.update>[1];
  const patch=useCallback((memo:Memo,change:Patch|((now:Memo)=>Patch),done:string)=>{
-  const current=()=>latest.current.find(other=>other.id===memo.id)??memo;
+  const current=()=>byId.current.get(memo.id)??memo;
   return commit(()=>{const now=current();return storage.update(now,typeof change==='function'?change(now):change);},done,done?()=>void commit(()=>storage.update(current(),{status:memo.status,pinned:memo.pinned,color:memo.color}),'Undone'):undefined);
  },[commit]);
 
+ // Text is prepared for searching while nothing else happens, so the first search is as quick as the next.
+ useEffect(()=>{
+  let at=0,id=0;const idle=window.requestIdleCallback??((run:IdleRequestCallback)=>window.setTimeout(()=>run({didTimeout:false,timeRemaining:()=>4}),60)),stop=window.cancelIdleCallback??window.clearTimeout;
+  const prepare=(deadline:IdleDeadline)=>{while(at<memos.length&&deadline.timeRemaining()>1)for(const end=Math.min(memos.length,at+100);at<end;at++)searchText(memos[at]);if(at<memos.length)id=idle(prepare);};
+  id=idle(prepare);return ()=>stop(id);
+ },[memos]);
  const graph=useMemo(()=>buildLinkIndex(memos),[memos]);
  const shownQuery=useDeferredValue(query);
  const rows=useMemo(()=>visible(memos,shownQuery,status,route.label),[memos,shownQuery,status,route.label]);
  const groups=useMemo(()=>boardGroups(rows,status,collapsed),[rows,status,collapsed]);
- const counts=useMemo(()=>{
-  const known=new Set(memos.flatMap(memo=>memo.labels)),labels=new Map<string,number>(),states={active:0,archived:0,trashed:0};
-  for(const memo of memos){states[memo.status]++;if(memo.status==='active')for(const label of memo.labels)labels.set(label,(labels.get(label)??0)+1);}
-  return {...states,known,labels:[...labels].sort((a,b)=>a[0].localeCompare(b[0]))};
- },[memos]);
+ const counts=useMemo(()=>{void memos;const {states}=tally.current;return {...states,labels:tally.current.labels(),has:(label:string)=>tally.current.has(label)};},[memos]);
  const selected=useMemo(()=>new Set(selection.map(x=>x.id)),[selection]),selecting=selection.length>0;
 
  const edit=useCallback((start:EditorStart)=>{setMenu(null);setEditor({start,key:++counter.current});},[]);
@@ -125,10 +153,11 @@ export function App(){
   if(route.label)first.draft.labels=[route.label];
   edit(first);
  },[edit,route.label]);
- const openById=useCallback((id:string)=>{const memo=latest.current.find(other=>other.id===id);if(memo)open(memo);},[open]);
+ const openById=useCallback((id:string)=>{const memo=byId.current.get(id);if(memo)open(memo);},[open]);
  const toggle=useCallback((memo:Memo)=>{setSelection(old=>{if(old.length>=MAX_BULK_MEMOS&&!old.some(x=>x.id===memo.id)){notify('You can select up to '+MAX_BULK_MEMOS+' memos at a time');return old;}return toggleMemoSelection(old,memo);});},[notify]);
  const remove=useCallback((targets:MemoSelection[])=>setQuestion({title:targets.length===1?'Delete this memo forever?':`Delete ${targets.length} memos forever?`,body:'All saved versions are deleted too. This cannot be undone.',action:'Delete forever',danger:true,run:()=>{void commit(()=>storage.purge(targets),targets.length===1?'Memo deleted':targets.length+' memos deleted').then(()=>{setSelection([]);setReading(null);});}}),[commit]);
- const memoTitle=useCallback((id:string)=>{const memo=graph.visible.get(id);return memo?nameOf(memo):null;},[graph]);
+ // A new function whenever the memos change, so tiles show a new title of a memo they link to.
+ const memoTitle=useMemo(()=>{void memos;return (id:string)=>{const memo=byId.current.get(id);return memo&&memo.status!=='trashed'?nameOf(memo):null;};},[memos]);
  const copyMemo=useCallback(async(memo:Memo)=>{
   try{await navigator.clipboard.writeText(plainNames([memo.title,memo.body,itemsToLines(memo.items)].filter(Boolean).join('\n\n'),memoTitle));notify('Copied');}catch{notify('The browser did not allow copying');}
  },[notify,memoTitle]);
@@ -202,7 +231,7 @@ export function App(){
    const tiles=[...document.querySelectorAll<HTMLElement>('.tile-open')],at=tiles.indexOf(document.activeElement as HTMLElement);
    if((key==='j'||key==='k')&&tiles.length){event.preventDefault();focusTile(tiles[at<0?0:Math.max(0,Math.min(tiles.length-1,at+(key==='j'?1:-1)))]);return;}
    if(at<0)return;
-   const memo=latest.current.find(other=>other.id===tiles[at].dataset.memo);if(!memo)return;
+   const memo=byId.current.get(tiles[at].dataset.memo!);if(!memo)return;
    if(event.key.startsWith('Arrow')){const next=neighbour(tiles,tiles[at],event.key);if(next){event.preventDefault();focusTile(next);}}
    else if(key==='x')toggle(memo);
    else if(key==='p'&&memo.status==='active')actions.pin(memo);
@@ -236,7 +265,7 @@ export function App(){
     {counts.labels.length>0&&route.view==='active'&&<nav className="label-strip" aria-label="Filter by label"><a href="#/" aria-current={!route.label?'page':undefined}>All</a>{counts.labels.map(([label])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}>{label}</a>)}</nav>}
     {newVersion&&<div className="banner"><Icon name="sparkle"/><p><strong>A new version of Memos is ready.</strong> <span>Your memos and drafts stay as they are.</span></p><button type="button" className="button" onClick={openNewVersion}>Reload</button></div>}
     {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(plainNames(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'',memoTitle)).slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
-    <div className="view-head"><div className="view-name"><h1>{heading}</h1>{route.label&&ready&&counts.known.has(route.label)&&<button type="button" className="icon-button" aria-haspopup="menu" aria-label={'Actions for the label '+route.label} title="Label actions" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();labelMenu(route.label,{x:box.left-20,y:box.bottom+6},event.currentTarget);}}><Icon name="more"/></button>}</div>
+    <div className="view-head"><div className="view-name"><h1>{heading}</h1>{route.label&&ready&&counts.has(route.label)&&<button type="button" className="icon-button" aria-haspopup="menu" aria-label={'Actions for the label '+route.label} title="Label actions" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();labelMenu(route.label,{x:box.left-20,y:box.bottom+6},event.currentTarget);}}><Icon name="more"/></button>}</div>
      {route.view==='trashed'&&groups.regular.length>0&&<button type="button" className="button quiet danger" onClick={()=>remove(selectVisible(groups.regular))}>{query?'Delete these forever':groups.regular.length>MAX_BULK_MEMOS?`Delete the first ${MAX_BULK_MEMOS} forever`:'Empty trash'}</button>}
      {route.view==='active'&&ready&&!query&&<div className="composer"><button type="button" onClick={()=>create()}>Write a memo…</button><button type="button" className="icon-button" aria-label="New checklist" title="New checklist" onClick={()=>create('items')}><Icon name="checklist"/></button></div>}</div>
 
@@ -256,7 +285,7 @@ export function App(){
 
   {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>{const ids=new Set(selection.map(x=>x.id));setExporting({heading:'Memos',memos:memos.filter(memo=>ids.has(memo.id))});}} onDelete={()=>remove(selection)} onBulk={bulk}
    allPinned={selection.every(({id})=>memos.find(memo=>memo.id===id)?.pinned)}/>}
-  {editor&&<Editor key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(latest.current.find(other=>other.id===memo.id)??memo)} onRestored={refresh} onSaved={async()=>{await refresh();notify('Saved');}}/>}
+  {editor&&<Editor key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(byId.current.get(memo.id)??memo)} onRestored={settle} onSaved={async()=>{await settle();notify('Saved');}}/>}
   {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+reading.color} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
   {menu&&<ContextMenu menu={menu} onClose={()=>setMenu(null)}/>}
   {naming!==null&&<LabelDialog from={naming} memos={memos} onCancel={()=>setNaming(null)} onApply={(to,merge,count)=>{setNaming(null);void changeLabel(naming,to,merge?`Merged into “${to}”`:`Renamed on ${count} ${count===1?'memo':'memos'}`);}}/>}
