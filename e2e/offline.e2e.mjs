@@ -2,18 +2,17 @@
 import {test,before,after,beforeEach,afterEach} from 'node:test';
 import assert from 'node:assert/strict';
 import http from 'node:http';
-import {createRequire} from 'node:module';
 import {cp,mkdtemp,readdir,readFile,rm,writeFile,mkdir} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {extname,join,normalize} from 'node:path';
 import {writeServiceWorker} from '../scripts/offline.js';
+import {launch} from './browser.mjs';
 
-const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE??'playwright-core');
 const dist=process.env.MEMOS_DIST??'dist',shots=process.env.MEMOS_SHOTS;
 const types={'.html':'text/html','.js':'text/javascript','.css':'text/css','.svg':'image/svg+xml','.png':'image/png','.ico':'image/x-icon','.webmanifest':'application/manifest+json'};
 let browser,context,page,server,port,folder,served,problems;
 
-before(async()=>{browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'});if(shots)await mkdir(shots,{recursive:true});});
+before(async()=>{browser=await launch();if(shots)await mkdir(shots,{recursive:true});});
 after(()=>browser?.close());
 beforeEach(async()=>{
  folder=await mkdtemp(join(tmpdir(),'memos-'));await cp(dist,folder,{recursive:true});port=0;served=[];problems=[];await online();

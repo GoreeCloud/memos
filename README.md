@@ -47,6 +47,7 @@ npx vite preview
 | Unit and storage tests | `npm test` |
 | Types | `npm run check` |
 | Browser and accessibility tests, after a build, with Chrome installed | `npm run e2e` |
+| The same in Firefox or WebKit, after `npx playwright-core install firefox webkit` | `MEMOS_BROWSER=firefox npm run e2e` |
 | Speed with 50,000 made-up memos, after a build | `node e2e/speed.mjs` |
 
 Offline opening needs HTTPS, or `localhost`, and a built app. The development server leaves it off.

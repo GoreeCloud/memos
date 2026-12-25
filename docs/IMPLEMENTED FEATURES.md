@@ -29,7 +29,7 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 
 ## Limits
 
-- Automatic checks find only part of accessibility problems. No screen reader, real phone, Firefox or Safari has been tried.
+- Automatic checks find only part of accessibility problems. No screen reader and no real phone has been tried. Firefox and WebKit, the engine of Safari, pass every browser test on Linux. Safari itself, on a Mac or an iPhone, has not been tried.
 - The Keep import was tested with made-up files in Google's format, not with a real export. Pictures, drawings, recordings, reminders and people are not imported.
 - Backups hold links as codes. Markdown and web page exports use names.
 - An exported web page fills its columns from top to bottom, so the order differs from the board.

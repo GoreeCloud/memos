@@ -8,7 +8,7 @@
  --mark-ink:#7d5700;--on-mark-ink:#fff;--toast-action:#ffc21a;
  --field:#ffc21a;--field-text:#3a2a00;--field-soft:#5a4200;--field-bar:#3a2a00;--field-line:rgba(58,42,0,.28);--field-shade:rgba(58,42,0,.12);--field-choice:#fff;--on-field-choice:#3a2a00;
  --tip:#ffd85c;--tip-text:#3a2a00;--tip-fold:#dfa400;--pin:#e5383b;--pin-shine:#ffc9c5;
- --lens:rgba(255,255,255,.86);--edge:rgba(35,32,15,.09);--shade:rgba(35,32,15,.06);--mark:#ffd84d;
+ --lens:rgba(255,255,255,.95);--edge:rgba(35,32,15,.09);--shade:rgba(35,32,15,.06);--mark:#ffd84d;
  --paper-neutral:#fff;--paper-iris:#e9e3fb;--paper-moss:#dcefdd;--paper-sand:#fbeac0;--paper-sky:#d7e8fa;--paper-rose:#fbdce4;
  --lift:0 1px 2px rgba(35,32,15,.05),0 6px 18px -8px rgba(35,32,15,.16);--tile-line:22px;
 }
@@ -18,7 +18,7 @@
  --mark-ink:#ffcf4d;--on-mark-ink:#2a1e00;--toast-action:#7d5700;
  --field:#5c4300;--field-text:#fff3cf;--field-soft:#f0dca6;--field-bar:#ffcf4d;--field-line:rgba(255,207,77,.3);--field-shade:rgba(0,0,0,.25);--field-choice:#ffcf4d;--on-field-choice:#2a1e00;
  --tip:#ffd85c;--tip-text:#3a2a00;--tip-fold:#dfa400;--pin:#e5383b;--pin-shine:#ffc9c5;
- --lens:rgba(32,31,25,.9);--edge:rgba(255,255,255,.09);--shade:rgba(255,255,255,.08);--mark:#7a5c00;
+ --lens:rgba(32,31,25,.96);--edge:rgba(255,255,255,.09);--shade:rgba(255,255,255,.08);--mark:#7a5c00;
  --paper-neutral:#22211a;--paper-iris:#352d55;--paper-moss:#1f3d2c;--paper-sand:#46391a;--paper-sky:#1c3850;--paper-rose:#4f2937;
  --lift:0 1px 2px rgba(0,0,0,.35),0 8px 20px -10px rgba(0,0,0,.6);
 }

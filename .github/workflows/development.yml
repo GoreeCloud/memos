@@ -32,3 +32,23 @@ jobs:
           path: screenshots
           retention-days: 14
           if-no-files-found: ignore
+  other-browsers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: [firefox, webkit]
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.19.0'
+      - run: npm ci --ignore-scripts --no-audit --no-fund
+      - run: npm run build
+      - run: npx --no-install playwright-core install --with-deps ${{ matrix.browser }}
+      - run: npm run e2e
+        env:
+          MEMOS_BROWSER: ${{ matrix.browser }}
