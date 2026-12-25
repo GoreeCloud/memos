@@ -16,6 +16,8 @@ Not released.
 - Find in a memo, with the button beside the title or Ctrl+F. A memo opened from a board search shows the words at once.
 - Rename, merge and remove labels from the menu beside a label, on every memo at once and with undo. Unfinished drafts follow.
 - Export as Markdown files or as one web page, for a selection, a label or everything, with archived memos in their own section. Selections can still be saved as a Memos backup.
+- Setup in three steps that fills the screen, with a sample board that changes as you choose. It goes on where it stopped and is asked only once.
+- Four tips that point at the real controls: checklist, pin, links and search. Each leaves once it is done, and none comes for what is already in use.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**

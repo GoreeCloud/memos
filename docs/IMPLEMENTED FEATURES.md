@@ -20,7 +20,8 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 | Export | Markdown, one file per memo in a zip, or one web page without scripts, for a selection, a label or everything. Archived memos have their own section | `core/export.test.ts`, browser tests that open the files again |
 | Google Keep import | Text, checklists, labels, colors, pins, archive, trash and dates. Repeating an import adds nothing | `core/keep-import.test.ts`, browser test |
 | Settings and help | Searchable groups, theme, board options, storage protection, shortcuts, answers, feedback links, About | Browser accessibility checks |
-| First run | Three short steps with theme and memo width | Browser accessibility checks |
+| First run | Three steps that fill the screen, with a sample board that changes with theme and memo width. Goes on where it stopped | Browser tests at four sizes, accessibility checks |
+| Tips | Checklist, pin, links and search, each pointing at the real control. Can wait, stop for good and come back. Kept only in this browser | `core/guide.test.ts`, browser tests |
 | Icon | Favicon as ICO and SVG, home-screen icons and a web manifest. Not yet seen on a real phone or in a password manager | Browser test |
 | Accessibility | Full keyboard use, reduced motion and transparency, high contrast, light and dark | WCAG 2.2 AA rule checks in CI, both themes |
 | Privacy | No analytics, tracking or outside requests | The browser tests fail if the page contacts another site |

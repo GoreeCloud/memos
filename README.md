@@ -20,6 +20,7 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 - **Links between memos.** Type `[[` and pick a memo by name. A new title never breaks a link. Each memo lists the memos that point back to it and those that share labels.
 - **Version history.** Every saved change can be restored.
 - **Many at once.** Label, color, pin, archive, export or delete up to 200 memos together.
+- **A short start.** Three setup steps, then four tips that point at the real controls and leave once you have used them.
 - **Your data stays yours.** Encrypted or readable backups, and import from Google Keep.
 
 The full list, with evidence and limits, is in [implemented features](docs/IMPLEMENTED%20FEATURES.md).

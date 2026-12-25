@@ -17,7 +17,7 @@ type Props={
  preferences:Preferences;change:(patch:Partial<Preferences>)=>void;memos:readonly Memo[];drafts:readonly CaptureCheckpoint[];
  recovery:ReturnType<typeof useRecovery>;ready:boolean;busy:boolean;
  commit:(write:()=>Promise<unknown>,done:string)=>Promise<boolean>;resume:(draft:CaptureCheckpoint)=>void;removeDraft:(draft:CaptureCheckpoint)=>void;
- exportAll:()=>void;showWelcome:()=>void;notify:(message:string)=>void;
+ exportAll:()=>void;showWelcome:()=>void;showTips:()=>void;notify:(message:string)=>void;
 };
 type Section={id:string;group:string;title:string;icon:IconName;words:string;body:ReactNode};
 export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Ctrl or ⌘ + F','Find in the memo'],['[[','Link another memo'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
@@ -42,7 +42,7 @@ export function Settings(props:Props){
   {id:'privacy',group:'Privacy',title:'Privacy and storage',icon:'lock',words:'offline connection internet analytics tracking data network persistent encryption local account sync',body:<Storage notify={props.notify}/>},
   {id:'ai',group:'Privacy',title:'AI',icon:'sparkle',words:'artificial intelligence assistant openrouter goreecloud ai key',body:<p>Memos has no AI features yet, and nothing you write is sent to one. When they arrive they will be optional, off until you connect your own GoreeCloud AI server or OpenRouter key, and every memo feature will keep working without them.</p>},
   {id:'shortcuts',group:'Help',title:'Keyboard shortcuts',icon:'keyboard',words:'keys hotkeys',body:<dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl>},
-  {id:'help',group:'Help',title:'Help and answers',icon:'help',words:'support faq troubleshooting questions markdown formatting setup tips',body:<Help showWelcome={props.showWelcome}/>},
+  {id:'help',group:'Help',title:'Help and answers',icon:'help',words:'support faq troubleshooting questions markdown formatting setup introduction tips hints',body:<Help showWelcome={props.showWelcome} showTips={props.showTips}/>},
   {id:'feedback',group:'Help',title:'Report a problem or suggest a feature',icon:'info',words:'bug report feature request feedback issue github contact',body:<><p>Reports are public on GitHub. Please leave out anything private from your memos.</p><div className="row"><a className="button" href={repository+'/issues/new?title=Bug%3A%20'} target="_blank" rel="noopener noreferrer">Report a problem<Icon name="external" size={16}/></a><a className="button" href={repository+'/issues/new?title=Idea%3A%20'} target="_blank" rel="noopener noreferrer">Suggest a feature<Icon name="external" size={16}/></a></div></>},
   {id:'about',group:'Help',title:'About',icon:'memo',words:'version build channel date revision license changelog known issues acknowledgments github source updates',body:<About notify={props.notify}/>},
  ];
@@ -82,7 +82,7 @@ function Storage({notify}:{notify:(message:string)=>void}){
   <div className="setting switch"><span>{persisted?'The browser has promised not to clear your memos to save space.':'The browser may clear stored data when the device runs low on space.'}</span>{!persisted&&navigator.storage?.persist&&<button type="button" className="button" onClick={async()=>{const kept=await navigator.storage.persist();setPersisted(kept);notify(kept?'Storage is now protected':'The browser declined. Keep a backup file.');}}>Protect storage</button>}</div></>;
 }
 
-function Help({showWelcome}:{showWelcome:()=>void}){
+function Help({showWelcome,showTips}:{showWelcome:()=>void;showTips:()=>void}){
  const answers:[string,ReactNode][]=[
   ['Where did my memo go?','Check the archive and the trash, then search. Search looks through titles, text, checklists and labels in the view you are in. If you closed the tab while writing, look in Kept drafts.'],
   ['How do I format text?',<>Use the buttons in the editor or type Markdown: <code>**bold**</code>, <code>*italic*</code>, <code>~~struck~~</code>, <code>`code`</code>, <code># Heading</code>, <code>- list</code> and <code>&gt; quote</code>.</>],
@@ -92,7 +92,7 @@ function Help({showWelcome}:{showWelcome:()=>void}){
   ['What happens if I clear my browser data?','Your memos are removed with it. Keep a backup file, ideally an encrypted one.'],
   ['It says the memo was changed in another tab.','Two tabs edited the same memo. Your text stays in the editor, and you can save it as a new memo so that neither is lost.'],
  ];
- return <>{answers.map(([question,answer])=><details key={question} className="answer"><summary>{question}</summary><p>{answer}</p></details>)}<button type="button" className="button" onClick={showWelcome}>Show the introduction again</button></>;
+ return <>{answers.map(([question,answer])=><details key={question} className="answer"><summary>{question}</summary><p>{answer}</p></details>)}<p className="soft">Both can be seen again at any time. Your memos and settings stay as they are.</p><div className="row wrap"><button type="button" className="button" onClick={showWelcome}>Show the setup again</button><button type="button" className="button" onClick={showTips}>Show the tips again</button></div></>;
 }
 
 function About({notify}:{notify:(message:string)=>void}){
