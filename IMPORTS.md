@@ -26,3 +26,7 @@ Corrected candidate 4f2cf482e073c5638489f3108b69173e574464e7: resolved runtime p
 ## Candidate provenance verification checkpoint
 
 Candidate provenance: corrected revision 4f2cf482e073c5638489f3108b69173e574464e7, stable baseline 09a874553a767d0b627c430b896809cf4cf8c3e6. Isolated VPS candidate verified byte-for-byte against Git for 18 upstream files, including MIT license, source, retained tests, fixtures and schemas/specification. Candidate go.mod/go.sum add two files. All four external modules present in Go cache; objx v0.5.3 retrieved through normal Go module workflow and matched upstream go.sum. Five module license/NOTICE files copied and byte-verified in isolated qualification workspace. YAML NOTICE retained. Qualification manifest SHA256 0fb78bea3e50855d625e96739c95d15e5213a9e5c257e6810384a0564845bed9 covers all 20 source/build inputs and five notice files. go mod verify, retained tests and go vet passed again. The manifest and notices are staging evidence, not a published or signed distribution. Full redistribution and integration admission remain outstanding; no source added to the owning repository.
+
+## December 25, 2026 update
+
+No upstream code has been imported. This version adds GoreeCloud UI 1.3.0 (MIT, first-party), pinned by hash from its release, and three test tools that are not shipped: playwright-core (Apache-2.0), axe-core (MPL-2.0) and fake-indexeddb (Apache-2.0). `npm audit` reported no known vulnerabilities on this date. Notices for React and GoreeCloud UI still have to be packaged before anything is distributed.

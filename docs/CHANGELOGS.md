@@ -1,4 +1,25 @@
 # Changelogs
+
+## 0.1.0, development, December 25, 2026
+
+Not released.
+
+**New**
+- A masonry board with stable columns, two on a phone, that draws only what is near the screen.
+- A finished interface in light and dark for phone and desktop, on GoreeCloud UI 1.3.0: board, editor, settings, first-run steps, help, feedback links and About.
+- Markdown in memos, highlighted search, checklists that turn into text and back, paste onto the board, memo menus and keyboard shortcuts.
+- Import from Google Keep.
+- Permanent deletion from the trash, with the history of those memos.
+- Browser tests of the built app, with WCAG AA rule checks.
+
+**Changed**
+- Ticking, pinning, coloring, labeling or filing a memo keeps its date. Before, any of these moved it to the top.
+- The work described in the December 15 entries below is now in the repository. It had been kept only on a development computer.
+
+**Security**
+- The built page may load only its own files and may not open connections.
+
+## Earlier development
 2026-12-15 — original development baseline source and domain tests, upstream audit initiated; no versioned release or deployment.
 
 2026-12-15 — CI remediation: initial run 49495727476 passed install, audit and domain tests, but TypeScript 7 rejected the CSS side-effect import (TS2882); build was skipped. Added the official Vite client ambient declarations so TypeScript can resolve CSS imports. Re-run typecheck and build in PR; rollback is a revert of this small change. Browser-runtime testing remains separate.
