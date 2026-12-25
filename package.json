@@ -16,11 +16,13 @@
     "react-dom": "19.3.1"
   },
   "devDependencies": {
-    "vite": "8.4.3",
-    "typescript": "7.0.2",
     "@types/react": "19.3.4",
     "@types/react-dom": "19.3.0",
-    "fake-indexeddb": "6.2.9"
+    "axe-core": "4.14.1",
+    "fake-indexeddb": "6.2.9",
+    "playwright-core": "1.66.1",
+    "typescript": "7.0.2",
+    "vite": "8.4.3"
   },
   "description": "Private, local-first quick notes on a masonry board",
   "repository": {
