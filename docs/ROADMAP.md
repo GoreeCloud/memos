@@ -1,8 +1,15 @@
 # Roadmap
-1. Foundation: exact upstream revision, essential source/dependency audit, rights, tests, repository governance; not yet qualified.
-2. Initial original MemoCanvas and memo domain, local store, tests; in development.
-3. Import selected persistence, migrations, Markdown and portable archive engine; unified Go REST/OpenAPI boundary, ownership and authorization tests.
-4. Offline change queue, version recovery, conflict handling, backups and verified restores.
-5. Native Linux Qt Quick 6.12.0; Android Kotlin/Jetpack Compose Material 3 Expressive; iOS native SwiftUI; Windows and macOS scoped according to platform standards. Qualify platform-specific build, signed artifacts, official icon and accessibility.
-6. Signature/advanced/intelligent/optional AI, MIPS and ecosystem adapters; verified contracts before enabling.
-7. Candidate/release gates: exact source, vulnerability review, license, recovery, accessibility, benchmarks, qualified independent hosting, release and production authorization.
+
+| Stage | Outcome | Status |
+| --- | --- | --- |
+| 1. Web board | A finished local app: capture, masonry, search, backup, import | In development, version 0.1.0 |
+| 2. Identity and look | Approved icon and screens, favicon, offline opening | Waiting for approval |
+| 3. Android | Native Kotlin and Compose app with widgets and share sheet | Not started |
+| 4. Service and sync | Self-hosted API, GoreeCloud Identity sign-in, Open Sync, conflict handling | Not started |
+| 5. Richer memos | Attachments, reminders, more views, sharing | Not started |
+| 6. More platforms | Linux with Qt Quick, then Windows, iPhone and macOS | Not started |
+| 7. Intelligence | On-device suggestions, then optional AI | Not started |
+
+**Before a Candidate:** approved icon and screens, all six platform systems integrated or shown not to apply, checks on real devices and with a screen reader, measured save and search times, a restore rehearsal, and a security review.
+
+**Before Stable:** everything above on the released build, plus the Codi requirement in [Architecture](../ARCHITECTURE.md) if Codi has reached Candidate by then.

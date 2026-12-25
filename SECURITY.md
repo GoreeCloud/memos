@@ -1,2 +1,26 @@
 # Security
-Development source only: synthetic notes, no network service or authentication. Browser IndexedDB is not encrypted application storage and browser deletion can erase data. No sensitive use until privacy, recovery and isolation acceptance. No production defaults, no third-party telemetry. React text rendering; no raw HTML. Validate input bounds and reject stale revisions. Future backend must authenticate every protected request, enforce resource-level authorization, scoped credentials, revocation, upload bounds, safe archive handling, no public exposure by default, secure standard protocols and tested recovery. Upstream security and dependency advisory screening, exact version build, and negative authorization tests remain outstanding. Report issues without secrets or personal note contents.
+
+Memos is development software. Report problems through GitHub issues without private memo text, or through a private security advisory if the details would put people at risk.
+
+## Protections in place
+
+- **No way out for memo text.** The built page carries a content policy that allows only its own files and blocks every connection. The development server is exempt, because it needs one.
+- **Text cannot become code.** Memo text is never inserted as HTML. Only `http`, `https`, `mailto` and `tel` links without embedded credentials are clickable, and they open without a referrer.
+- **Changes cannot silently overwrite each other.** Every write checks the revision it was based on and saves the memo with its history in one transaction.
+- **Imports and restores are checked first.** Files are limited in size, read as strict UTF-8 and validated in full. A restore only adds memos and undoes itself if anything fails.
+- **Encrypted backups** use the browser's Web Crypto: AES-256-GCM, with a key from PBKDF2-HMAC-SHA-256 at 600,000 rounds, and a new salt and nonce for each file. A wrong passphrase or a changed file is rejected before anything is saved.
+- **Deleting for good** works only from the trash, asks first and removes all history of those memos.
+
+## Limits
+
+- Memos and drafts in the browser are not encrypted. Anyone who can use that browser profile can read them, and so can some browser extensions.
+- Readable backups are plain text. A lost passphrase cannot be recovered.
+- Clearing browser data deletes everything. The browser may also clear it when space is short, unless it agrees to protect it.
+- Deleting a memo does not erase it from backups, and the browser decides when the disk space is overwritten.
+- The browser limits what a page can remove from memory, so passphrases and text may stay there for a while.
+- The backup encryption has not been reviewed independently.
+- The content policy is set in the page. A host should also send it as a header, with `frame-ancestors 'none'`, which a page cannot set for itself.
+
+## Later
+
+A future server must check every request, separate each person's data, limit uploads, support sign-out everywhere, and never be public by default. None of that exists yet.

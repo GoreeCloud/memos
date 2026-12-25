@@ -22,3 +22,13 @@ jobs:
       - run: npm test
       - run: npm run check
       - run: npm run build
+      - run: npm run e2e
+        env:
+          MEMOS_SHOTS: screenshots
+      - uses: actions/upload-artifact@b7c566a772e6b6bfb58ed0dc250532a479d7789f # v6.0.0
+        if: ${{ !cancelled() }}
+        with:
+          name: screens-${{ github.sha }}
+          path: screenshots
+          retention-days: 14
+          if-no-files-found: ignore

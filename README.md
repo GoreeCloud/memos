@@ -2,11 +2,55 @@
 
 **Capture everything. Remember effortlessly.**
 
-Private, local-first quick notes with an original responsive masonry workspace. Rebranded Import initiative; this initial source is original development code, not an integrated upstream engine or release.
+Private quick notes on a masonry board. Memos keeps thoughts, checklists and links in your browser, without an account and without sending anything anywhere.
 
-## Development scope
-`apps/web` contains a React/TypeScript local-only development preview. `core` contains its typed memo domain and tests. No server, account login, sync, AI, attachment processing or production deployment is implemented. Browser storage is not encryption or a backup; use synthetic notes only. No network requests are made by application code. A future Go service integrates qualified selected Use Memos backend components behind a versioned API.
+> **Status:** version 0.1.0, development. Nothing has been released or deployed. The product icon is still waiting for approval.
 
-`npm test` runs the first-party domain tests using Node 24's native TypeScript support. After dependency and toolchain qualification, `npm ci --ignore-scripts`, `npm run check` and `npm run build` validate the browser client. Do not install or deploy before official icon, GC UI and platform acceptance. See [features](docs/FEATURES.md), [objectives](docs/OBJECTIVES.md), [roadmap](docs/ROADMAP.md), [imports](IMPORTS.md), [architecture](ARCHITECTURE.md), [security](SECURITY.md).
+## What it does
 
-First-party code Apache-2.0; no upstream code incorporated in this revision. Use Memos is a separate MIT-licensed project; NotallyX and Google Keep are functional references, not copied implementations.
+- **A board that stays put.** Memos of any height pack into two to eight columns, with two on a phone. Ticking an item or changing a color never moves a memo to another column.
+- **Quick capture.** Press `C`, or paste onto the board. Unfinished writing is kept as a draft if the tab closes.
+- **Formatting and checklists.** Markdown for headings, lists, quotes, code, links, bold, italic and strikethrough. Text turns into a checklist and back.
+- **Finding things.** Search with highlighted matches, labels, pins, colors, archive and trash.
+- **Links between memos,** with the memos that point back and those that share labels.
+- **Version history.** Every saved change can be restored.
+- **Many at once.** Label, color, pin, archive, export or delete up to 200 memos together.
+- **Your data stays yours.** Encrypted or readable backups, and import from Google Keep.
+
+The full list, with evidence and limits, is in [implemented features](docs/IMPLEMENTED%20FEATURES.md).
+
+## What it does not do yet
+
+There is no sync, server, sharing, attachments, reminders, AI, or phone and desktop app. Memos in the browser are not encrypted, and clearing browser data removes them. Keep a backup. See [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md).
+
+## Run it
+
+You need Node.js 24 or later.
+
+```sh
+npm ci --ignore-scripts
+npm run build
+npx vite preview
+```
+
+`npx vite` starts a development server instead.
+
+| Check | Command |
+| --- | --- |
+| Unit and storage tests | `npm test` |
+| Types | `npm run check` |
+| Browser and accessibility tests, after a build, with Chrome installed | `npm run e2e` |
+
+Set `CHROME_PATH` to use another Chromium, and `MEMOS_SHOTS` to a folder to keep screenshots.
+
+## How it is built
+
+React and TypeScript on [GoreeCloud UI](https://github.com/GoreeCloud/gc-ui), with IndexedDB for storage. [Architecture](ARCHITECTURE.md) explains the parts, and [security](SECURITY.md) the limits.
+
+- `core/` holds the rules: memos, masonry, Markdown, links, drafts, backups and imports. It has no interface code.
+- `apps/web/` holds the web app.
+- `e2e/` holds the browser tests.
+
+## License and credits
+
+[Apache-2.0](LICENSE). Memos uses React (MIT) and GoreeCloud UI (MIT). Google Keep, Use Memos, NotallyX and Pinterest inspired features and layout. No code or artwork from them is included, and Memos is not connected with them. The review of possible imports is in [IMPORTS](IMPORTS.md).

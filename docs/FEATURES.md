@@ -14,4 +14,4 @@ Private Memos: protected notes, restricted previews, granular access and additio
 Nested checklists, label merging, attachment versions, export previews, rules/smart collections, duplicate and type detection, stale-note rediscovery, related memo discovery, suggested reminders. Optional local-first AI: semantic retrieval, OCR, transcription, summarization, action extraction, automatic labels; essentials remain functional without AI.
 
 ## Status
-Initial original code covers local text and simple checklist notes, title/body, labels, color, pin, archive, trash/restore, filter/search and JSON export. Domain tests are separate from browser-runtime verification; all other capabilities remain outstanding. No synchronization, encryption, accounts, sharing, AI, native apps, upstream import or release established.
+See [implemented features](IMPLEMENTED%20FEATURES.md) and [planned features](PLANNED%20FEATURES.md). This page holds the approved scope and says nothing about what works.

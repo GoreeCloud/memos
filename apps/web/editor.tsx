@@ -1,0 +1,207 @@
+import {useEffect,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
+import {blank,type Draft,type Item,type Memo} from '../../core/model.ts';
+import {AUTOSAVE_DELAY_MS,type CaptureCheckpoint} from '../../core/capture.ts';
+import {itemsToLines,linesToItems,MAX_ITEMS} from '../../core/checklist.ts';
+import {connections,memoReference,relatedMemos,type MemoLinkIndex} from '../../core/links.ts';
+import * as storage from './store.ts';
+import {Dialog} from './dialog.tsx';
+import {Icon,type IconName} from './icons.tsx';
+import {Swatches} from './menu.tsx';
+import {RichText} from './rich-text.tsx';
+import {nameOf} from './memo-tile.tsx';
+import {fullDate,shortDate} from './dates.ts';
+
+export type EditorStart={memo:Memo|null;draft:Draft;checkpoint?:CaptureCheckpoint;detached?:boolean;focus?:'body'|'items'};
+type Props={
+ start:EditorStart;graph:MemoLinkIndex;allLabels:readonly string[];
+ onClose:()=>void;onSaved:(memo:Memo)=>Promise<void>;openMemo:(memo:Memo)=>void;
+ onRestored:()=>Promise<void>;notify:(message:string)=>void;
+};
+const copy=(draft:Draft):Draft=>({title:draft.title,body:draft.body,labels:[...draft.labels],items:draft.items.map(item=>({...item})),color:draft.color});
+const message=(error:unknown)=>error instanceof Error?error.message:String(error);
+const newItem=():Item=>({id:crypto.randomUUID(),text:'',done:false});
+const isEmpty=(draft:Draft)=>!draft.title.trim()&&!draft.body.trim()&&!draft.items.some(item=>item.text.trim());
+
+export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestored,notify}:Props){
+ const [draft,setDraft]=useState<Draft>(()=>start.focus==='items'&&!start.draft.items.length?{...copy(start.draft),items:[newItem()]}:copy(start.draft));
+ const [memo,setMemo]=useState(start.detached?null:start.memo),original=useRef(JSON.stringify(start.checkpoint?null:start.memo?copy(start.memo):blank()));
+ const [status,setStatus]=useState(start.checkpoint?'Draft restored':''),[error,setError]=useState(''),[conflict,setConflict]=useState(false);
+ const [preview,setPreview]=useState(false),[panel,setPanel]=useState<'none'|'links'|'history'>('none'),[saving,setSaving]=useState(false);
+ const body=useRef<HTMLTextAreaElement>(null),title=useRef<HTMLInputElement>(null),lock=useRef(false),focusItem=useRef<string|null>(null),list=useRef<HTMLDivElement>(null);
+ const resumed=start.checkpoint?.automatic&&!start.detached?start.checkpoint:undefined;
+ const session=useRef<{id:string;generation:number;tail:Promise<void>;last?:CaptureCheckpoint}>({id:resumed?.id??crypto.randomUUID(),generation:resumed?.generation??0,tail:Promise.resolve(),last:resumed});
+ const target=memo?{id:memo.id,revision:memo.revision}:null;
+ const changed=JSON.stringify(draft)!==original.current;
+ const update=(patch:Partial<Draft>)=>{setError('');setDraft(previous=>({...previous,...patch}));};
+
+ // A pause in typing keeps a draft in this browser, so closing the tab does not lose it.
+ useEffect(()=>{
+  if(!changed||isEmpty(draft)||lock.current)return;
+  setStatus('Keeping a draft…');let cancelled=false;const current=session.current;
+  const timer=window.setTimeout(()=>{
+   current.tail=current.tail.then(async()=>{
+    if(cancelled||lock.current)return;
+    try{const record=await storage.saveAutomaticDraft(draft,target,current.id,current.generation);current.generation=record.generation!;current.last=record;if(!cancelled)setStatus('Draft kept in this browser');}
+    catch(problem){if(!cancelled)setStatus('Draft not kept: '+message(problem));}
+   });
+  },AUTOSAVE_DELAY_MS);
+  return ()=>{cancelled=true;window.clearTimeout(timer);};
+ },[draft,changed]);
+
+ useLayoutEffect(()=>{
+  const node=body.current;if(!node)return;
+  node.style.height='auto';node.style.height=node.scrollHeight+2+'px';
+ },[draft.body,preview]);
+ useEffect(()=>{(start.focus==='items'?list.current?.querySelector<HTMLInputElement>('input[type=text]'):body.current)?.focus();},[]);
+ useLayoutEffect(()=>{
+  if(!focusItem.current)return;
+  list.current?.querySelector<HTMLInputElement>(`[data-item="${focusItem.current}"]`)?.focus();focusItem.current=null;
+ },[draft.items]);
+
+ async function clearDraft(){await session.current.tail;if(session.current.last)await storage.removeDraft(session.current.last).catch(()=>{});}
+ async function discard(){lock.current=true;await clearDraft();onClose();if(changed)notify('Changes discarded');}
+ async function save(asNew=false,close=true):Promise<boolean>{
+  if(lock.current)return false;
+  if(!changed&&!asNew&&!start.checkpoint){if(close)onClose();return true;}
+  if(isEmpty(draft)&&!memo){lock.current=true;await clearDraft();if(close)onClose();return true;}
+  lock.current=true;setSaving(true);setError('');
+  try{
+   await session.current.tail;
+   const kept={...draft,items:draft.items.filter(item=>item.text.trim())};
+   const result=await storage.commitCapture(kept,asNew?null:target,asNew?undefined:session.current.last);
+   if(asNew||start.detached){if(session.current.last&&!result.retiredDraftId)await storage.removeDraft(session.current.last).catch(()=>{});}
+   if(start.checkpoint&&start.checkpoint.id!==result.retiredDraftId&&start.checkpoint!==session.current.last)await storage.removeDraft(start.checkpoint).catch(()=>{});
+   await onSaved(result.memo);
+   if(close)onClose();
+   return true;
+  }catch(problem){
+   const text=message(problem);
+   setConflict(/changed elsewhere|no longer exists/.test(text));
+   setError(/changed elsewhere/.test(text)?'This memo was changed in another tab or window. Your text is still here.':/no longer exists/.test(text)?'This memo was deleted in another tab or window. Your text is still here.':/Enter a title/.test(text)?'This memo is empty. Write something, or close it and move it to the trash.':text);
+   lock.current=false;setSaving(false);return false;
+  }
+ }
+ async function follow(next:Memo){if(await save(false,false))openMemo(next);}
+
+ function wrap(mark:string){
+  const node=body.current!,{selectionStart:from,selectionEnd:to,value}=node,inner=value.slice(from,to);
+  replace(from,to,mark+inner+mark,from+mark.length,to+mark.length);
+ }
+ function prefix(mark:string){
+  const node=body.current!,{selectionStart,selectionEnd,value}=node,from=value.lastIndexOf('\n',selectionStart-1)+1;
+  const block=value.slice(from,selectionEnd),lines=block.split('\n'),remove=lines.every(line=>line.startsWith(mark));
+  const next=lines.map(line=>remove?line.slice(mark.length):mark+line).join('\n');
+  replace(from,selectionEnd,next,from+next.length,from+next.length);
+ }
+ // execCommand keeps the browser's own undo history working for toolbar edits.
+ function replace(from:number,to:number,text:string,start:number,end:number){
+  const node=body.current!;node.focus();node.setSelectionRange(from,to);
+  if(!document.execCommand('insertText',false,text))update({body:node.value.slice(0,from)+text+node.value.slice(to)});
+  requestAnimationFrame(()=>node.setSelectionRange(start,end));
+ }
+ function toggleChecklist(){
+  setError('');
+  try{
+   if(draft.items.length)update({items:[],body:[draft.body,itemsToLines(draft.items)].filter(Boolean).join('\n')});
+   else{
+    const items=linesToItems(draft.body,()=>crypto.randomUUID());
+    if(!items.length)items.push(newItem());
+    focusItem.current=items.at(-1)!.id;update({items,body:''});setPreview(false);
+   }
+  }catch(problem){setError(message(problem));}
+ }
+ function itemKeys(event:KeyboardEvent<HTMLInputElement>,index:number){
+  const items=draft.items;
+  if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){
+   event.preventDefault();if(items.length>=MAX_ITEMS)return;
+   const next=newItem();focusItem.current=next.id;update({items:[...items.slice(0,index+1),next,...items.slice(index+1)]});
+  }else if(event.key==='Backspace'&&!items[index].text&&items.length>1){
+   event.preventDefault();focusItem.current=items[Math.max(0,index-1)].id;update({items:items.filter((_,i)=>i!==index)});
+  }else if(event.altKey&&(event.key==='ArrowUp'||event.key==='ArrowDown')){
+   const to=index+(event.key==='ArrowUp'?-1:1);event.preventDefault();if(to<0||to>=items.length)return;
+   const next=[...items];[next[index],next[to]]=[next[to],next[index]];focusItem.current=items[index].id;update({items:next});
+  }else if(event.key==='ArrowUp'||event.key==='ArrowDown'){
+   event.preventDefault();list.current?.querySelectorAll<HTMLInputElement>('input[type=text]')[index+(event.key==='ArrowUp'?-1:1)]?.focus();
+  }
+ }
+ function keys(event:KeyboardEvent){
+  if(!(event.ctrlKey||event.metaKey))return;
+  const key=event.key.toLowerCase();
+  if(key==='enter'||key==='s'){event.preventDefault();void save();}
+  else if(event.target===body.current&&(key==='b'||key==='i')){event.preventDefault();wrap(key==='b'?'**':'*');}
+ }
+ const tool=(label:string,icon:IconName,run:()=>void,pressed?:boolean,disabled?:boolean)=><button type="button" className="icon-button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={run}><Icon name={icon}/></button>;
+ const memoTitle=(id:string)=>{const found=graph.visible.get(id);return found?nameOf(found):null;};
+
+ return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+draft.color} onDismiss={()=>void save()}>
+  <form className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
+   <header className="editor-head">
+    <input ref={title} className="editor-title" aria-label="Title" placeholder="Title" maxLength={240} value={draft.title} onChange={event=>update({title:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();body.current?.focus();}}}/>
+   </header>
+   <div className="editor-scroll">
+    {preview?<div className="editor-preview">{draft.body.trim()?<RichText source={draft.body} memoTitle={memoTitle} openMemo={id=>{const next=graph.visible.get(id);if(next)void follow(next);}}/>:<p className="soft">Nothing written yet.</p>}</div>:
+     <textarea ref={body} className="editor-body" aria-label="Memo" rows={draft.items.length?1:4} placeholder={draft.items.length?'Add a note':'Write a memo…'} maxLength={100_000} value={draft.body} onChange={event=>update({body:event.target.value})}/>}
+    {draft.items.length>0&&<div className="editor-items" ref={list}>{draft.items.map((item,index)=><div className="editor-item" key={item.id}>
+     <input type="checkbox" aria-label={'Done: '+(item.text||'item '+(index+1))} checked={item.done} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,done:event.target.checked}:other)})}/>
+     <input type="text" data-item={item.id} aria-label={'Checklist item '+(index+1)} placeholder="List item" className={item.done?'done':undefined} maxLength={1000} value={item.text} onChange={event=>update({items:draft.items.map(other=>other.id===item.id?{...other,text:event.target.value}:other)})} onKeyDown={event=>itemKeys(event,index)}/>
+     <button type="button" className="icon-button small" aria-label={'Remove item '+(index+1)} onClick={()=>update({items:draft.items.filter(other=>other.id!==item.id)})}><Icon name="close" size={16}/></button></div>)}
+     <button type="button" className="add-item" disabled={draft.items.length>=MAX_ITEMS} onClick={()=>{const next=newItem();focusItem.current=next.id;update({items:[...draft.items,next]});}}><Icon name="plus" size={18}/>Add item</button></div>}
+    <LabelField labels={draft.labels} known={allLabels} onChange={labels=>update({labels})}/>
+    {panel==='links'&&<Links memo={memo} draft={draft} graph={graph} insert={id=>update({body:draft.body+(draft.body&&!draft.body.endsWith('\n')?'\n':'')+memoReference(id)})} follow={follow}/>}
+    {panel==='history'&&memo&&<History memo={memo} dirty={changed} onRestore={async revision=>{
+     try{await storage.restoreRevision(memo,revision);await onRestored();notify('Earlier version restored');onClose();}catch(problem){setError(message(problem));}
+    }}/>}
+   </div>
+   {error&&<div className="editor-error" role="alert"><Icon name="alert" size={18}/><p>{error}</p>{conflict&&<button type="button" className="button" onClick={()=>{setConflict(false);setMemo(null);void save(true);}}>Save as a new memo</button>}</div>}
+   <footer className="editor-foot">
+    <div className="editor-tools" role="toolbar" aria-label="Formatting">
+     {!preview&&<>{tool('Bold','bold',()=>wrap('**'))}{tool('Italic','italic',()=>wrap('*'))}{tool('Strikethrough','strike',()=>wrap('~~'))}{tool('Heading','heading',()=>prefix('# '))}{tool('Bulleted list','bullets',()=>prefix('- '))}</>}
+     {tool(draft.items.length?'Turn checklist into text':'Turn text into checklist','checklist',toggleChecklist,draft.items.length>0)}
+     {tool('Preview formatting','eye',()=>setPreview(!preview),preview)}
+    </div>
+    <div className="editor-tools">
+     {tool('Connections','link',()=>setPanel(panel==='links'?'none':'links'),panel==='links')}
+     {memo&&tool('Version history','clock',()=>setPanel(panel==='history'?'none':'history'),panel==='history')}
+    </div>
+    <Swatches value={draft.color} onPick={color=>update({color})}/>
+    <p className="editor-status" role="status">{status||(memo?'Edited '+shortDate(memo.updatedAt):'')}</p>
+    {changed&&<button type="button" className="button quiet" onClick={()=>void discard()}>Discard</button>}
+    <button type="submit" className="button primary" disabled={saving}>Done</button>
+   </footer>
+  </form>
+ </Dialog>;
+}
+
+function LabelField({labels,known,onChange}:{labels:string[];known:readonly string[];onChange:(labels:string[])=>void}){
+ const [text,setText]=useState('');
+ const add=(value:string)=>{const next=value.replace(/^#/,'').trim();if(next&&!labels.includes(next)&&labels.length<32)onChange([...labels,next.slice(0,80)]);setText('');};
+ return <div className="label-field"><Icon name="tag" size={18}/>{labels.map(label=><span className="chip" key={label}>{label}<button type="button" aria-label={'Remove label '+label} onClick={()=>onChange(labels.filter(other=>other!==label))}><Icon name="close" size={16}/></button></span>)}
+  <input type="text" list="known-labels" aria-label="Add a label" placeholder={labels.length?'Add another':'Add a label'} maxLength={80} value={text}
+   onChange={event=>{const value=event.target.value;if(value.endsWith(','))add(value.slice(0,-1));else setText(value);}}
+   onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey&&text.trim()){event.preventDefault();add(text);}else if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey)event.preventDefault();else if(event.key==='Backspace'&&!text&&labels.length)onChange(labels.slice(0,-1));}} onBlur={()=>text.trim()&&add(text)}/>
+  <datalist id="known-labels">{known.filter(label=>!labels.includes(label)).map(label=><option key={label} value={label}/>)}</datalist></div>;
+}
+
+function Links({memo,draft,graph,insert,follow}:{memo:Memo|null;draft:Draft;graph:MemoLinkIndex;insert:(id:string)=>void;follow:(memo:Memo)=>void}){
+ const [query,setQuery]=useState('');
+ const found=useMemo(()=>{const q=query.trim().toLocaleLowerCase();return q?[...graph.visible.values()].filter(m=>m.id!==memo?.id&&!draft.body.includes(memoReference(m.id))&&(nameOf(m)+' '+m.labels.join(' ')).toLocaleLowerCase().includes(q)).slice(0,6):[];},[query,graph,memo,draft.body]);
+ const linked=memo?connections(graph,memo.id):{outgoing:[],incoming:[],unavailable:0},related=memo?relatedMemos(graph,memo.id):[];
+ const row=(entry:Memo,note?:string)=><li key={entry.id}><button type="button" onClick={()=>follow(entry)}><i className={'dot paper-'+entry.color}/>{nameOf(entry)}{note&&<small>{note}</small>}</button></li>;
+ return <section className="panel" aria-label="Connections"><label className="field"><span>Link another memo</span><input type="search" value={query} placeholder="Find by title or label" onChange={event=>setQuery(event.target.value)}/></label>
+  {query.trim()&&<ul className="rows">{found.map(entry=><li key={entry.id}><button type="button" onClick={()=>{insert(entry.id);setQuery('');}}><Icon name="plus" size={16}/>{nameOf(entry)}</button></li>)}{!found.length&&<li className="soft">No other memo matches.</li>}</ul>}
+  {linked.outgoing.length>0&&<><h3>Links to</h3><ul className="rows">{linked.outgoing.map(m=>row(m))}</ul></>}
+  {linked.incoming.length>0&&<><h3>Linked from</h3><ul className="rows">{linked.incoming.map(m=>row(m))}</ul></>}
+  {related.length>0&&<><h3>Same labels</h3><ul className="rows">{related.map(entry=>row(entry.memo,entry.sharedLabels.join(', ')))}</ul></>}
+  {linked.unavailable>0&&<p className="soft">{linked.unavailable} linked {linked.unavailable===1?'memo is':'memos are'} no longer available.</p>}
+  {!query.trim()&&!linked.outgoing.length&&!linked.incoming.length&&!related.length&&<p className="soft">Nothing is connected yet. Linked memos show each other here.</p>}</section>;
+}
+
+function History({memo,dirty,onRestore}:{memo:Memo;dirty:boolean;onRestore:(revision:number)=>void}){
+ const [rows,setRows]=useState<Memo[]|null>(null),[failed,setFailed]=useState('');
+ useEffect(()=>{let live=true;storage.history(memo.id).then(all=>live&&setRows(all),problem=>live&&setFailed(message(problem)));return ()=>{live=false;};},[memo.id]);
+ return <section className="panel" aria-label="Version history"><h3>Version history</h3>{failed&&<p role="alert">{failed}</p>}{!rows&&!failed&&<p className="soft">Loading versions…</p>}
+  {rows&&rows.length<2&&<p className="soft">This is the first version. Each saved change is kept here.</p>}
+  {rows&&rows.length>1&&<ol className="versions">{rows.map(row=><li key={row.revision}><div><strong>{row.revision===memo.revision?'Current version':fullDate(row.updatedAt)}</strong><p>{[row.title,row.body,row.items.map(item=>(item.done?'✓ ':'○ ')+item.text).join('  ')].filter(Boolean).join(' · ').slice(0,220)}</p></div>{row.revision<memo.revision&&<button type="button" className="button" disabled={dirty} onClick={()=>onRestore(row.revision)}>Restore</button>}</li>)}</ol>}
+  {dirty&&rows&&rows.length>1&&<p className="soft">Save or discard your changes before restoring a version.</p>}</section>;
+}
+export const emptyStart=(focus:'body'|'items'='body',body=''):EditorStart=>({memo:null,draft:{...blank(),body},focus});

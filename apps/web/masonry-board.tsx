@@ -1,0 +1,72 @@
+import {useCallback,useEffect,useLayoutEffect,useMemo,useRef,useState,type ReactNode} from 'react';
+import {columnCount,placeTiles,tilesInView,tileWidth} from '../../core/masonry.ts';
+import type {Memo} from '../../core/model.ts';
+
+const OVERSCAN=900,SCROLL_STEP=240;
+type Props={memos:readonly Memo[];label:string;minTile:(width:number)=>number;layoutKey:string;estimate:(memo:Memo,width:number)=>number;render:(memo:Memo)=>ReactNode};
+
+export function MasonryBoard({memos,label,minTile,layoutKey,estimate,render}:Props){
+ const board=useRef<HTMLDivElement>(null);
+ const heights=useRef(new Map<string,number>()),remembered=useRef({key:'',columns:new Map<string,number>()});
+ const [width,setWidth]=useState(0),[range,setRange]=useState({from:-OVERSCAN,to:2_000}),[,measuredAgain]=useState(0),[settled,setSettled]=useState(false);
+ const GAP=width<560?10:16,columns=columnCount(width,minTile(width),GAP),tile=tileWidth(width,columns,GAP);
+ const measureKey=layoutKey+'|'+Math.round(tile),lastMeasureKey=useRef(measureKey);
+ if(lastMeasureKey.current!==measureKey){lastMeasureKey.current=measureKey;heights.current=new Map();}
+
+ const {byId,position,ids,joined}=useMemo(()=>{
+  const ids=memos.map(memo=>memo.id);
+  return {ids,joined:ids.join(),byId:new Map(memos.map(memo=>[memo.id,memo])),position:new Map(ids.map((id,i)=>[id,i+1]))};
+ },[memos]);
+ const orderKey=measureKey+'|'+columns+'|'+joined;
+ if(remembered.current.key!==orderKey)remembered.current={key:orderKey,columns:new Map()};
+ const layout=placeTiles(ids,heights.current,id=>estimate(byId.get(id)!,tile),columns,GAP,remembered.current.columns);
+ remembered.current.columns=layout.columns;
+ const shown=width?tilesInView(layout.tiles,range.from,range.to):[];
+
+ const measure=useCallback((nodes:Iterable<HTMLElement>)=>{
+  let changed=false;
+  for(const node of nodes){
+   const id=node.dataset.tile!,height=node.offsetHeight;
+   if(height&&heights.current.get(id)!==height){heights.current.set(id,height);changed=true;}
+  }
+  if(changed)measuredAgain(n=>n+1);
+ },[]);
+ const sizes=useRef<ResizeObserver|null>(null);
+
+ useLayoutEffect(()=>{
+  const node=board.current!;
+  const frame=new ResizeObserver(()=>setWidth(node.clientWidth));
+  frame.observe(node);setWidth(node.clientWidth);
+  sizes.current=new ResizeObserver(entries=>measure(entries.map(entry=>entry.target as HTMLElement)));
+  return ()=>{frame.disconnect();sizes.current?.disconnect();};
+ },[measure]);
+
+ // New tiles are measured before the browser paints, so an estimate is never visible.
+ const shownKey=shown.map(t=>t.id).join();
+ useLayoutEffect(()=>{
+  const nodes=board.current!.querySelectorAll<HTMLElement>(':scope > [data-tile]');
+  measure(nodes);
+  nodes.forEach(node=>sizes.current?.observe(node));
+  return ()=>nodes.forEach(node=>sizes.current?.unobserve(node));
+ },[shownKey,measureKey,measure]);
+ useEffect(()=>{if(width){const id=requestAnimationFrame(()=>setSettled(true));return ()=>cancelAnimationFrame(id);}},[width]);
+
+ useEffect(()=>{
+  let frame=0;
+  const update=()=>{
+   frame=0;
+   const offset=-board.current!.getBoundingClientRect().top,from=offset-OVERSCAN,to=offset+window.innerHeight+OVERSCAN;
+   setRange(old=>Math.abs(old.from-from)<SCROLL_STEP&&Math.abs(old.to-to)<SCROLL_STEP?old:{from,to});
+  };
+  const schedule=()=>{frame||=requestAnimationFrame(update);};
+  update();
+  window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
+  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
+ },[layout.height>0]);
+
+ return <div ref={board} className="board" role="list" aria-label={label} data-settled={settled} style={{height:layout.height}}>
+  {shown.map(place=><div key={place.id} role="listitem" data-tile={place.id} className="slot"
+   aria-setsize={memos.length} aria-posinset={position.get(place.id)}
+   style={{width:tile,transform:`translate(${Math.round(place.column*(tile+GAP))}px, ${Math.round(place.top)}px)`}}>{render(byId.get(place.id)!)}</div>)}
+ </div>;
+}

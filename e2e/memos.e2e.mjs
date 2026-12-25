@@ -1,0 +1,205 @@
+// Runs the built app in a real Chrome. Usage: npm run build && npm run e2e
+import {test,before,after,beforeEach,afterEach} from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import {createRequire} from 'node:module';
+import {mkdir,readFile} from 'node:fs/promises';
+import {extname,join,normalize} from 'node:path';
+
+const require=createRequire(import.meta.url);
+const {chromium}=require(process.env.PLAYWRIGHT_MODULE??'playwright-core');
+const root=process.env.MEMOS_DIST??'dist',shots=process.env.MEMOS_SHOTS;
+const types={'.html':'text/html','.js':'text/javascript','.css':'text/css'};
+let server,browser,origin,context,page,problems,requests;
+
+before(async()=>{
+ server=http.createServer(async(request,response)=>{
+  const path=normalize(new URL(request.url,'http://local').pathname).replace(/^(\.\.[/\\])+/,'');
+  try{const body=await readFile(join(root,path==='/'?'index.html':path));response.writeHead(200,{'content-type':types[extname(path)||'.html']??'application/octet-stream'}).end(body);}
+  catch{response.writeHead(404).end();}
+ });
+ await new Promise(done=>server.listen(0,'127.0.0.1',done));
+ origin=`http://127.0.0.1:${server.address().port}/`;
+ browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'});
+ if(shots)await mkdir(shots,{recursive:true});
+});
+after(async()=>{await browser?.close();server?.close();});
+beforeEach(async()=>open());
+afterEach(async()=>{
+ await context.close();
+ assert.deepEqual(problems,[],'the page reported errors');
+ assert.deepEqual(requests.filter(url=>!url.startsWith(origin)&&!/^(blob|data):/.test(url)),[],'the app contacted another site');
+});
+
+async function open(options={},preferences={welcomed:true}){
+ await context?.close();problems=[];requests=[];
+ context=await browser.newContext({viewport:{width:1280,height:860},acceptDownloads:true,...options});
+ context.setDefaultTimeout(8_000);page=await context.newPage();
+ page.on('pageerror',error=>problems.push(String(error)));
+ page.on('console',message=>{if(message.type()==='error'&&!/favicon|404/.test(message.text()))problems.push(message.text());});
+ page.on('request',request=>requests.push(request.url()));
+ await page.addInitScript(value=>{const key='goreecloud-memos-preferences';if(!localStorage.getItem(key))localStorage.setItem(key,JSON.stringify(value));},preferences);
+ await page.goto(origin);await page.locator('.empty,.tile').first().waitFor();
+}
+async function fill(memos){
+ await page.locator('.empty').waitFor();
+ await page.evaluate(async rows=>{
+  const db=await new Promise((resolve,reject)=>{const request=indexedDB.open('goreecloud-memos-development');request.onsuccess=()=>resolve(request.result);request.onerror=()=>reject(request.error);});
+  const tx=db.transaction(['memos','history'],'readwrite');
+  for(const row of rows){tx.objectStore('memos').put(row);tx.objectStore('history').put(row);}
+  await new Promise((resolve,reject)=>{tx.oncomplete=resolve;tx.onabort=()=>reject(tx.error);});db.close();
+ },memos);
+ await page.reload();await page.locator('.tile').first().waitFor();await page.waitForTimeout(450);
+}
+const memo=(n,extra={})=>({id:'m-'+n,title:'Memo '+n,body:'',labels:[],items:[],color:'neutral',pinned:false,status:'active',revision:1,updatedAt:new Date(Date.UTC(2026,10,1)-n*60_000).toISOString(),...extra});
+const varied=count=>Array.from({length:count},(_,i)=>memo(i,{color:['neutral','iris','moss','sand','sky','rose'][i%6],body:'Words that fill a line. '.repeat(1+(i*7)%14),items:i%4?[]:Array.from({length:1+i%5},(_,j)=>({id:'i'+j,text:'Item '+j,done:j===0}))}));
+const boxes=()=>page.locator('[data-tile]').evaluateAll(nodes=>nodes.map(node=>{const {left,top,width,height}=node.getBoundingClientRect();return {id:node.dataset.tile,left,top,right:left+width,bottom:top+height};}));
+const tile=name=>page.getByRole('article').filter({has:page.getByRole('button',{name:'Open: '+name,exact:true})});
+const toast=text=>page.locator('.toast').filter({hasText:text}).waitFor();
+async function write(title,body){await page.keyboard.press('c');await page.getByLabel('Title').fill(title);await page.getByRole('textbox',{name:'Memo'}).fill(body);await page.getByRole('button',{name:'Done'}).click();await toast('Saved');}
+async function accessible(name){
+ let source;try{source=await readFile(require.resolve('axe-core/axe.min.js'),'utf8');}catch{assert.ok(!process.env.CI,'axe-core is required in CI');return;}
+ await page.waitForTimeout(450);await page.evaluate(source);
+ const found=await page.evaluate(()=>window.axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}));
+ assert.deepEqual(found.violations.map(v=>v.id+': '+v.nodes.map(n=>n.target.join(' ')+' '+(n.any[0]?.message??'')).slice(0,4).join(' | ')),[],name);
+}
+const shoot=async name=>{if(shots)await page.screenshot({path:join(shots,name+'.png')});};
+
+test('masonry packs tiles without overlap and at every width',async()=>{
+ await fill(varied(60));
+ for(const [width,columns] of [[1600,5],[1280,3],[700,2],[390,2],[340,2]]){
+  await page.setViewportSize({width,height:860});await page.waitForTimeout(500);
+  const all=await boxes(),lefts=[...new Set(all.map(b=>Math.round(b.left)))].sort((a,b)=>a-b);
+  assert.ok(lefts.length>=Math.min(columns,2),`${width}px shows ${lefts.length} columns`);
+  if(width===1600)assert.ok(lefts.length>=4);
+  for(const left of lefts){
+   const stack=all.filter(b=>Math.round(b.left)===left).sort((a,b)=>a.top-b.top);
+   stack.slice(1).forEach((b,i)=>{const gap=b.top-stack[i].bottom;assert.ok(gap>=8&&gap<=18,`${width}px: gap ${gap} between ${stack[i].id} and ${b.id}`);});
+  }
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),width+'px scrolls sideways');
+ }
+});
+const columnsOf=async()=>new Map((await boxes()).map(b=>[b.id,Math.round(b.left)]));
+const sameColumns=(before,after)=>{
+ const shared=[...before.keys()].filter(id=>after.has(id));assert.ok(shared.length>=12,'too few memos to compare');
+ for(const id of shared)assert.equal(after.get(id),before.get(id),id+' moved sideways');
+};
+test('two quick ticks are both kept and no memo changes column',async()=>{
+ await fill(varied(24));const before=await columnsOf();
+ await page.evaluate(()=>{const inputs=[...document.querySelector('[data-tile="m-4"]').querySelectorAll('input:not(:checked)')];inputs[0].click();inputs[1].click();});
+ await tile('Memo 4').getByText('3 of 5 done').waitFor();await tile('Memo 4').getByText('Item 2',{exact:true}).click({force:true});await page.getByRole('dialog',{name:'Edit memo'}).waitFor();await page.keyboard.press('Escape');await page.waitForTimeout(450);sameColumns(before,await columnsOf());
+});
+test('a memo that grows does not push its neighbours sideways',async()=>{
+ await fill(varied(24));const before=await columnsOf();
+ await page.evaluate(()=>{document.querySelector('[data-tile="m-1"] .tile').style.paddingBottom='260px';});await page.waitForTimeout(500);
+ sameColumns(before,await columnsOf());
+});
+test('a board of 5,000 memos draws only what is near the screen',async()=>{
+ await fill(varied(5_000));
+ assert.ok(await page.locator('.tile').count()<80);
+ await page.evaluate(()=>window.scrollTo(0,document.body.scrollHeight/2));await page.waitForTimeout(600);
+ const count=await page.locator('.tile').count();assert.ok(count>4&&count<80,'drew '+count);
+ assert.ok((await boxes()).some(b=>b.top<860&&b.bottom>0),'nothing on screen after a jump');
+});
+test('a memo is written, formatted, kept after a reload and changed again',async()=>{
+ await write('Trip','**Leave early** and see https://example.com/map.');
+ await page.reload();await tile('Trip').getByText('Leave early').waitFor();
+ assert.equal(await tile('Trip').locator('strong').textContent(),'Leave early');
+ assert.equal(await tile('Trip').getByRole('link').getAttribute('href'),'https://example.com/map');
+ await tile('Trip').getByRole('button',{name:'Open: Trip'}).click({position:{x:24,y:24}});
+ const body=page.getByRole('textbox',{name:'Memo'});
+ assert.ok((await body.boundingBox()).height>80,'the memo text is not visible in the editor');
+ await body.fill('Leave at noon');await page.keyboard.press('Escape');await toast('Saved');
+ await tile('Trip').getByText('Leave at noon').waitFor();
+ await tile('Trip').getByRole('button',{name:'Open: Trip'}).click({position:{x:24,y:24}});await page.getByRole('button',{name:'Version history'}).click();
+ await page.getByRole('button',{name:'Restore'}).click();await toast('Earlier version restored');await tile('Trip').getByText('Leave early').waitFor();
+});
+test('keyboard focus is never hidden behind the floating bars',async()=>{
+ await open({viewport:{width:390,height:700}});await fill(varied(30));
+ for(let i=0;i<16;i++){
+  await page.keyboard.press('j');await page.waitForTimeout(60);
+  const seen=await page.evaluate(()=>{const tile=document.activeElement.getBoundingClientRect(),bar=document.querySelector('.topbar').getBoundingClientRect(),dock=document.querySelector('.dock').getBoundingClientRect();return Math.min(tile.bottom,dock.top)-Math.max(tile.top,bar.bottom)>=Math.min(60,tile.height-2);});
+  assert.ok(seen,'memo '+i+' is hidden');
+ }
+});
+test('memo text can never become markup or script',async()=>{
+ await write('Hostile','<img src=x onerror="document.title=1"> [x](javascript:alert(1)) <script>document.title=2</script>');
+ assert.equal(await page.title(),'Memos');assert.equal(await page.locator('.tile :is(img,script)').count(),0);assert.equal(await tile('Hostile').getByRole('link').count(),0);
+});
+test('checklists work from the keyboard',async()=>{
+ await page.keyboard.press('l');await page.getByLabel('Checklist item 1').pressSequentially('Milk');await page.keyboard.press('Enter');await page.keyboard.type('Bread');
+ await page.keyboard.press('Alt+ArrowUp');await page.getByLabel('Title').fill('Shop');await page.keyboard.press('Control+Enter');await toast('Saved');
+ assert.deepEqual(await tile('Shop').locator('.tile-items span').allTextContents(),['Bread','Milk']);
+ await tile('Shop').getByRole('checkbox').first().click();await tile('Shop').getByText('1 of 2 done').waitFor();
+});
+test('unfinished writing survives a closed tab',async()=>{
+ await page.keyboard.press('c');await page.getByRole('textbox',{name:'Memo'}).fill('Half a thought');await page.getByText('Draft kept in this browser').waitFor();
+ await page.reload();await page.getByText('You left a memo unfinished.').waitFor();await page.getByRole('button',{name:'Continue'}).click();
+ assert.equal(await page.getByRole('textbox',{name:'Memo'}).inputValue(),'Half a thought');
+ await page.getByRole('button',{name:'Done'}).click();await tile('Half a thought').waitFor();await page.reload();await tile('Half a thought').waitFor();
+ assert.equal(await page.locator('.banner').count(),0);
+});
+test('two tabs cannot overwrite each other',async()=>{
+ await fill([memo(1,{body:'first'})]);const other=await context.newPage();await other.goto(origin);
+ await tile('Memo 1').getByRole('button',{name:/^Open/}).click();await page.getByRole('textbox',{name:'Memo'}).fill('from tab one');
+ await other.getByRole('button',{name:'Pin: Memo 1'}).click();await other.locator('.toast').waitFor();
+ await page.getByRole('button',{name:'Done'}).click();await page.getByText('changed in another tab').waitFor();
+ await page.getByRole('button',{name:'Save as a new memo'}).click();await toast('Saved');
+ assert.equal(await page.locator('.tile').count(),2);
+});
+test('archive can be undone, and the trash deletes for good only after a question',async()=>{
+ await fill([memo(1),memo(2)]);
+ await tile('Memo 1').hover();await tile('Memo 1').getByRole('button',{name:'Archive: Memo 1'}).click();await toast('Archived');
+ await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await tile('Memo 1').waitFor();
+ await page.getByRole('button',{name:'Open: Memo 2'}).focus();await page.keyboard.press('Delete');await toast('Moved to the trash');
+ await page.goto(origin+'#/trash');await page.getByRole('button',{name:'Empty trash'}).click();
+ await page.getByRole('dialog').getByRole('button',{name:'Cancel'}).click();assert.equal(await page.locator('.tile').count(),1);
+ await page.getByRole('button',{name:'Empty trash'}).click();await page.getByRole('button',{name:'Delete forever'}).click();await page.getByText('The trash is empty').waitFor();
+});
+test('several memos can be labeled at once and found by label and search',async()=>{
+ await fill([memo(1),memo(2,{body:'Oranges'}),memo(3)]);
+ await page.getByRole('button',{name:'Open: Memo 1'}).focus();await page.keyboard.press('x');await page.getByRole('button',{name:'Select: Memo 2'}).click();
+ await page.getByText('2 selected').waitFor();await page.getByRole('button',{name:'Labels'}).click();await page.getByRole('combobox',{name:'Label'}).fill('Fruit');await page.keyboard.press('Enter');await toast('Label added to 2 memos');
+ await page.getByRole('navigation',{name:'Labels'}).getByRole('link',{name:/Fruit/}).click();await page.getByRole('heading',{level:1,name:'Fruit'}).waitFor();assert.equal(await page.locator('.tile').count(),2);
+ await page.getByRole('searchbox').fill('orang');await page.waitForFunction(()=>document.querySelectorAll('.tile').length===1);assert.equal(await page.locator('mark').textContent(),'Orang');
+ await page.getByRole('searchbox').fill('nothing here');await page.getByText('Nothing matches').waitFor();
+});
+test('Google Keep notes are imported once',async()=>{
+ const note=(title,extra={})=>({name:title+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({title,textContent:'From Keep',color:'YELLOW',isPinned:false,isTrashed:false,isArchived:false,userEditedTimestampUsec:1_770_000_000_000_000,createdTimestampUsec:1_760_000_000_000_000,...extra}))});
+ const files=[note('Kept'),note('Photo',{textContent:'',title:'',attachments:[{filePath:'a.jpg'}]})];
+ await page.goto(origin+'#/settings');await page.getByText('Import from Google Keep').click();
+ await page.getByLabel('Choose Keep files').setInputFiles(files);await page.getByText('1 note is ready to import.').waitFor();await page.getByText('1 skipped').waitFor();
+ await page.getByRole('button',{name:'Import',exact:true}).click();await toast('1 note imported');
+ await page.getByLabel('Choose Keep files').setInputFiles(files);await page.getByText('There is nothing new to import.').waitFor();
+ await page.goto(origin+'#/');await tile('Kept').waitFor();
+});
+test('an encrypted backup restores into an empty browser and rejects a wrong passphrase',async()=>{
+ await write('Precious','Keep this');const passphrase='synthetic browser test phrase';
+ await page.goto(origin+'#/settings');await page.locator('#settings-backup>summary').click();
+ await page.getByLabel('Passphrase for this backup').fill(passphrase);await page.getByLabel('Repeat the passphrase').fill(passphrase);
+ const [download]=await Promise.all([page.waitForEvent('download'),page.getByRole('button',{name:'Save encrypted backup'}).click()]);
+ const file=await readFile(await download.path());assert.ok(!file.includes('Precious'));
+ await open();await page.goto(origin+'#/settings');await page.locator('#settings-backup>summary').click();
+ const upload={name:'backup.gcmemo',mimeType:'application/octet-stream',buffer:file},secret=page.getByLabel('Passphrase, for encrypted backups'),input=page.getByLabel('Open encrypted backup');
+ await secret.fill('not the right passphrase');await input.setInputFiles(upload);await toast('incorrect passphrase');
+ await secret.fill(passphrase);await input.setInputFiles(upload);await page.getByText('1 memo ready to restore').waitFor();await page.getByRole('button',{name:'Restore',exact:true}).click();await toast('Backup restored');
+ await page.goto(origin+'#/');await tile('Precious').getByText('Keep this').waitFor();
+});
+test('first run, the board, the editor and settings meet WCAG AA checks in both themes',async()=>{
+ await open({},{});await page.getByRole('dialog',{name:'Welcome to Memos'}).waitFor();await accessible('welcome');
+ await page.getByRole('button',{name:'Next'}).click();await page.getByRole('button',{name:'Next'}).click();await page.getByRole('button',{name:'Start writing'}).click();await accessible('empty board');
+ for(const theme of ['light','dark']){
+  await open({},{welcomed:true,theme});await fill(varied(18).map((m,i)=>({...m,labels:i%3?[]:['Home'],pinned:i<2})));
+  await accessible(theme+' board');await shoot(theme+'-board');
+  await page.getByRole('button',{name:'More actions: Memo 3'}).focus();await page.keyboard.press('Enter');await page.getByRole('menu').waitFor();await accessible(theme+' menu');await page.keyboard.press('Escape');
+  await page.getByRole('button',{name:'Open: Memo 4'}).click({position:{x:24,y:24}});await accessible(theme+' editor');await shoot(theme+'-editor');await page.keyboard.press('Escape');
+  await page.goto(origin+'#/settings');await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));await accessible(theme+' settings');
+ }
+});
+test('the phone layout shows two columns, large targets and the full-screen editor',async()=>{
+ await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(varied(20));
+ assert.equal(new Set((await boxes()).map(b=>Math.round(b.left))).size,2);
+ for(const target of await page.locator('.dock a,.dock button,.tile-actions button:visible,.tile-pin').all()){const box=await target.boundingBox();if(box)assert.ok(box.width>=40&&box.height>=40,JSON.stringify(box));}
+ await shoot('phone-board');await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'New memo'}).tap();
+ await page.waitForTimeout(400);const box=await page.getByRole('dialog').boundingBox();assert.deepEqual([box.width,box.height],[390,844]);await page.getByLabel('Title').fill('Phone');await page.getByRole('button',{name:'Done'}).tap();await tile('Phone').waitFor();await accessible('phone board');
+});

@@ -10,3 +10,25 @@ test('archive unpins and trash restore retains content',()=>{const m=revise(fixt
 test('checklist search, labels and status filters',()=>{const m=fixture();assert.equal(visible([m],'coffee','active','family').length,1);assert.equal(visible([m],'coffee','archived').length,0);assert.equal(visible([m],'coffee','active','work').length,0);});
 test('export preserves note contents and schema version',()=>{const m=fixture();const data=JSON.parse(exportJSON([m]));assert.equal(data.version,1);assert.deepEqual(data.memos,[m]);});
 test('pinned first and deterministic ordering',()=>{const a=fixture();const b=create({...blank(),title:'B'},'b','2026-12-16T00:00:00Z');assert.deepEqual(visible([a,b],'','active').map(m=>m.id),['b','a']);assert.deepEqual(visible([b,revise(a,1,{pinned:true},now)],'','active').map(m=>m.id),['a','b']);});
+test('revision cannot overflow safe integer',()=>{const m={...fixture(),revision:Number.MAX_SAFE_INTEGER};assert.throws(()=>revise(m,m.revision,{title:'new'},now),/exhausted/);});
+
+test('memo creation and updates reject identities or dates incompatible with portable recovery',()=>{
+ assert.throws(()=>create({...blank(),title:'note'},'invalid id',now),/ID/);
+ assert.throws(()=>create({...blank(),title:'note'},'a','2026-02-30T00:00:00Z'),/timestamp/);
+ assert.throws(()=>revise(fixture(),1,{title:'changed'},'yesterday'),/timestamp/);
+ assert.throws(()=>create({...blank(),title:'note',items:[{id:'x'.repeat(81),text:'task',done:false}]},'a',now),/checklist/);
+});
+
+test('chronological order handles UTC fractions and equivalent timestamps',()=>{
+ const a=create({...blank(),title:'A'},'a','2026-12-15T08:00:00Z');
+ const b=create({...blank(),title:'B'},'b','2026-12-15T08:00:00.1Z');
+ const c=create({...blank(),title:'C'},'c','2026-12-15T08:00:00.100Z');
+ assert.deepEqual(visible([c,a,b],'','active').map(m=>m.id),['b','c','a']);
+});
+test('arranging a memo keeps its date, and rewriting it does not',()=>{
+ const first='2026-12-01T08:00:00Z',later='2026-12-02T08:00:00Z',memo=create({...blank(),title:'a',items:[{id:'1',text:'x',done:false}]},'m',first);
+ for(const patch of [{pinned:true},{color:'moss' as const},{labels:['Home']},{status:'archived' as const},{items:[{id:'1',text:'x',done:true}]}]){
+  const next=revise(memo,1,patch,later);assert.equal(next.updatedAt,first);assert.equal(next.revision,2);
+ }
+ for(const patch of [{title:'b'},{body:'b'},{items:[]},{items:[{id:'1',text:'y',done:false}]}])assert.equal(revise(memo,1,patch,later).updatedAt,later);
+});
