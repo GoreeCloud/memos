@@ -469,12 +469,14 @@ test('the numbers fit every screen, are quiet when empty and can be read by ever
  for(const wide of [false,true])for(const [width,height] of [[1280,860],[800,900],[390,844],[320,640],[844,390]]){
   await open({viewport:{width,height}});await openSetting();await counting().check();await page.goto(origin+'#/settings/analytics');await page.locator('.numbers').waitFor();
   assert.equal(await page.locator('.numbers-big strong').textContent(),'0');for(let i=0;i<28;i++)await daysAgo(i,{counts:{memos:(i*7)%5+1111*(i===9),ticked:96},times:{saving:{26:3},searching:{22:9},opening:{43:1}}});await page.reload();await page.locator('.numbers').waitFor();
-  if(wide)await page.evaluate(()=>{const sheet=[...document.styleSheets].at(-1);sheet.insertRule('.numbers *{letter-spacing:.05em!important}',sheet.cssRules.length);});
-  const outside=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.numbers :is(h1,h2,strong,b,dd,button,label,a,p)')].filter(item=>{const box=item.getBoundingClientRect();return box.width&&(box.right>innerWidth+1||box.left<-1);}).map(item=>item.className+item.textContent.slice(0,30))]);assert.deepEqual(outside,[0],width+(wide?' with wide letters':'')+' is too narrow');if(wide)continue;
+  if(wide)await page.evaluate(()=>{const sheet=[...document.styleSheets].at(-1);sheet.insertRule('.numbers *{letter-spacing:.06em!important;font-family:Verdana,"DejaVu Sans",sans-serif!important}',sheet.cssRules.length);});
+  const outside=await page.evaluate(()=>[document.documentElement.scrollWidth-innerWidth,...[...document.querySelectorAll('.numbers :is(h1,h2,strong,b,dd,dt,button,label,a,p,small,span,summary)')].filter(item=>!item.closest('.unseen')).filter(item=>{const box=item.getBoundingClientRect();return box.width&&(box.right>innerWidth+1||box.left<-1);}).map(item=>item.className+item.textContent.slice(0,30))]);assert.deepEqual(outside,[0],width+(wide?' with wide letters':'')+' is too narrow');if(wide)continue;
   await page.locator('.numbers-meaning>summary').click();
   for(const theme of ['light','dark']){await page.evaluate(theme=>{document.documentElement.dataset.gcTheme=theme;},theme);await accessible(`numbers ${width} ${theme}`);}
  }
  await openSetting();await accessible('analytics setting');
+ await page.setViewportSize({width:320,height:640});await page.evaluate(()=>document.querySelectorAll('details').forEach(part=>{part.open=true;}));
+ assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.settings :is(button,.button,label,p,h2,summary,dd)')].filter(item=>item.getBoundingClientRect().right>innerWidth+1).map(item=>item.textContent.slice(0,40))),[],'settings are too wide for a small phone');
 });
 test('the phone layout shows two columns, large targets and the full-screen editor',async()=>{
  await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(varied(20));
