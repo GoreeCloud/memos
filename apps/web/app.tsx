@@ -6,6 +6,7 @@ import {checkpointTarget,type CaptureCheckpoint} from '../../core/capture.ts';
 import {itemsToLines,orderItems} from '../../core/checklist.ts';
 import {buildLinkIndex} from '../../core/links.ts';
 import {plainNames} from '../../core/names.ts';
+import type {TipId} from '../../core/guide.ts';
 import type {LabelUndo} from '../../core/labels.ts';
 import {applyChanges,reconcile,Tally,type MemoChanges} from '../../core/collection.ts';
 import {runMutation} from '../../core/mutation.ts';
@@ -24,6 +25,7 @@ import {useRecovery} from './recovery-panel.tsx';
 import {Highlight,RichText} from './rich-text.tsx';
 import {openNewVersion,useOffline} from './offline.ts';
 import {Settings,shortcuts} from './settings.tsx';
+import {press,Tip,type Guide} from './tip.tsx';
 import {Welcome} from './welcome.tsx';
 
 type Route={view:Status|'settings';label:string};
@@ -70,6 +72,13 @@ export function App(){
  }),[]);
 
  const byId=useRef(new Map<string,Memo>()),tally=useRef(new Tally());
+ // Tips: one at a time, only for what this person has not done yet, and quiet for a while after each.
+ const [quiet,setQuiet]=useState(false),kept=useRef(preferences),later=useRef(false);kept.current=preferences;
+ const guide=useMemo<Guide>(()=>({
+  open:id=>!quiet&&!welcome&&!preferences.tipsOff&&!preferences.tipsDone.includes(id),
+  done:(id:TipId)=>{const {tipsDone,tipsOff}=kept.current;if(tipsDone.includes(id))return;change({tipsDone:[...tipsDone,id]});if(!tipsOff){setQuiet(true);setTimeout(()=>{if(!later.current)setQuiet(false);},30_000);}},
+  later:()=>{later.current=true;setQuiet(true);},off:()=>change({tipsOff:true}),
+ }),[quiet,welcome,preferences.tipsOff,preferences.tipsDone,change]);
  const show=useCallback((rows:readonly Memo[]|null,given?:MemoChanges)=>{
   // A version that is older than the one on the board never comes back.
   const changes=given&&{...given,memos:given.memos.filter(memo=>(byId.current.get(memo.id)?.revision??0)<=memo.revision)};
@@ -137,6 +146,13 @@ export function App(){
   const prepare=(deadline:IdleDeadline)=>{while(at<memos.length&&deadline.timeRemaining()>1)for(const end=Math.min(memos.length,at+100);at<end;at++)searchText(memos[at]);if(at<memos.length)id=idle(prepare);};
   id=idle(prepare);return ()=>stop(id);
  },[memos]);
+ // Somebody who already uses a feature does not need its tip.
+ useEffect(()=>{
+  if(!ready||kept.current.tipsAgain)return;
+  const {tipsDone}=kept.current,all=latest.current,used=[...tipsDone,...(all[0]?.pinned?['pin' as const]:[]),...(all.some(memo=>memo.items.length)?['checklist' as const]:[]),...(all.some(memo=>memo.body.includes('[[memo:'))?['link' as const]:[])],next=[...new Set(used)];
+  if(next.length>tipsDone.length)change({tipsDone:next});
+ },[ready,change]);
+ useEffect(()=>{if(query.trim())guide.done('search');},[query,guide]);
  const graph=useMemo(()=>buildLinkIndex(memos),[memos]);
  const shownQuery=useDeferredValue(query);
  const rows=useMemo(()=>visible(memos,shownQuery,status,route.label),[memos,shownQuery,status,route.label]);
@@ -164,24 +180,25 @@ export function App(){
 
  const actions=useMemo<TileActions>(()=>({
   open:memo=>open(memo,searched.current),select:toggle,openById,memoTitle,
-  pin:memo=>void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned'),
+  pin:memo=>{if(!memo.pinned)guide.done('pin');void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned');},
   archive:memo=>void patch(memo,{status:'archived'},'Archived'),
   restore:memo=>void patch(memo,{status:'active'},memo.status==='trashed'?'Restored':'Back on the board'),
   tick:(memo,item)=>void patch(memo,now=>({items:now.items.map(other=>other.id===item.id?{...other,done:!item.done}:other)}),''),
   menu:(memo,at,from)=>{
    const trashed=memo.status==='trashed',items:MenuItem[]=[
     {label:trashed?'Read':'Open',icon:trashed?'eye':'edit',run:()=>open(memo,searched.current)},
-    ...(memo.status==='active'?[{label:memo.pinned?'Unpin':'Pin',icon:(memo.pinned?'pinned':'pin') as IconName,run:()=>void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned')}]:[]),
+    ...(memo.status==='active'?[{label:memo.pinned?'Unpin':'Pin',icon:(memo.pinned?'pinned':'pin') as IconName,run:()=>{if(!memo.pinned)guide.done('pin');void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned');}}]:[]),
     {label:'Select',icon:'check',run:()=>toggle(memo)},{label:'Copy text',icon:'copy',run:()=>void copyMemo(memo)},
     memo.status==='active'?{label:'Archive',icon:'archive',run:()=>void patch(memo,{status:'archived'},'Archived')}:{label:trashed?'Restore':'Move back to the board',icon:'restore',run:()=>void patch(memo,{status:'active'},trashed?'Restored':'Back on the board')},
     trashed?{label:'Delete forever',icon:'trash',danger:true,run:()=>remove([{id:memo.id,revision:memo.revision}])}:{label:'Move to trash',icon:'trash',danger:true,run:()=>void patch(memo,{status:'trashed'},'Moved to the trash')},
    ];
    setMenu({...at,label:'Actions for '+nameOf(memo),items,returnTo:from,...(trashed?{}:{color:memo.color,onColor:(color:Color)=>{if(color!==memo.color)void patch(memo,{color},'Color changed');}})});
   },
- }),[open,toggle,openById,patch,memoTitle,copyMemo,remove]);
+ }),[open,toggle,openById,patch,memoTitle,copyMemo,remove,guide]);
 
  async function bulk(action:BulkAction,done:(count:number)=>string){
   let targets:MemoSelection[];
+  if(action.kind==='pin'&&action.pinned)guide.done('pin');
   try{targets=resolveVisibleSelection(selection,groups.visible);}catch{setSelection([]);notify('Some of these memos changed. Select them again.');return;}
   let count=0;
   if(await commit(async()=>{count=await storage.bulkUpdate(targets,action);},''))notify(done(count));
@@ -248,6 +265,8 @@ export function App(){
   render={memo=><MemoTile memo={memo} query={shownQuery} selected={selected.has(memo.id)} selecting={selecting} lines={lines} tickedLast={preferences.tickedLast} actions={actions}/>}/>;
  const heading=route.label||(route.view==='archived'?'Archive':route.view==='trashed'?'Trash':'Memos');
  const nav:[string,string,IconName,boolean,number][]=[['','Memos','memo',route.view==='active'&&!route.label,counts.active],['archive','Archive','archive',route.view==='archived',counts.archived],['trash','Trash','trash',route.view==='trashed',counts.trashed]];
+ const boardIdle=ready&&route.view==='active'&&!query&&!editor&&!menu&&!selecting&&!reading&&!question&&!help&&naming===null&&!exporting&&!welcome;
+ const boardTip:TipId|null=guide.open('pin')&&counts.active>1?'pin':guide.open('search')&&counts.active>7?'search':null;
  const interrupted=drafts.filter(draft=>draft.automatic),dark=document.documentElement.dataset.gcTheme==='dark';
 
  return <div className="shell">
@@ -259,7 +278,7 @@ export function App(){
    <nav aria-label="App" className="rail-foot"><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav></aside>
 
   <main id="board" tabIndex={-1}>
-   {route.view==='settings'?<Settings preferences={preferences} change={change} memos={memos} drafts={drafts} recovery={recovery} ready={ready} busy={busy} commit={commit} exportAll={()=>setExporting({heading:'Memos',memos:latest.current.filter(memo=>memo.status!=='trashed'),everything:true})} resume={resume} removeDraft={removeDraft} showWelcome={()=>setWelcome(true)} notify={notify}/>:<>
+   {route.view==='settings'?<Settings preferences={preferences} change={change} memos={memos} drafts={drafts} recovery={recovery} ready={ready} busy={busy} commit={commit} exportAll={()=>setExporting({heading:'Memos',memos:latest.current.filter(memo=>memo.status!=='trashed'),everything:true})} resume={resume} removeDraft={removeDraft} showWelcome={()=>{change({setupStep:0});setWelcome(true);}} showTips={()=>{later.current=false;setQuiet(false);change({tipsDone:[],tipsOff:false,tipsAgain:true});notify('Tips are on again. They appear when they are useful.');}} notify={notify}/>:<>
     <div className="top-fade" aria-hidden="true"/><header className="topbar lens"><label className="search-box"><Icon name="search"/><input ref={search} type="search" aria-label={'Search '+heading} placeholder={'Search '+(route.label||heading.toLowerCase())} value={query} onChange={event=>{setQuery(event.target.value);setSelection([]);window.scrollTo(0,0);}} onKeyDown={event=>{if(event.key==='Escape'){setQuery('');event.currentTarget.blur();}}}/>{!query&&<kbd>/</kbd>}</label>
      <button type="button" className="icon-button" aria-label={dark?'Use the light theme':'Use the dark theme'} title={dark?'Light theme':'Dark theme'} onClick={()=>change({theme:dark?'light':'dark'})}><Icon name={dark?'sun':'moon'}/></button></header>
     {counts.labels.length>0&&route.view==='active'&&<nav className="label-strip" aria-label="Filter by label"><a href="#/" aria-current={!route.label?'page':undefined}>All</a>{counts.labels.map(([label])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}>{label}</a>)}</nav>}
@@ -285,14 +304,16 @@ export function App(){
 
   {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>{const ids=new Set(selection.map(x=>x.id));setExporting({heading:'Memos',memos:memos.filter(memo=>ids.has(memo.id))});}} onDelete={()=>remove(selection)} onBulk={bulk}
    allPinned={selection.every(({id})=>memos.find(memo=>memo.id===id)?.pinned)}/>}
-  {editor&&<Editor key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(byId.current.get(memo.id)??memo)} onRestored={settle} onSaved={async()=>{await settle();notify('Saved');}}/>}
+  <Tip when={boardIdle&&boardTip==='pin'} guide={guide} title="Keep it on top" target={()=>[...document.querySelectorAll('.tile-pin[aria-pressed=false]')].find(pin=>{const box=pin.getBoundingClientRect(),bar=document.querySelector('.topbar')?.getBoundingClientRect();return box.top>(bar?.bottom??0)&&box.bottom<innerHeight-110;})} around={pin=>pin.closest('.tile')}>{press()} the pin on a memo that matters. It stays first on your board.</Tip>
+  <Tip when={boardIdle&&boardTip==='search'} guide={guide} title="Find anything" target={()=>document.querySelector('.topbar .search-box')} around={()=>{const labels=document.querySelector<HTMLElement>('.label-strip');return labels?.offsetHeight?labels:null;}}>Search looks inside your text, lists and labels. Try a word.</Tip>
+  {editor&&<Editor guide={guide} key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(byId.current.get(memo.id)??memo)} onRestored={settle} onSaved={async()=>{await settle();notify('Saved');}}/>}
   {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+reading.color} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
   {menu&&<ContextMenu menu={menu} onClose={()=>setMenu(null)}/>}
   {naming!==null&&<LabelDialog from={naming} memos={memos} onCancel={()=>setNaming(null)} onApply={(to,merge,count)=>{setNaming(null);void changeLabel(naming,to,merge?`Merged into “${to}”`:`Renamed on ${count} ${count===1?'memo':'memos'}`);}}/>}
   {exporting&&<ExportDialog scope={exporting} busy={busy} onExport={kind=>void runExport(kind)} onCancel={()=>setExporting(null)}/>}
   {question&&<Confirm {...question} onCancel={()=>setQuestion(null)} onConfirm={()=>{const {run}=question;setQuestion(null);run();}}/>}
   {help&&<Dialog label="Keyboard shortcuts" className="confirm" onDismiss={()=>setHelp(false)}><div className="confirm-body"><h2>Keyboard shortcuts</h2><dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl><div className="row end"><button type="button" className="button primary" data-autofocus onClick={()=>setHelp(false)}>Close</button></div></div></Dialog>}
-  {welcome&&<Welcome preferences={preferences} change={change} onDone={()=>{setWelcome(false);change({welcomed:true});}} openKeep={()=>{setWelcome(false);change({welcomed:true});go('settings');requestAnimationFrame(()=>requestAnimationFrame(()=>{const section=document.getElementById('settings-keep') as HTMLDetailsElement|null;if(section){section.open=true;section.scrollIntoView({block:'center'});section.querySelector('summary')?.focus();}}));}}/>}
+  {welcome&&<Welcome preferences={preferences} change={change} onDone={()=>{setWelcome(false);change({welcomed:true,setupStep:0});}} openKeep={()=>{setWelcome(false);change({welcomed:true,setupStep:0});go('settings');requestAnimationFrame(()=>requestAnimationFrame(()=>{const section=document.getElementById('settings-keep') as HTMLDetailsElement|null;if(section){section.open=true;section.scrollIntoView({block:'center'});section.querySelector('summary')?.focus();}}));}}/>}
   <div className="toast-region" role="status" aria-live="polite">{toast&&<div className="toast" key={toast.id}><span>{toast.text}</span>{toast.undo&&<button type="button" onClick={()=>{const {undo}=toast;setToast(null);undo!();}}>Undo</button>}</div>}</div>
  </div>;
 }

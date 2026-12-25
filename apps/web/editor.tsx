@@ -9,7 +9,9 @@ import * as storage from './store.ts';
 import {Dialog} from './dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
 import {LinkPicker,optionId,PICKER} from './link-picker.tsx';
+import {looksLikeList} from '../../core/guide.ts';
 import {Swatches} from './menu.tsx';
+import {press,Tip,type Guide} from './tip.tsx';
 import {boxAt,Painted} from './painted.tsx';
 import {RichText} from './rich-text.tsx';
 import {nameOf} from './memo-tile.tsx';
@@ -17,7 +19,7 @@ import {fullDate,shortDate} from './dates.ts';
 
 export type EditorStart={memo:Memo|null;draft:Draft;checkpoint?:CaptureCheckpoint;detached?:boolean;focus?:'body'|'items';find?:string};
 type Props={
- start:EditorStart;graph:MemoLinkIndex;allLabels:readonly string[];
+ guide:Guide;start:EditorStart;graph:MemoLinkIndex;allLabels:readonly string[];
  onClose:()=>void;onSaved:(memo:Memo)=>Promise<void>;openMemo:(memo:Memo)=>void;
  onRestored:()=>Promise<void>;notify:(message:string)=>void;
 };
@@ -26,7 +28,7 @@ const message=(error:unknown)=>error instanceof Error?error.message:String(error
 const newItem=():Item=>({id:crypto.randomUUID(),text:'',done:false});
 const isEmpty=(draft:Draft)=>!draft.title.trim()&&!draft.body.trim()&&!draft.items.some(item=>item.text.trim());
 
-export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestored,notify}:Props){
+export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onRestored,notify}:Props){
  const [draft,setDraft]=useState<Draft>(()=>start.focus==='items'&&!start.draft.items.length?{...copy(start.draft),items:[newItem()]}:copy(start.draft));
  const [memo,setMemo]=useState(start.detached?null:start.memo),original=useRef(JSON.stringify(start.checkpoint?null:start.memo?copy(start.memo):blank()));
  const [status,setStatus]=useState(start.checkpoint?'Draft restored':''),[error,setError]=useState(''),[conflict,setConflict]=useState(false);
@@ -241,6 +243,11 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
  const tool=(label:string,icon:IconName,run:()=>void,pressed?:boolean,disabled?:boolean)=><button type="button" className="icon-button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={run}><Icon name={icon}/></button>;
  const memoTitle=(id:string)=>{const found=graph.visible.get(id);return found?nameOf(found):null;};
 
+ // Doing it is enough, with or without the tip.
+ useEffect(()=>{if(draft.items.length)guide.done('checklist');},[draft.items.length>0,guide]);
+ useEffect(()=>{if(links.length||panel==='links')guide.done('link');},[links.length>0,panel,guide]);
+ const calm=!preview&&panel==='none'&&!find&&!linking&&!error,listTip=calm&&guide.open('checklist')&&!draft.items.length&&looksLikeList(draft.body),linkTip=calm&&!listTip&&guide.open('link')&&graph.visible.size>3&&!!draft.body.trim();
+ const inEditor=(label:string)=>()=>form.current?.querySelector(`[aria-label="${label}"]`),keep=()=>[body.current,form.current?.querySelector('.editor-foot .primary')??null];
  const painted=!!links.length||!!inBody.length||!!linking;
 
  return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+draft.color+(tight?' tight':'')+(linking?' linking':'')} onDismiss={()=>void save()}>
@@ -290,6 +297,8 @@ export function Editor({start,graph,allLabels,onClose,onSaved,openMemo,onRestore
     <button type="submit" className="button primary" disabled={saving}>Done</button>
    </footer>
   </form>
+  <Tip when={listTip} guide={guide} title="Make it a checklist" target={inEditor('Turn text into checklist')} keep={keep}>{press()} here and every line becomes something to tick off.</Tip>
+  <Tip when={linkTip} guide={guide} title="Link your memos" target={inEditor('Connections')} keep={keep}>Type <kbd>[[</kbd> and pick a memo by its name, or open Connections here.</Tip>
  </Dialog>;
 }
 

@@ -18,7 +18,7 @@ after(()=>browser?.close());
 beforeEach(async()=>{
  folder=await mkdtemp(join(tmpdir(),'memos-'));await cp(dist,folder,{recursive:true});port=0;served=[];problems=[];await online();
  context=await browser.newContext({viewport:{width:1280,height:860}});context.setDefaultTimeout(8_000);
- await context.addInitScript(()=>{const key='goreecloud-memos-preferences';if(!localStorage.getItem(key))localStorage.setItem(key,'{"welcomed":true}');});
+ await context.addInitScript(()=>{const key='goreecloud-memos-preferences';if(!localStorage.getItem(key))localStorage.setItem(key,'{"welcomed":true,"tipsOff":true}');});
  page=await visit();
 });
 afterEach(async()=>{await context.close();await offline();await rm(folder,{recursive:true,force:true});assert.deepEqual(problems,[]);});

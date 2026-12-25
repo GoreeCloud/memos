@@ -31,7 +31,7 @@ afterEach(async()=>{
  assert.deepEqual(requests.filter(url=>!url.startsWith(origin)&&!/^(blob|data):/.test(url)),[],'the app contacted another site');
 });
 
-async function open(options={},preferences={welcomed:true}){
+async function open(options={},preferences={welcomed:true,tipsOff:true}){
  await context?.close();problems=[];requests=[];
  context=await browser.newContext({viewport:{width:1280,height:860},acceptDownloads:true,...options});
  context.setDefaultTimeout(8_000);page=await context.newPage();
@@ -363,12 +363,51 @@ test('first run, the board, the editor and settings meet WCAG AA checks in both 
  await open({},{});await page.getByRole('dialog',{name:'Welcome to Memos'}).waitFor();await accessible('welcome');
  await page.getByRole('button',{name:'Next'}).click();await page.getByRole('button',{name:'Next'}).click();await page.getByRole('button',{name:'Start writing'}).click();await accessible('empty board');
  for(const theme of ['light','dark']){
-  await open({},{welcomed:true,theme});await fill(varied(18).map((m,i)=>({...m,labels:i%3?[]:['Home'],pinned:i<2})));
+  await open({},{welcomed:true,tipsOff:true,theme});await fill(varied(18).map((m,i)=>({...m,labels:i%3?[]:['Home'],pinned:i<2})));
   await accessible(theme+' board');await shoot(theme+'-board');
   await page.getByRole('button',{name:'More actions: Memo 3'}).focus();await page.keyboard.press('Enter');await page.getByRole('menu').waitFor();await accessible(theme+' menu');await page.keyboard.press('Escape');
   await page.getByRole('button',{name:'Open: Memo 4'}).click({position:{x:24,y:24}});await accessible(theme+' editor');await shoot(theme+'-editor');await page.keyboard.press('Escape');
   await page.goto(origin+'#/settings');await page.evaluate(()=>document.querySelectorAll('details').forEach(d=>{d.open=true;}));await accessible(theme+' settings');
  }
+});
+const saidSo=()=>page.evaluate(()=>JSON.parse(localStorage.getItem('goreecloud-memos-preferences')));
+test('setup fills the screen, goes on where it stopped and is never asked twice',async()=>{
+ // Fonts differ between devices, so every size is also tried with wider letters.
+ for(const wide of [false,true])for(const [width,height] of [[1280,860],[390,844],[360,600],[320,640],[844,390]]){
+  await open({viewport:{width,height}},{});const setup=page.getByRole('dialog',{name:'Welcome to Memos'});await setup.waitFor();if(wide)await page.evaluate(()=>{const sheet=[...document.styleSheets].at(-1);sheet.insertRule('.setup *{letter-spacing:.05em!important}',sheet.cssRules.length);});await page.waitForTimeout(400);assert.deepEqual(await setup.boundingBox(),{x:0,y:0,width,height});
+  for(const next of ['Next','Next','Start writing']){
+   const button=page.getByRole('button',{name:next}),box=await button.boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=width&&box.y+box.height<=height,`${width}: ${next}`);assert.equal(await page.evaluate(wide=>{const text=document.querySelector('.setup-text'),edge=text.getBoundingClientRect().right-parseFloat(getComputedStyle(text).paddingRight)+1,main=document.querySelector('.setup-main');return [...text.querySelectorAll('.button,label,p')].filter(item=>item.getBoundingClientRect().right>edge).map(item=>item.textContent).join()+(!wide&&main.scrollHeight>main.clientHeight+1?'cut off':'');},wide),'',`${width}${wide?' with wide letters':''}: ${next} does not fit`);
+   await accessible('setup '+width);await button.click();await page.waitForTimeout(80);
+  }
+  await setup.waitFor({state:'detached'});
+ }
+ await open({},{});const heading=name=>page.getByRole('heading',{name,level:1});await heading(/Capture everything/).waitFor();await page.waitForFunction(()=>document.activeElement?.textContent.startsWith('Capture'));await page.getByRole('button',{name:'Next'}).press('Enter');await heading('Make it yours').waitFor();assert.equal(await page.evaluate(()=>document.activeElement.textContent),'Make it yours');
+ const columns=()=>page.locator('.setup-notes>div').count(),first=await columns();await page.getByRole('radio',{name:'Narrow'}).check();assert.ok(await columns()>first);await page.getByRole('radio',{name:'Wide'}).check();assert.ok(await columns()<first);await page.getByRole('radio',{name:'Dark'}).check();assert.equal(await page.evaluate(()=>document.documentElement.dataset.gcTheme),'dark');await accessible('setup dark');
+ await page.getByRole('button',{name:'Next'}).click();await heading('Your memos stay with you').waitFor();await page.reload();await heading('Your memos stay with you').waitFor();await page.getByRole('button',{name:'Back'}).click();assert.ok(await page.getByRole('radio',{name:'Wide'}).isChecked());await page.getByRole('button',{name:'Next'}).click();
+ await page.getByRole('button',{name:'Bring notes from Google Keep'}).click();await page.getByText('Choose Keep files').waitFor();await page.goto(origin+'#/');await page.reload();await page.locator('.empty').waitFor();assert.equal(await page.getByRole('dialog').count(),0,'setup was asked twice');
+ await page.goto(origin+'#/settings');await page.locator('#settings-help>summary').click();await page.getByRole('button',{name:'Show the setup again'}).click();await heading(/Capture everything/).waitFor();await page.getByRole('button',{name:'Skip'}).click();const kept=await saidSo();assert.deepEqual([kept.theme,kept.tileSize,kept.welcomed],['dark','wide',true]);
+});
+const tip=title=>page.locator('.tip.shown').filter({hasText:title}),shown=async title=>{await tip(title).waitFor();await page.waitForTimeout(350);},noTip=async(ms=1500)=>{await page.waitForTimeout(ms);assert.equal(await page.locator('.tip.shown').count(),0);};
+const overlaps=(a,b)=>page.evaluate(([a,b])=>{const x=document.querySelector(a).getBoundingClientRect(),y=document.querySelector(b).getBoundingClientRect();return x.left<y.right&&y.left<x.right&&x.top<y.bottom&&y.top<x.bottom;},[a,b]);
+test('each tip points at the real control and leaves once that is done',async()=>{
+ const fresh=tipsDone=>open({},{welcomed:true,tipsDone});
+ await fresh([]);await page.keyboard.press('c');await page.getByLabel('Title').fill('Shop');await page.getByRole('textbox',{name:'Memo'}).fill('Eggs\nLemons\nOlive oil');await shown('Make it a checklist');assert.equal(await overlaps('.tip-note','.editor-body'),false);assert.equal(await overlaps('.tip-note','.editor-foot .primary'),false);await accessible('checklist tip');await shoot('tip-checklist');
+ assert.equal(await page.evaluate(()=>document.activeElement.className.includes('editor-body')),true,'the tip took the focus');await page.getByRole('button',{name:'Turn text into checklist'}).click();await tip('Make it a checklist').waitFor({state:'detached'});assert.deepEqual((await saidSo()).tipsDone,['checklist']);await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ await fresh(['checklist']);await fill([memo(1),memo(2)]);await shown('Keep it on top');await accessible('pin tip');await shoot('tip-pin');await page.getByRole('button',{name:'Pin: Memo 1',exact:true}).click();await toast('Pinned');await tip('Keep it on top').waitFor({state:'detached'});assert.deepEqual((await saidSo()).tipsDone,['checklist','pin']);
+ await fresh(['checklist','pin']);await fill(varied(12).map(m=>({...m,items:[]})));await shown('Find anything');await shoot('tip-search');await page.getByRole('searchbox',{name:'Search Memos'}).fill('words');await tip('Find anything').waitFor({state:'detached'});assert.ok((await saidSo()).tipsDone.includes('search'));
+ await fresh(['checklist','pin','search']);await fill(varied(6).map(m=>({...m,items:[]})));await openMemo('Memo 2');await shown('Link your memos');assert.equal(await overlaps('.tip-note','.editor-body'),false,'the tip covers the text');await accessible('link tip');await shoot('tip-link');
+ await page.getByRole('textbox',{name:'Memo'}).press('Control+End');await page.keyboard.type(' [[memo 4');await page.getByRole('listbox').waitFor();assert.equal(await page.locator('.tip.shown').count(),0);await page.keyboard.press('Enter');await page.getByRole('listbox').waitFor({state:'detached'});assert.ok((await saidSo()).tipsDone.includes('link'));
+});
+test('tips can wait, stop for good and come back, and never come for what is already used',async()=>{
+ await open({},{welcomed:true,tipsDone:['checklist']});await fill([memo(1),memo(2)]);await shown('Keep it on top');await tip('Keep it on top').getByRole('button',{name:'Later'}).click();await noTip();await page.reload();await shown('Keep it on top');
+ await page.getByRole('button',{name:'More actions: Memo 1'}).click();await noTip(200);await page.keyboard.press('Escape');await shown('Keep it on top');await tip('Keep it on top').getByRole('button',{name:'No more tips'}).click();await noTip();await page.reload();await page.locator('.tile').first().waitFor();await noTip();
+ await page.goto(origin+'#/settings');await page.locator('#settings-help>summary').click();await page.getByRole('button',{name:'Show the tips again'}).click();await toast('Tips are on again');await page.goto(origin+'#/');await shown('Keep it on top');
+ await open({},{welcomed:true});await fill([memo(1,{pinned:true,items:[{id:'a',text:'x',done:false}]}),memo(2,{body:'[[memo:m-1]]'}),memo(3),memo(4)]);await noTip();assert.deepEqual((await saidSo()).tipsDone.sort(),['checklist','link','pin']);
+});
+test('tips fit a phone and give way when there is no room',async()=>{
+ await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2},{welcomed:true});await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'New memo'}).tap();await page.getByRole('textbox',{name:'Memo'}).fill('Eggs\nLemons\nOlive oil');await shown('Make it a checklist');
+ const inside=()=>page.evaluate(()=>{const box=document.querySelector('.tip-note').getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight;});assert.ok(await inside());assert.ok(await page.locator('.tip-note').getByText('Tap here').isVisible());for(const button of await tip('checklist').getByRole('button').all())assert.ok((await button.boundingBox()).height>=44);await shoot('phone-tip');
+ await page.setViewportSize({width:390,height:430});await noTip(700);await page.setViewportSize({width:390,height:844});await shown('Make it a checklist');
 });
 test('the phone layout shows two columns, large targets and the full-screen editor',async()=>{
  await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(varied(20));

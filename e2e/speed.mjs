@@ -16,7 +16,7 @@ const server=http.createServer(async(request,response)=>{
 await new Promise(done=>server.listen(0,'127.0.0.1',done));
 const browser=await chromium.launch(process.env.CHROME_PATH?{executablePath:process.env.CHROME_PATH}:{channel:'chrome'}),context=await browser.newContext({viewport:{width:1280,height:860}});
 context.setDefaultTimeout(120_000);const page=await context.newPage(),origin=`http://127.0.0.1:${server.address().port}/`;
-await page.addInitScript(()=>localStorage.setItem('goreecloud-memos-preferences',JSON.stringify({welcomed:true})));
+await page.addInitScript(()=>localStorage.setItem('goreecloud-memos-preferences',JSON.stringify({welcomed:true,tipsOff:true})));
 await page.goto(origin);await page.locator('.empty,.tile').first().waitFor();
 await page.evaluate(async count=>{
  const words='amber basket candle desert ember forest garden harbor island jacket kettle ladder meadow needle orchard pepper quarry ribbon saddle timber umbrella velvet window yellow zipper'.split(' ');

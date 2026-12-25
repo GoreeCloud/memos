@@ -17,6 +17,14 @@ The founder approved the layout of these screens on December 25, 2026, “I appr
 | [computer-label-merge.png](approved/computer-label-merge.png) | Merging two labels | 1100 × 760, at 1.5× |
 | [phone-export.png](approved/phone-export.png) | Exporting, dark | 390 × 844, at 2× |
 | [exported-page.png](approved/exported-page.png) | An exported web page | 1100 × 760, at 1.5× |
+| [phone-setup-1.png](approved/phone-setup-1.png) | Setup, first step | 390 × 844, at 2× |
+| [phone-setup-2.png](approved/phone-setup-2.png) | Setup, theme and memo width | 390 × 844, at 2× |
+| [phone-setup-3.png](approved/phone-setup-3.png) | Setup, where memos are kept | 390 × 844, at 2× |
+| [computer-setup.png](approved/computer-setup.png) | Setup on a computer | 1200 × 760, at 1.5× |
+| [phone-tip-checklist.png](approved/phone-tip-checklist.png) | Tip: checklist | 390 × 844, at 2× |
+| [phone-tip-pin.png](approved/phone-tip-pin.png) | Tip: pin | 390 × 844, at 2× |
+| [phone-tip-search.png](approved/phone-tip-search.png) | Tip: search, dark | 390 × 844, at 2× |
+| [computer-tip-link.png](approved/computer-tip-link.png) | Tip: links, on a computer | 1200 × 760, at 1.5× |
 
 The label and export screens were approved as drawings on December 25, 2026: “Yes, I love it!”
 
@@ -32,6 +40,16 @@ Sunflower is the yellow of the icon. It replaced berry, which the founder did no
 - **Marks are dark gold in light mode,** because yellow cannot be seen well on white: pins, ticks, links, switches and outlines. In dark mode they are yellow.
 - `core/colors.test.ts` reads the style sheet and fails when text or a mark falls below a contrast of 4.5 to 1 on any background, or when yellow is used for a mark.
 - The six paper colors for single memos stayed the same.
+
+## Setup and tips
+
+The founder approved both drawings on December 25, 2026: “Yes to all”. That includes tips for people who already use Memos, but only for things they have not done yet.
+
+- **Setup fills the whole screen.** It is never a box or a card. The board beside it changes with each choice, and a closed tab goes on at the same step.
+- **It fits with other fonts too.** Every step is tested at five sizes, also with wider letters.
+- **A tip points at the real control** with a ring and a thread. It never covers that control, the text being written or the Done button, and it gives way when there is no room.
+- **One tip at a time.** Doing the thing ends it for good. “Later” waits until the next visit, and “No more tips” ends them all. Settings, Help brings setup and tips back.
+- Different from the drawing: on a computer the link tip stands below the toolbar when it would otherwise cover the text.
 
 ## Icon
 

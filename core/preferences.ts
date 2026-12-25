@@ -1,8 +1,9 @@
+import {tipIds,type TipId} from './guide.ts';
 export const themes=['system','light','dark'] as const;
 export const tileSizes=['compact','comfortable','wide'] as const;
 export const previews=['short','medium','full'] as const;
-export type Preferences={theme:typeof themes[number];tileSize:typeof tileSizes[number];preview:typeof previews[number];tickedLast:boolean;welcomed:boolean};
-export const defaults:Preferences={theme:'system',tileSize:'comfortable',preview:'medium',tickedLast:true,welcomed:false};
+export type Preferences={theme:typeof themes[number];tileSize:typeof tileSizes[number];preview:typeof previews[number];tickedLast:boolean;welcomed:boolean;setupStep:number;tipsOff:boolean;tipsDone:TipId[];tipsAgain:boolean};
+export const defaults:Preferences={theme:'system',tileSize:'comfortable',preview:'medium',tickedLast:true,welcomed:false,setupStep:0,tipsOff:false,tipsDone:[],tipsAgain:false};
 export const minimumTile:Record<Preferences['tileSize'],number>={compact:190,comfortable:248,wide:340};
 // Phones keep a two-column board unless wide memos were asked for.
 export function minimumTileFor(size:Preferences['tileSize'],boardWidth:number):number{
@@ -21,5 +22,8 @@ export function readPreferences(source:string|null):Preferences{
   preview:pick(previews,raw.preview,defaults.preview),
   tickedLast:typeof raw.tickedLast==='boolean'?raw.tickedLast:defaults.tickedLast,
   welcomed:raw.welcomed===true,
+  setupStep:raw.setupStep===1||raw.setupStep===2?raw.setupStep:0,
+  tipsOff:raw.tipsOff===true,tipsAgain:raw.tipsAgain===true,
+  tipsDone:Array.isArray(raw.tipsDone)?tipIds.filter(id=>(raw.tipsDone as unknown[]).includes(id)):[],
  };
 }
