@@ -15,6 +15,8 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 - **Quick capture.** Press `C`, or paste onto the board. Unfinished writing is kept as a draft if the tab closes.
 - **Formatting and checklists.** Markdown for headings, lists, quotes, code, links, bold, italic and strikethrough. Text turns into a checklist and back.
 - **Finding things.** Search with highlighted matches, labels, pins, colors, archive and trash. Find inside a memo with a count, and a memo opened from a search shows the words at once.
+- **Labels that stay tidy.** Rename a label, merge two or remove one, on every memo at once and with a way back.
+- **Yours to take along.** Export a selection, a label or everything as Markdown files or as one web page that also prints well.
 - **Links between memos.** Type `[[` and pick a memo by name. A new title never breaks a link. Each memo lists the memos that point back to it and those that share labels.
 - **Version history.** Every saved change can be restored.
 - **Many at once.** Label, color, pin, archive, export or delete up to 200 memos together.

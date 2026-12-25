@@ -6,12 +6,15 @@ import {checkpointTarget,type CaptureCheckpoint} from '../../core/capture.ts';
 import {itemsToLines,orderItems} from '../../core/checklist.ts';
 import {buildLinkIndex} from '../../core/links.ts';
 import {plainNames} from '../../core/names.ts';
+import type {LabelUndo} from '../../core/labels.ts';
 import {runMutation} from '../../core/mutation.ts';
 import {minimumTileFor,previewLines,readPreferences,type Preferences} from '../../core/preferences.ts';
 import * as storage from './store.ts';
 import {BoardArt} from './art.tsx';
 import {Confirm,Dialog} from './dialog.tsx';
 import {Editor,emptyStart,type EditorStart} from './editor.tsx';
+import {ExportDialog,exportMemos,type ExportKind,type ExportScope} from './export-dialog.tsx';
+import {LabelDialog} from './label-dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
 import {MasonryBoard} from './masonry-board.tsx';
 import {isShortThought,MemoTile,nameOf,type TileActions} from './memo-tile.tsx';
@@ -50,6 +53,7 @@ export function App(){
  const [route,setRoute]=useState<Route>(readRoute),[query,setQuery]=useState(''),[collapsed,setCollapsed]=useState(false);
  const [selection,setSelection]=useState<MemoSelection[]>([]),[editor,setEditor]=useState<{start:EditorStart;key:number}|null>(null),[reading,setReading]=useState<Memo|null>(null);
  const [menu,setMenu]=useState<MenuState|null>(null),[toast,setToast]=useState<Toast|null>(null),[question,setQuestion]=useState<Question|null>(null),[help,setHelp]=useState(false);
+ const [naming,setNaming]=useState<string|null>(null),[exporting,setExporting]=useState<ExportScope|null>(null);
  const {newVersion}=useOffline();
  const [preferences,setPreferences]=useState<Preferences>(load),[welcome,setWelcome]=useState(()=>!preferences.welcomed);
  const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0);
@@ -106,9 +110,9 @@ export function App(){
  const rows=useMemo(()=>visible(memos,shownQuery,status,route.label),[memos,shownQuery,status,route.label]);
  const groups=useMemo(()=>boardGroups(rows,status,collapsed),[rows,status,collapsed]);
  const counts=useMemo(()=>{
-  const labels=new Map<string,number>(),states={active:0,archived:0,trashed:0};
+  const known=new Set(memos.flatMap(memo=>memo.labels)),labels=new Map<string,number>(),states={active:0,archived:0,trashed:0};
   for(const memo of memos){states[memo.status]++;if(memo.status==='active')for(const label of memo.labels)labels.set(label,(labels.get(label)??0)+1);}
-  return {...states,labels:[...labels].sort((a,b)=>a[0].localeCompare(b[0]))};
+  return {...states,known,labels:[...labels].sort((a,b)=>a[0].localeCompare(b[0]))};
  },[memos]);
  const selected=useMemo(()=>new Set(selection.map(x=>x.id)),[selection]),selecting=selection.length>0;
 
@@ -153,6 +157,26 @@ export function App(){
   let count=0;
   if(await commit(async()=>{count=await storage.bulkUpdate(targets,action);},''))notify(done(count));
   setSelection([]);
+ }
+ // The board follows the label it is showing, also when the change is taken back.
+ const showLabel=useCallback((from:string,to:string|null)=>{const now=readRoute();if(now.view==='active'&&now.label===from)go(to===null?'':'label/'+encodeURIComponent(to));},[]);
+ async function changeLabel(from:string,to:string|null,done:string){
+  const taken:{undo:LabelUndo}={undo:[]},shown=readRoute().label===from;
+  if(!await commit(async()=>{taken.undo=await storage.changeLabel(from,to);},''))return;
+  void refreshDrafts().catch(()=>{});showLabel(from,to);
+  notify(done,()=>void commit(()=>storage.restoreLabels(taken.undo),'Undone').then(undone=>{if(undone){void refreshDrafts().catch(()=>{});if(shown)showLabel(to??'',from);}}));
+ }
+ const labelMenu=(label:string,at:{x:number;y:number},from:HTMLElement|null)=>{
+  const users=memos.filter(memo=>memo.labels.includes(label)),shown=users.filter(memo=>memo.status!=='trashed');
+  setMenu({...at,label:'Actions for the label '+label,returnTo:from,items:[
+   {label:'Rename or merge',icon:'edit',run:()=>setNaming(label)},
+   ...(shown.length?[{label:'Export these memos',icon:'download' as IconName,run:()=>setExporting({heading:label,memos:shown})}]:[]),
+   {label:'Remove this label',icon:'tagOff',danger:true,run:()=>setQuestion({title:`Remove the label “${label}”?`,body:(users.length===1?'It is on 1 memo. The memo stays.':`It is on ${users.length} memos. The memos stay.`),action:'Remove label',danger:true,run:()=>void changeLabel(label,null,'Label removed')})}]});
+ };
+ async function runExport(kind:ExportKind){
+  const scope=exporting!;setBusy(true);
+  try{await exportMemos(scope,kind,memoTitle,preferences.tickedLast);setExporting(null);notify(scope.memos.length===1?'Memo exported':scope.memos.length+' memos exported');}
+  catch(error){setExporting(null);notify(text(error));}finally{setBusy(false);}
  }
  const recovery=useRecovery({ready,busy,editorOccupied:false,selection,captureLock:lock,setBusy,setReady:value=>{if(!value){setFailure('The board could not be read again.');setPhase('failed');}},setMessage:notify,refresh,refreshDrafts});
 
@@ -202,17 +226,17 @@ export function App(){
   <aside className="rail"><div className="wordmark"><strong>Memos</strong><span>GoreeCloud</span></div>
    <button type="button" className="button primary new-memo" disabled={!ready} onClick={()=>create()}><Icon name="plus"/>New memo</button>
    <nav aria-label="Main">{nav.map(([path,label,icon,on,count])=><a key={path} href={'#/'+path} aria-current={on?'page':undefined}><Icon name={icon}/><span>{label}</span>{count>0&&<small>{count}</small>}</a>)}</nav>
-   {counts.labels.length>0&&<nav aria-label="Labels" className="rail-labels"><h2>Labels</h2>{counts.labels.map(([label,count])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}><Icon name="tag" size={18}/><span>{label}</span><small>{count}</small></a>)}</nav>}
+   {counts.labels.length>0&&<nav aria-label="Labels" className="rail-labels"><h2>Labels</h2>{counts.labels.map(([label,count])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined} onContextMenu={event=>{event.preventDefault();labelMenu(label,{x:event.clientX,y:event.clientY},event.currentTarget);}}><Icon name="tag" size={18}/><span>{label}</span><small>{count}</small></a>)}</nav>}
    <nav aria-label="App" className="rail-foot"><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav></aside>
 
   <main id="board" tabIndex={-1}>
-   {route.view==='settings'?<Settings preferences={preferences} change={change} memos={memos} drafts={drafts} recovery={recovery} ready={ready} busy={busy} commit={commit} resume={resume} removeDraft={removeDraft} showWelcome={()=>setWelcome(true)} notify={notify}/>:<>
+   {route.view==='settings'?<Settings preferences={preferences} change={change} memos={memos} drafts={drafts} recovery={recovery} ready={ready} busy={busy} commit={commit} exportAll={()=>setExporting({heading:'Memos',memos:latest.current.filter(memo=>memo.status!=='trashed'),everything:true})} resume={resume} removeDraft={removeDraft} showWelcome={()=>setWelcome(true)} notify={notify}/>:<>
     <div className="top-fade" aria-hidden="true"/><header className="topbar lens"><label className="search-box"><Icon name="search"/><input ref={search} type="search" aria-label={'Search '+heading} placeholder={'Search '+(route.label||heading.toLowerCase())} value={query} onChange={event=>{setQuery(event.target.value);setSelection([]);window.scrollTo(0,0);}} onKeyDown={event=>{if(event.key==='Escape'){setQuery('');event.currentTarget.blur();}}}/>{!query&&<kbd>/</kbd>}</label>
      <button type="button" className="icon-button" aria-label={dark?'Use the light theme':'Use the dark theme'} title={dark?'Light theme':'Dark theme'} onClick={()=>change({theme:dark?'light':'dark'})}><Icon name={dark?'sun':'moon'}/></button></header>
     {counts.labels.length>0&&route.view==='active'&&<nav className="label-strip" aria-label="Filter by label"><a href="#/" aria-current={!route.label?'page':undefined}>All</a>{counts.labels.map(([label])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined}>{label}</a>)}</nav>}
     {newVersion&&<div className="banner"><Icon name="sparkle"/><p><strong>A new version of Memos is ready.</strong> <span>Your memos and drafts stay as they are.</span></p><button type="button" className="button" onClick={openNewVersion}>Reload</button></div>}
     {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(plainNames(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'',memoTitle)).slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
-    <div className="view-head"><h1>{heading}</h1>
+    <div className="view-head"><div className="view-name"><h1>{heading}</h1>{route.label&&ready&&counts.known.has(route.label)&&<button type="button" className="icon-button" aria-haspopup="menu" aria-label={'Actions for the label '+route.label} title="Label actions" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();labelMenu(route.label,{x:box.left-20,y:box.bottom+6},event.currentTarget);}}><Icon name="more"/></button>}</div>
      {route.view==='trashed'&&groups.regular.length>0&&<button type="button" className="button quiet danger" onClick={()=>remove(selectVisible(groups.regular))}>{query?'Delete these forever':groups.regular.length>MAX_BULK_MEMOS?`Delete the first ${MAX_BULK_MEMOS} forever`:'Empty trash'}</button>}
      {route.view==='active'&&ready&&!query&&<div className="composer"><button type="button" onClick={()=>create()}>Write a memo…</button><button type="button" className="icon-button" aria-label="New checklist" title="New checklist" onClick={()=>create('items')}><Icon name="checklist"/></button></div>}</div>
 
@@ -230,11 +254,13 @@ export function App(){
 
   <nav className="dock lens" aria-label="Main navigation">{nav.slice(0,2).map(([path,label,icon,on])=><a key={path} href={'#/'+path} aria-current={on||(path===''&&route.label)?'page':undefined}><Icon name={icon}/><span>{label}</span></a>)}<button type="button" className="dock-new" aria-label="New memo" disabled={!ready} onClick={()=>create()}><Icon name="plus" size={24}/></button><a href="#/trash" aria-current={route.view==='trashed'?'page':undefined}><Icon name="trash"/><span>Trash</span></a><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav>
 
-  {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>void recovery.download('selected')} onDelete={()=>remove(selection)} onBulk={bulk}
+  {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>{const ids=new Set(selection.map(x=>x.id));setExporting({heading:'Memos',memos:memos.filter(memo=>ids.has(memo.id))});}} onDelete={()=>remove(selection)} onBulk={bulk}
    allPinned={selection.every(({id})=>memos.find(memo=>memo.id===id)?.pinned)}/>}
   {editor&&<Editor key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(latest.current.find(other=>other.id===memo.id)??memo)} onRestored={refresh} onSaved={async()=>{await refresh();notify('Saved');}}/>}
   {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+reading.color} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
   {menu&&<ContextMenu menu={menu} onClose={()=>setMenu(null)}/>}
+  {naming!==null&&<LabelDialog from={naming} memos={memos} onCancel={()=>setNaming(null)} onApply={(to,merge,count)=>{setNaming(null);void changeLabel(naming,to,merge?`Merged into “${to}”`:`Renamed on ${count} ${count===1?'memo':'memos'}`);}}/>}
+  {exporting&&<ExportDialog scope={exporting} busy={busy} onExport={kind=>void runExport(kind)} onCancel={()=>setExporting(null)}/>}
   {question&&<Confirm {...question} onCancel={()=>setQuestion(null)} onConfirm={()=>{const {run}=question;setQuestion(null);run();}}/>}
   {help&&<Dialog label="Keyboard shortcuts" className="confirm" onDismiss={()=>setHelp(false)}><div className="confirm-body"><h2>Keyboard shortcuts</h2><dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl><div className="row end"><button type="button" className="button primary" data-autofocus onClick={()=>setHelp(false)}>Close</button></div></div></Dialog>}
   {welcome&&<Welcome preferences={preferences} change={change} onDone={()=>{setWelcome(false);change({welcomed:true});}} openKeep={()=>{setWelcome(false);change({welcomed:true});go('settings');requestAnimationFrame(()=>requestAnimationFrame(()=>{const section=document.getElementById('settings-keep') as HTMLDetailsElement|null;if(section){section.open=true;section.scrollIntoView({block:'center'});section.querySelector('summary')?.focus();}}));}}/>}
@@ -271,7 +297,7 @@ function SelectionBar({count,status,busy,all,labels,allPinned,onAll,onClear,onEx
   <div className="selection-row">{button('Clear selection','close',onClear)}<strong aria-live="polite">{count} selected</strong>{count<all&&<button type="button" className="button quiet" onClick={onAll}>Select all{all===MAX_BULK_MEMOS?' '+MAX_BULK_MEMOS:''}</button>}<span className="spacer"/>
    {status!=='trashed'&&<>{button('Labels','tag',()=>setPanel(panel==='label'?'none':'label'),panel==='label')}{button('Color','palette',()=>setPanel(panel==='color'?'none':'color'),panel==='color')}</>}
    {status==='active'&&button(allPinned?'Unpin':'Pin','pin',()=>onBulk({kind:'pin',pinned:!allPinned},n=>memos(n)+(allPinned?' unpinned':' pinned')))}
-   {button('Save to a file','download',onExport)}
+   {button('Export','download',onExport)}
    {status==='active'?button('Archive','archive',()=>onBulk({kind:'archive'},n=>memos(n)+' archived')):button('Restore','restore',()=>onBulk({kind:'restore'},n=>memos(n)+' restored'))}
    {status==='trashed'?button('Delete forever','trash',onDelete):button('Move to trash','trash',()=>onBulk({kind:'trash'},n=>memos(n)+' moved to the trash'))}</div></div>;
 }

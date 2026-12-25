@@ -244,6 +244,61 @@ test('a memo opened from a search shows the words that were searched',async()=>{
  await page.getByRole('button',{name:'Done'}).click();await search.fill('soup');await openMemo('Soup that worked');await page.getByRole('dialog').waitFor();assert.equal(await page.locator('.find').count(),0,'a word that is only in the title opens nothing');
  await page.keyboard.press('Escape');await search.fill('memo:');await page.getByText('Nothing matches').waitFor();
 });
+const labeled=()=>[memo(1,{title:'Groceries',labels:['Home']}),memo(2,{title:'Garden plan',body:'Beds',labels:['Garden','Home']}),memo(3,{title:'Bike',labels:['Home']}),memo(4,{title:'Cabin',labels:['Travel']}),memo(5,{title:'Lease',labels:['Home'],status:'archived'}),memo(6,{title:'Old',labels:['Home'],status:'trashed'})];
+const labelsOf=async()=>Object.fromEntries(await Promise.all([1,2,3,4,5,6].map(async n=>[n,(await stored('m-'+n)).labels])));
+const labelMenu=async(from,item)=>{await page.getByRole('button',{name:'Actions for the label '+from}).click();await page.getByRole('menuitem',{name:item}).click();};
+test('a label is renamed on every memo at once and can be taken back',async()=>{
+ await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Rename or merge');const dialog=page.getByRole('dialog'),name=page.getByLabel('Name of the label');
+ assert.ok(await page.getByRole('button',{name:'Rename',exact:true}).isDisabled());await page.keyboard.type('House');await dialog.getByText('5 memos change together, 2 of them in the archive or the trash.').waitFor();await accessible('rename');await shoot('label-rename');
+ await page.keyboard.press('Enter');await toast('Renamed on 5 memos');await page.getByRole('heading',{name:'House',level:1}).waitFor();
+ assert.deepEqual(await labelsOf(),{1:['House'],2:['Garden','House'],3:['House'],4:['Travel'],5:['House'],6:['House']});assert.equal((await stored('m-1')).updatedAt,memo(1).updatedAt,'a label change moved a memo');
+ await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await page.getByRole('heading',{name:'Home',level:1}).waitFor();assert.deepEqual(await labelsOf(),{1:['Home'],2:['Garden','Home'],3:['Home'],4:['Travel'],5:['Home'],6:['Home']});
+ await labelMenu('Home','Rename or merge');await name.fill('garden');await dialog.getByText('You already have “Garden”. Both become one label, on 5 memos').waitFor();assert.equal(await dialog.getByRole('button',{name:'Garden'}).getAttribute('aria-pressed'),'true');await accessible('merge');
+ await dialog.getByRole('button',{name:/^Travel/}).click();await dialog.getByText('You already have “Travel”').waitFor();await dialog.getByRole('button',{name:/^Garden/}).click();await shoot('label-merge');
+ await dialog.getByRole('button',{name:'Merge',exact:true}).click();await toast('Merged into “Garden”');await page.getByRole('heading',{name:'Garden',level:1}).waitFor();assert.deepEqual(await labelsOf(),{1:['Garden'],2:['Garden'],3:['Garden'],4:['Travel'],5:['Garden'],6:['Garden']});
+ await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');assert.deepEqual((await labelsOf())[2],['Garden','Home']);
+});
+test('removing a label keeps the memos, and unfinished writing follows a new name',async()=>{
+ await fill(labeled());await openMemo('Groceries');await page.getByRole('textbox',{name:'Memo'}).fill('Half a list');await page.getByText('Draft kept in this browser').waitFor();await page.reload();await page.locator('.tile').first().waitFor();
+ await page.getByRole('navigation',{name:'Labels',exact:true}).getByRole('link',{name:/Home/}).click({button:'right'});await page.getByRole('menuitem',{name:'Rename or merge'}).click();await page.keyboard.type('House');await page.keyboard.press('Enter');await toast('Renamed');
+ assert.equal(await page.evaluate(()=>location.hash),'','the board moved');await page.getByRole('button',{name:'Continue'}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();await page.getByRole('button',{name:'Remove label House'}).waitFor();await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ assert.deepEqual([(await stored('m-1')).body,(await stored('m-1')).labels],['Half a list',['House']]);
+ await page.goto(origin+'#/label/House');await labelMenu('House','Remove this label');await page.getByText('It is on 5 memos. The memos stay.').waitFor();await page.getByRole('button',{name:'Remove label',exact:true}).click();await toast('Label removed');
+ await page.getByRole('heading',{name:'Memos',level:1}).waitFor();assert.equal(await page.locator('.tile').count(),4);assert.deepEqual((await labelsOf())[1],[]);
+ await page.getByRole('button',{name:'Undo'}).click();await toast('Undone');await page.getByRole('heading',{name:'House',level:1}).waitFor();assert.deepEqual((await labelsOf())[2],['Garden','House']);
+});
+const saved=async run=>{const [file]=await Promise.all([page.waitForEvent('download'),run()]);return {name:file.suggestedFilename(),path:await file.path(),body:await readFile(await file.path())};};
+const save=()=>page.getByRole('dialog').getByRole('button',{name:'Save'}).click();
+test('everything is exported as Markdown files, a web page and a backup',async()=>{
+ const bad='<img src=x onerror="document.title=1"><script>document.title=2</script>';
+ await fill([memo(1,{title:'Cabin / weekend',pinned:true,color:'sky',labels:['Travel'],body:'**Leave** with [[memo:m-2]].\n'+bad}),memo(2,{title:'Packing',items:[{id:'a',text:'Boots',done:true},{id:'b',text:'Rope',done:false}]}),memo(3,{title:'Lease',status:'archived',body:'See [[memo:m-1]]'}),memo(4,{title:'Never',status:'trashed'})]);
+ await page.goto(origin+'#/settings');await page.locator('#settings-export>summary').click();const open=()=>page.getByRole('button',{name:'Export all memos'}).click();
+ await open();await page.getByRole('heading',{name:'Export 3 memos'}).waitFor();await accessible('export');await shoot('export');
+ const zipped=await saved(save);await toast('3 memos exported');assert.match(zipped.name,/^Memos \d{4}-\d\d-\d\d\.zip$/);
+ const {execFileSync}=await import('node:child_process'),python=(code,...args)=>execFileSync('python3',['-I','-c',code,...args],{encoding:'utf8'});
+ const files=JSON.parse(python('import json,sys,zipfile\nz=zipfile.ZipFile(sys.argv[1])\nassert z.testzip() is None\nprint(json.dumps({n:z.read(n).decode() for n in z.namelist()}))',zipped.path));
+ assert.deepEqual(Object.keys(files).sort(),['Archive/Lease.md','Cabin weekend.md','Packing.md']);assert.match(files['Cabin weekend.md'],/# Cabin \/ weekend\n\n\*\*Leave\*\* with \[Packing\]\(Packing\.md\)\./);assert.match(files['Packing.md'],/- \[x\] Boots\n- \[ \] Rope/);assert.match(files['Archive/Lease.md'],/\(\.\.\/Cabin%20weekend\.md\)/);
+ await open();await page.getByRole('radio',{name:/^Web page/}).check();const web=await saved(save);assert.match(web.name,/^Memos .*\.html$/);
+ const copy=await context.newPage(),errors=[],asked=[];copy.on('pageerror',error=>errors.push(String(error)));copy.on('request',request=>asked.push(request.url()));await copy.setContent(web.body.toString());
+ assert.equal(await copy.title(),'Memos');assert.equal(await copy.locator('article').count(),3);assert.equal(await copy.locator('article :is(img,script)').count(),0);assert.equal(await copy.getByText('Never').count(),0);
+ assert.deepEqual(await copy.locator('h2').allTextContents(),['Pinned 1','Everything else','Archive 1']);await copy.getByRole('link',{name:'Packing'}).waitFor();await copy.waitForTimeout(150);if(shots)await copy.screenshot({path:join(shots,'export-page.png')});assert.deepEqual([errors,asked],[[],[]]);
+ let axe;try{axe=await readFile(require.resolve('axe-core/axe.min.js'),'utf8');}catch{assert.ok(!process.env.CI);}
+ if(axe){const session=await context.newCDPSession(copy);await session.send('Page.setBypassCSP',{enabled:true});await copy.evaluate(axe);const found=await copy.evaluate(()=>window.axe.run(document,{runOnly:['wcag2a','wcag2aa','wcag21a','wcag21aa','wcag22aa']}));assert.deepEqual(found.violations.map(v=>v.id+': '+v.nodes.map(n=>n.target.join(' ')).slice(0,3).join(' | ')),[]);}
+ await copy.close();await open();await page.getByRole('radio',{name:/^Memos backup/}).check();const backup=await saved(save);assert.match(backup.name,/\.json$/);assert.equal(JSON.parse(backup.body.toString()).memos.length,4);
+});
+test('selected memos and the memos of a label are exported on their own',async()=>{
+ await fill(labeled());await page.goto(origin+'#/label/Home');await labelMenu('Home','Export these memos');await page.getByRole('heading',{name:'Export 4 memos'}).waitFor();await page.getByRole('radio',{name:/^Web page/}).check();const page1=await saved(save);assert.match(page1.name,/^Home .*\.html$/);
+ await page.goto(origin+'#/');await tile('Bike').getByRole('button',{name:'Open: Bike'}).click({modifiers:['Control'],position:{x:24,y:24}});await page.getByRole('button',{name:'Export'}).click();await page.getByText('One text file. Opens in any notes app.').waitFor();await page.getByText('This file is not encrypted.').waitFor();
+ const single=await saved(save);assert.equal(single.name,'Bike.md');assert.match(single.body.toString(),/labels: \["Home"\]\n---\n\n# Bike\n$/);
+ await page.getByRole('button',{name:'Export'}).click();await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowDown');assert.ok(await page.getByRole('radio',{name:/^Memos backup/}).isChecked());const some=await saved(save);assert.equal(JSON.parse(some.body.toString()).memos.length,1);
+ await page.getByRole('button',{name:'Export'}).click();await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});await page.getByText('1 selected').waitFor();
+});
+test('labels and export fit a phone, also with many labels',async()=>{
+ await open({viewport:{width:360,height:640},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill([memo(1,{title:'One',labels:['Home']}),...Array.from({length:40},(_,i)=>memo(10+i,{title:'T'+i,labels:['A label with quite a long name '+i]}))]);
+ await page.goto(origin+'#/label/Home');await page.getByRole('button',{name:'Actions for the label Home'}).tap();await page.getByRole('menuitem',{name:'Rename or merge'}).tap();await page.waitForTimeout(350);
+ const fits=()=>page.evaluate(()=>{const box=document.querySelector('dialog[open]').getBoundingClientRect(),button=document.querySelector('dialog[open] .primary').getBoundingClientRect();return box.left>=0&&box.right<=innerWidth&&box.top>=0&&box.bottom<=innerHeight&&button.bottom<=box.bottom&&document.documentElement.scrollWidth<=innerWidth;});
+ assert.ok(await fits(),'the label window does not fit');await page.keyboard.press('Escape');await page.getByRole('button',{name:'Actions for the label Home'}).tap();await page.getByRole('menuitem',{name:'Export these memos'}).tap();await page.waitForTimeout(350);assert.ok(await fits(),'the export window does not fit');
+});
 test('links and find work on a phone, also with little room',async()=>{
  await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(linked());
  await tile('Cabin weekend').getByRole('button',{name:/^Open/}).tap({position:{x:24,y:24}});await page.waitForTimeout(350);const body=page.getByRole('textbox',{name:'Memo'});await body.press('Control+End');await page.keyboard.type('Things to bring: [[p');

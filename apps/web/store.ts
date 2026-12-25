@@ -1,6 +1,7 @@
 import {create,revise,compareUTC,type Draft,type Memo} from '../../core/model.ts';
 import {applyBulk,validateSelection,type BulkAction,type MemoSelection} from '../../core/bulk.ts';
 import {makeCheckpoint,nextAutomaticCheckpoint,MAX_DRAFTS,type CaptureCheckpoint,type DraftTarget} from '../../core/capture.ts';
+import {changeLabels,relabel,undoLabels,type LabelUndo} from '../../core/labels.ts';
 import {decryptRecoverySet} from '../../core/encrypted-set.ts';
 import {verifyRecoverySet,type RecoveryFile} from '../../core/recovery-set.ts';
 import {createPartitionWriter,type RecoveryPart} from '../../core/partition.ts';
@@ -76,6 +77,23 @@ export function createMemoStore(name='goreecloud-memos-development'){
    }
   });
  }
+ // A label changes on every memo and kept draft in one transaction, so all of them change or none do.
+ async function eachLabel(next:(id:string,labels:readonly string[])=>readonly string[]):Promise<LabelUndo>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'}),memos=tx.objectStore('memos'),drafts=tx.objectStore('drafts');
+   let failure:unknown,undo:LabelUndo=[];
+   tx.oncomplete=()=>resolve(undo);tx.onabort=()=>reject(failure||tx.error||Error('Label change aborted'));
+   const readMemos=memos.getAll(),readDrafts=drafts.getAll();
+   readDrafts.onsuccess=()=>{try{
+    const result=changeLabels(readMemos.result as Memo[],readDrafts.result as CaptureCheckpoint[],next,new Date().toISOString());
+    for(const memo of result.memos){memos.put(memo);tx.objectStore('history').add(memo);}
+    for(const draft of result.drafts)drafts.put(draft);
+    undo=result.undo;
+   }catch(e){failure=e;tx.abort();}};
+  });
+ }
+ const changeLabel=(from:string,to:string|null)=>eachLabel((_,labels)=>relabel(labels,from,to));
+ const restoreLabels=(undo:LabelUndo)=>eachLabel(undoLabels(undo));
  // Permanent removal is limited to memos already in the trash and takes their history with them.
  async function purge(selection:MemoSelection[]):Promise<number>{
   const targets=selection.map(x=>({...x}));
@@ -275,7 +293,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   });
  }
  async function close(){if(opened){const db=await opened;db.close();opened=undefined;}}
- return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
+ return {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
 }
 const instance=createMemoStore();
-export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;
+export const {all,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;

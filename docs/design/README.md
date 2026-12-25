@@ -12,8 +12,15 @@ The founder approved the layout of these screens on December 25, 2026, “I appr
 | [computer-link.png](approved/computer-link.png) | The same on a computer | 1100 × 760, at 1.5× |
 | [phone-find.png](approved/phone-find.png) | Find in a memo | 390 × 844, at 2× |
 | [computer-find.png](approved/computer-find.png) | The same on a computer, dark | 1100 × 760, at 1.5× |
+| [phone-label-menu.png](approved/phone-label-menu.png) | Menu of a label | 390 × 844, at 2× |
+| [phone-label-rename.png](approved/phone-label-rename.png) | Renaming a label | 390 × 844, at 2× |
+| [computer-label-merge.png](approved/computer-label-merge.png) | Merging two labels | 1100 × 760, at 1.5× |
+| [phone-export.png](approved/phone-export.png) | Exporting, dark | 390 × 844, at 2× |
+| [exported-page.png](approved/exported-page.png) | An exported web page | 1100 × 760, at 1.5× |
 
-The last four, and the search button in the editor, were approved as drawings on December 25, 2026: “Yes to all”. The pictures show the built app, compared with those drawings.
+The label and export screens were approved as drawings on December 25, 2026: “Yes, I love it!”
+
+The link and find screens, and the search button in the editor, were approved as drawings on December 25, 2026: “Yes to all”. All pictures show the built app, compared with the drawings.
 
 Screens that are not listed have not been shown to the founder.
 
