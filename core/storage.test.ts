@@ -15,6 +15,14 @@ test('concurrent stale write is rejected and creates no spurious history',async(
  const outcomes=await Promise.allSettled([s.update(m,{body:'A'}),s.update(m,{body:'B'})]);
  assert.equal(outcomes.filter(o=>o.status==='fulfilled').length,1);assert.equal((await s.history(m.id)).length,2);await s.close();
 });
+test('a label changes on every memo and draft in one step, or on none',async()=>{
+ const s=fresh();await s.add({...blank(),title:'one',labels:['Home']});await s.add({...blank(),title:'two',labels:['Garden','Home']});const [first]=await s.all();
+ const draft=await s.saveDraft({...first,body:'later'},{id:first.id,revision:1});
+ const undo=await s.changeLabel('Home','Garden');assert.deepEqual((await s.all()).map(m=>[m.labels,m.revision]),[[['Garden'],2],[['Garden'],2]]);
+ assert.deepEqual((await s.listDrafts()).map(d=>[d.id,d.draft.labels[0],d.target?.revision]),[[draft.id,'Garden',2]]);assert.equal((await s.history(first.id)).length,2);
+ await s.restoreLabels(undo);assert.deepEqual((await s.all()).map(m=>m.labels.join()).sort(),['Garden,Home','Home']);assert.equal((await s.listDrafts())[0].draft.labels[0],'Home');
+ const before=await s.all();await assert.rejects(s.changeLabel('Home','x'.repeat(81)));assert.deepEqual(await s.all(),before);assert.equal((await s.history(first.id)).length,3);await s.close();
+});
 test('restore old snapshot as a new revision',async()=>{
  const s=fresh();await s.add({...blank(),title:'old'});const [m]=await s.all();
  await s.update(m,{title:'new'});const [latest]=await s.all();await s.restoreRevision(latest,1);

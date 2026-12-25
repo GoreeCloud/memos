@@ -14,6 +14,8 @@ Not released.
 - Opening without a connection after the first visit, with new versions that wait for a Reload, and a check for a new version under About.
 - Links by name: `[[` offers memos, and codes no longer show anywhere on screen, in copied text or in searches. Links in checklists count too.
 - Find in a memo, with the button beside the title or Ctrl+F. A memo opened from a board search shows the words at once.
+- Rename, merge and remove labels from the menu beside a label, on every memo at once and with undo. Unfinished drafts follow.
+- Export as Markdown files or as one web page, for a selection, a label or everything, with archived memos in their own section. Selections can still be saved as a Memos backup.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**
