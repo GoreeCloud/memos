@@ -15,4 +15,4 @@ Screens that are not listed have not been shown to the founder.
 
 The founder approved the standard icon on December 25, 2026: “Y1”. The original is in [brand-assets](https://github.com/GoreeCloud/brand-assets/tree/main/products/memos), and `public/` holds exact copies of `favicon.svg`, `favicon.ico`, `icon-192.png` and `icon-512.png`. `apple-touch-icon.png` and `icon-maskable-512.png` show the same drawing on a full square, because phones cut the corners themselves. In the maskable one the drawing is 80 percent of its size, so nothing is cut off.
 
-The dark, light and one-color versions wait for approval. The app keeps its berry color, as the founder decided the same day.
+The dark, light and one-color versions were approved the same day: “I approve it”. `icon-monochrome-512.png` is the one-color version for phones that tint their icons. The app keeps its berry color, as the founder decided the same day.
