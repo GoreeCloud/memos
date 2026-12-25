@@ -176,6 +176,75 @@ test('several memos can be labeled at once and found by label and search',async(
  await page.getByRole('searchbox').fill('orang');await page.waitForFunction(()=>document.querySelectorAll('.tile').length===1);assert.equal(await page.locator('mark').textContent(),'Orang');
  await page.getByRole('searchbox').fill('nothing here');await page.getByText('Nothing matches').waitFor();
 });
+const openMemo=name=>tile(name).getByRole('button',{name:'Open: '+name,exact:true}).click({position:{x:24,y:24}});
+const stored=id=>page.evaluate(async id=>{const db=await new Promise(done=>{const request=indexedDB.open('goreecloud-memos-development');request.onsuccess=()=>done(request.result);});const row=await new Promise(done=>{const request=db.transaction('memos').objectStore('memos').get(id);request.onsuccess=()=>done(request.result);});db.close();return row;},id);
+const linked=()=>[
+ memo(1,{title:'Cabin weekend',color:'sky',body:'Leave Friday by 4 pm.\n\nDinner on Saturday is [[memo:m-2]].\n',labels:['Travel']}),memo(2,{title:'Soup that worked',labels:['Recipes'],body:'Roast two squash.'}),
+ memo(3,{title:'Packing',color:'sky',labels:['Travel'],items:['Boots','First aid kit','Cards','Coffee kit'].map((text,i)=>({id:'i'+i,text,done:i===0}))}),memo(4,{title:'Podcast idea',color:'iris',labels:['Ideas'],body:'One object, ten minutes.'}),memo(5,{title:'Learning piano',body:'Scales first.'})];
+// The painted copy has to sit exactly behind the letters of the text box.
+const aligned=()=>page.evaluate(()=>{const box=document.querySelector('.editor-body'),paint=document.querySelector('.editor-text>.paint'),a=getComputedStyle(box),b=getComputedStyle(paint);return {same:['fontFamily','fontSize','fontWeight','lineHeight','letterSpacing','paddingLeft','paddingTop','tabSize'].every(key=>a[key]===b[key]),text:paint.textContent.replace(/\u200b/g,'')===box.value,width:box.clientWidth-paint.clientWidth,height:Math.abs(box.scrollHeight-paint.scrollHeight)};});
+test('a memo is linked by its name, and the code never shows',async()=>{
+ await fill(linked());await openMemo('Cabin weekend');const body=page.getByRole('textbox',{name:'Memo'}),list=page.getByRole('listbox',{name:'Memos to link'});
+ assert.equal(await body.inputValue(),'Leave Friday by 4 pm.\n\nDinner on Saturday is [[Soup that worked]].\n');
+ await body.press('Control+End');await page.keyboard.type('Things to bring: [[p');await list.waitFor();
+ assert.deepEqual(await list.getByRole('option').locator('span').allTextContents(),['Packing','Podcast idea','Learning piano']);
+ assert.deepEqual(await aligned(),{same:true,text:true,width:0,height:0});await accessible('link list');await shoot('link-list');
+ const box=await page.locator('.picker').boundingBox();assert.ok(box.x>=0&&box.y>=0&&box.x+box.width<=1280&&box.y+box.height<=860,JSON.stringify(box));
+ await page.keyboard.press('ArrowDown');await page.keyboard.press('ArrowUp');assert.equal(await body.getAttribute('aria-activedescendant'),await list.getByRole('option',{selected:true}).getAttribute('id'));
+ await page.keyboard.press('Enter');await list.waitFor({state:'detached'});await page.keyboard.type(' today');
+ assert.match(await body.inputValue(),/Things to bring: \[\[Packing\]\] today$/);
+ const written=await body.inputValue();let undone=0;while(/Packing/.test(await body.inputValue())&&undone<4){await page.keyboard.press('Control+z');undone++;}
+ assert.ok(undone<4,'undo goes letter by letter');assert.match(await body.inputValue(),/\[\[Soup that worked\]\]/);for(let i=0;i<undone;i++)await page.keyboard.press('Control+Shift+z');assert.equal(await body.inputValue(),written);
+ await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ assert.match((await stored('m-1')).body,/Things to bring: \[\[memo:m-3\]\] today$/);
+ await openMemo('Packing');await page.getByLabel('Title').fill('Bags');await page.getByRole('button',{name:'Done'}).click();
+ await tile('Cabin weekend').getByRole('link',{name:'Bags'}).waitFor();assert.doesNotMatch(await page.locator('body').innerText(),/memo:/);
+ await openMemo('Cabin weekend');assert.match(await body.inputValue(),/\[\[Bags\]\] today$/);
+ await page.getByRole('button',{name:'Version history'}).click();await page.getByText('Current version').waitFor();assert.doesNotMatch(await page.getByRole('dialog').innerText(),/memo:/);
+});
+test('Escape closes only the link list, and typing a whole name links it too',async()=>{
+ await fill(linked());await page.keyboard.press('c');const body=page.getByRole('textbox',{name:'Memo'});await page.keyboard.type('See [[pod');await page.getByRole('listbox').waitFor();
+ await page.keyboard.press('Escape');await page.getByRole('listbox').waitFor({state:'detached'});assert.equal(await page.getByRole('dialog').count(),1);
+ await page.keyboard.type('x');await page.waitForTimeout(80);assert.equal(await page.getByRole('listbox').count(),0,'the list came back');
+ await body.fill('See ');await page.keyboard.type('[[zzz');await page.getByText('No memo has “zzz” in its name.').waitFor();
+ await body.fill('');await page.keyboard.type('[[Podcast idea]] and [[memo:m-3]] then [[Nobody]]!');
+ assert.equal(await body.inputValue(),'[[Podcast idea]] and [[Packing]] then [[Nobody]]!');
+ await page.getByLabel('Title').fill('Plan');await page.getByRole('button',{name:'Turn text into checklist'}).click();assert.equal(await page.getByLabel('Checklist item 1').inputValue(),'[[Podcast idea]] and [[Packing]] then [[Nobody]]!');
+ await page.getByRole('button',{name:'Done'}).click();await tile('Plan').getByText('Podcast idea and Packing then [[Nobody]]!').waitFor();
+});
+test('find goes through the text and the checklist and leaves the memo as it was',async()=>{
+ const long=Array.from({length:60},(_,i)=>'Line '+(i+1)+(i===50?' with a kit':'')).join('\n');
+ await fill([memo(1,{title:'Long',body:'A Kit first\n'+long,items:[{id:'a',text:'First aid kit',done:false},{id:'b',text:'Rope',done:false}]})]);await openMemo('Long');
+ await page.keyboard.press('Control+f');const field=page.getByRole('searchbox',{name:'Find in this memo'}),count=page.locator('.find-count'),inView=()=>page.evaluate(()=>{const hit=document.querySelector('.hit.now').getBoundingClientRect(),area=document.querySelector('.editor-scroll').getBoundingClientRect();return hit.top>=area.top&&hit.bottom<=area.bottom;});
+ await field.fill('kit');assert.equal(await count.textContent(),'1 of 3');assert.ok(await inView());assert.deepEqual(await aligned(),{same:true,text:true,width:0,height:0});
+ await field.press('Enter');assert.equal(await count.textContent(),'2 of 3');assert.ok(await inView(),'the second match is out of sight');
+ await field.press('Enter');assert.equal(await count.textContent(),'3 of 3');assert.equal(await page.locator('.item-text .hit.now').textContent(),'kit');assert.ok(await inView());await accessible('find');
+ await page.getByRole('button',{name:'Next match'}).click();assert.equal(await count.textContent(),'1 of 3');await page.getByRole('button',{name:'Previous match'}).click();assert.equal(await count.textContent(),'3 of 3');
+ await field.fill('nowhere');assert.equal(await count.textContent(),'No matches');assert.ok(await page.getByRole('button',{name:'Next match'}).isDisabled());
+ await field.fill('with a');await field.press('Escape');assert.equal(await page.getByRole('dialog').count(),1,'Escape closed the memo');assert.equal(await field.count(),0);
+ await page.waitForFunction(()=>document.activeElement?.className.includes('editor-body'));assert.equal(await page.evaluate(()=>{const box=document.activeElement;return box.value.slice(box.selectionStart,box.selectionEnd);}),'with a');
+ await page.keyboard.press('Escape');await page.getByRole('dialog').waitFor({state:'detached'});assert.equal((await stored('m-1')).revision,1,'looking changed the memo');
+});
+test('a memo opened from a search shows the words that were searched',async()=>{
+ await fill(linked());const search=page.getByRole('searchbox',{name:'Search Memos'});await search.fill('kit');await tile('Soup that worked').waitFor({state:'detached'});
+ await openMemo('Packing');assert.equal(await page.locator('.find-count').textContent(),'1 of 2');assert.equal(await page.locator('.hit.now').textContent(),'kit');await shoot('find');
+ await page.keyboard.press('Enter');assert.equal(await page.locator('.find-count').textContent(),'2 of 2');
+ await page.getByRole('button',{name:'Done'}).click();await search.fill('soup');await openMemo('Soup that worked');await page.getByRole('dialog').waitFor();assert.equal(await page.locator('.find').count(),0,'a word that is only in the title opens nothing');
+ await page.keyboard.press('Escape');await search.fill('memo:');await page.getByText('Nothing matches').waitFor();
+});
+test('links and find work on a phone, also with little room',async()=>{
+ await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(linked());
+ await tile('Cabin weekend').getByRole('button',{name:/^Open/}).tap({position:{x:24,y:24}});await page.waitForTimeout(350);const body=page.getByRole('textbox',{name:'Memo'});await body.press('Control+End');await page.keyboard.type('Things to bring: [[p');
+ await page.getByRole('listbox').waitFor();await page.waitForTimeout(250);assert.deepEqual(await aligned(),{same:true,text:true,width:0,height:0});await shoot('phone-link-list');
+ for(const row of await page.getByRole('option').all())assert.ok((await row.boundingBox()).height>=44);
+ const clear=()=>page.evaluate(()=>{const text=document.querySelector('.editor-text').getBoundingClientRect(),list=document.querySelector('.picker').getBoundingClientRect(),area=document.querySelector('.editor-scroll').getBoundingClientRect();return list.top>=area.bottom-1&&text.bottom<=area.bottom+30&&list.bottom<=innerHeight&&area.height>60;});
+ assert.ok(await clear());await page.setViewportSize({width:390,height:420});await page.waitForTimeout(200);assert.ok(await clear(),'no room beside the keyboard');await page.setViewportSize({width:390,height:844});
+ await page.getByRole('option',{name:'Packing'}).tap();assert.match(await body.inputValue(),/\[\[Packing\]\]$/);
+ await page.getByRole('button',{name:'Find in this memo'}).tap();await page.getByRole('searchbox',{name:'Find in this memo'}).fill('is');await page.locator('.find-count').getByText('1 of').waitFor();
+ for(const button of await page.locator('.find button').all()){const box=await button.boundingBox();assert.ok(box.width>=40&&box.height>=40&&box.x+box.width<=390);}
+ const [discard,finish]=await Promise.all(['Discard','Done'].map(name=>page.getByRole('button',{name}).boundingBox()));assert.ok(Math.abs(discard.y-finish.y)<6&&finish.x>discard.x,'Done is not beside Discard');
+ await shoot('phone-find');await accessible('phone find');
+});
 test('Google Keep notes are imported once',async()=>{
  const note=(title,extra={})=>({name:title+'.json',mimeType:'application/json',buffer:Buffer.from(JSON.stringify({title,textContent:'From Keep',color:'YELLOW',isPinned:false,isTrashed:false,isArchived:false,userEditedTimestampUsec:1_770_000_000_000_000,createdTimestampUsec:1_760_000_000_000_000,...extra}))});
  const files=[note('Kept'),note('Photo',{textContent:'',title:'',attachments:[{filePath:'a.jpg'}]})];

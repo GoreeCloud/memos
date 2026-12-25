@@ -1,6 +1,7 @@
 import {memo as remember,type MouseEvent} from 'react';
 import type {Item,Memo} from '../../core/model.ts';
 import {orderItems} from '../../core/checklist.ts';
+import {plainNames} from '../../core/names.ts';
 import {Highlight,RichText} from './rich-text.tsx';
 import {Icon} from './icons.tsx';
 import {shortDate,fullDate} from './dates.ts';
@@ -12,7 +13,9 @@ export type TileActions={
 };
 type Props={memo:Memo;query:string;selected:boolean;selecting:boolean;lines:number|null;tickedLast:boolean;actions:TileActions};
 export const MAX_TILE_ITEMS=8;
-export const nameOf=(memo:Pick<Memo,'title'|'body'|'items'>)=>memo.title||memo.body.replace(/\[\[memo:[^\]]*\]\]/g,'').replace(/[#*_~`>]/g,'').trim().split('\n')[0].slice(0,60)||memo.items.find(i=>i.text)?.text.slice(0,60)||'Untitled memo';
+export const nameOf=(memo:Pick<Memo,'title'|'body'|'items'>)=>memo.title||memo.body.replace(/\[\[memo:[^\]]*\]\]/g,'').replace(/[#*_~`>]/g,'').trim().split('\n')[0].slice(0,60)||memo.items.find(i=>i.text)?.text.replace(/\[\[memo:[^\]]*\]\]/g,'').trim().slice(0,60)||'Untitled memo';
+// A link cut in half would show its code.
+const beginning=(body:string,length:number)=>body.length<=length?body:body.slice(0,length).replace(/\[\[memo:[^\]]*\]?$/,'');
 // A short thought on its own reads better large, and gives the board its rhythm.
 export const isShortThought=(memo:Memo)=>!memo.title&&!memo.items.length&&memo.body.length<=70&&!memo.body.includes('\n');
 
@@ -27,8 +30,8 @@ export const MemoTile=remember(function MemoTile({memo,query,selected,selecting,
  return <article className={'tile paper-'+memo.color+(selected?' selected':'')+(isShortThought(memo)?' thought':'')} onContextMenu={context}>
   <button type="button" className="tile-open" data-memo={memo.id} aria-label={(selecting?(selected?'Deselect: ':'Select: '):'Open: ')+name} aria-pressed={selecting?selected:undefined} onClick={event=>selecting||event.ctrlKey||event.metaKey?actions.select(memo):actions.open(memo)}/>
   {memo.title&&<h3><Highlight text={memo.title} query={query}/></h3>}
-  {memo.body.trim()&&<div className="tile-body" style={lines===null?undefined:{maxHeight:`calc(${lines} * var(--tile-line))`}}><RichText source={lines===null?memo.body:memo.body.slice(0,lines*160)} query={query} memoTitle={actions.memoTitle} openMemo={actions.openById}/></div>}
-  {ordered.length>0&&<ul className="tile-items">{ordered.slice(0,limit).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={item.text||'Empty item'} checked={item.done} disabled={!active||selecting} onChange={()=>actions.tick(memo,item)}/></label><span aria-hidden="true"><Highlight text={item.text} query={query}/></span></div></li>)}{hidden>0&&<li className="more-items">{hidden} more</li>}</ul>}
+  {memo.body.trim()&&<div className="tile-body" style={lines===null?undefined:{maxHeight:`calc(${lines} * var(--tile-line))`}}><RichText source={lines===null?memo.body:beginning(memo.body,lines*160)} query={query} memoTitle={actions.memoTitle} openMemo={actions.openById}/></div>}
+  {ordered.length>0&&<ul className="tile-items">{ordered.slice(0,limit).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,actions.memoTitle)||'Empty item'} checked={item.done} disabled={!active||selecting} onChange={()=>actions.tick(memo,item)}/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,actions.memoTitle)} query={query}/></span></div></li>)}{hidden>0&&<li className="more-items">{hidden} more</li>}</ul>}
   {memo.labels.length>0&&<ul className="tile-labels" aria-label="Labels">{memo.labels.map(label=><li key={label}><Highlight text={label} query={query}/></li>)}</ul>}
   <footer><span className="tile-meta"><time dateTime={memo.updatedAt} title={fullDate(memo.updatedAt)}>{shortDate(memo.updatedAt)}</time>{memo.items.length>0&&<span>{done} of {memo.items.length} done</span>}</span>
    <span className="tile-actions">

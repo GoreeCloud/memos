@@ -12,9 +12,13 @@ Not released.
 - Permanent deletion from the trash, with the history of those memos.
 - The approved icon in the browser tab, on home screens and under About, with a web manifest and a one-color version for tinted icons.
 - Opening without a connection after the first visit, with new versions that wait for a Reload, and a check for a new version under About.
+- Links by name: `[[` offers memos, and codes no longer show anywhere on screen, in copied text or in searches. Links in checklists count too.
+- Find in a memo, with the button beside the title or Ctrl+F. A memo opened from a board search shows the words at once.
 - Browser tests of the built app, with WCAG AA rule checks.
 
 **Changed**
+- Undo in a memo takes back whole steps. It went letter by letter, because the starting text of the box and every icon were rewritten on each key.
+- On a phone, Done stays beside Discard.
 - Ticking, pinning, coloring, labeling or filing a memo keeps its date. Before, any of these moved it to the top.
 - The work described in the December 15 entries below is now in the repository. It had been kept only on a development computer.
 

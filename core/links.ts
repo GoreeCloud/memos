@@ -18,7 +18,7 @@ export function buildLinkIndex(memos:Memo[]):MemoLinkIndex{
  const visible=new Map(memos.filter(m=>m.status!=='trashed').map(m=>[m.id,m]));
  const outgoing=new Map<string,string[]>(),incoming=new Map<string,string[]>(),byLabel=new Map<string,string[]>();
  for(const memo of visible.values()){
-  const ids=referenceIds(memo.body).filter(id=>id!==memo.id);
+  const ids=referenceIds([memo.body,...memo.items.map(item=>item.text)].join('\n')).filter(id=>id!==memo.id);
   outgoing.set(memo.id,ids);
   for(const id of ids)if(visible.has(id)){
    const sources=incoming.get(id)||[];sources.push(memo.id);incoming.set(id,sources);

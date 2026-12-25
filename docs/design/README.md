@@ -8,6 +8,12 @@ The founder approved the layout of these screens on December 25, 2026, “I appr
 | [phone-light.png](approved/phone-light.png) | Board on a phone | 390 × 844, at 2× |
 | [phone-dark.png](approved/phone-dark.png) | Board on a phone, dark | 390 × 844, at 2× |
 | [phone-editor.png](approved/phone-editor.png) | Editor with a checklist | 390 × 844, at 2× |
+| [phone-link.png](approved/phone-link.png) | Linking a memo by its name | 390 × 844, at 2× |
+| [computer-link.png](approved/computer-link.png) | The same on a computer | 1100 × 760, at 1.5× |
+| [phone-find.png](approved/phone-find.png) | Find in a memo | 390 × 844, at 2× |
+| [computer-find.png](approved/computer-find.png) | The same on a computer, dark | 1100 × 760, at 1.5× |
+
+The last four, and the search button in the editor, were approved as drawings on December 25, 2026: “Yes to all”. The pictures show the built app, compared with those drawings.
 
 Screens that are not listed have not been shown to the founder.
 

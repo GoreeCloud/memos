@@ -40,7 +40,7 @@ export function revise(current:Memo,expected:number,patch:Partial<Draft>&Partial
 }
 export function visible(memos:Memo[],query:string,status:Status,label=''):Memo[] {
  const q=query.trim().toLocaleLowerCase();
- return memos.filter(m=>m.status===status&&(!label||m.labels.includes(label))&&(!q||[m.title,m.body,...m.labels,...m.items.map(i=>i.text)].join(' ').toLocaleLowerCase().includes(q)))
+ return memos.filter(m=>m.status===status&&(!label||m.labels.includes(label))&&(!q||[m.title,m.body,...m.labels,...m.items.map(i=>i.text)].join(' ').replace(/\[\[memo:[^\]\s]*\]\]/g,' ').toLocaleLowerCase().includes(q)))
  .sort((a,b)=>Number(b.pinned)-Number(a.pinned)||compareUTC(b.updatedAt,a.updatedAt)||a.id.localeCompare(b.id));
 }
 export function exportJSON(memos:Memo[]):string {return JSON.stringify({format:'goreecloud-memos-local',version:1,memos},null,2);}
