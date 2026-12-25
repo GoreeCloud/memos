@@ -42,7 +42,7 @@ export function AnalyticsSetting({notify}:{notify:(message:string)=>void}){
 
 const named=({from,to}:Bar)=>from===to?long.format(dateOf(from)):short.format(dateOf(from))+' to '+short.format(dateOf(to));
 function Columns({bars,label}:{bars:readonly Bar[];label:string}){
- const [at,setAt]=useState<number|null>(null),most=Math.max(1,...bars.map(bar=>bar.count)),peak=bars.findLastIndex(bar=>bar.count===most),shown=at===null?null:bars[at];
+ const [at,setAt]=useState<number|null>(null),most=Math.max(1,...bars.map(bar=>bar.count)),peak=bars.map(bar=>bar.count).lastIndexOf(most),shown=at===null?null:bars[at];
  const point=(event:PointerEvent<HTMLDivElement>)=>{const box=event.currentTarget.getBoundingClientRect();setAt(Math.max(0,Math.min(bars.length-1,Math.floor((event.clientX-box.left)/box.width*bars.length))));};
  const keys=(event:KeyboardEvent)=>{
   const now=at??bars.length-1,next={ArrowLeft:now-1,ArrowRight:now+1,Home:0,End:bars.length-1}[event.key];
