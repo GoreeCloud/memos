@@ -5,6 +5,8 @@
 Not signed and not released.
 
 - The first part of the native Android app: board, editor, search, labels, archive, trash, earlier versions, backup and restore, and settings.
+- Three widgets: quick capture, a checklist to tick on the home screen, and a board. A widget shows no memo until somebody chooses which.
+- A small sheet for writing above the home screen, from the widget, a shortcut or the quick settings. Text and pages from other apps arrive in the same way.
 - It asks for no permission. The row of labels above the board is off by default.
 - Restoring a backup adds what is missing, brings older memos up to date, and keeps both when a memo changed in both places.
 

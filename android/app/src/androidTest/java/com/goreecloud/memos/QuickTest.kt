@@ -1,6 +1,10 @@
 package com.goreecloud.memos
 
+import android.appwidget.AppWidgetHost
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
 import android.content.Intent
+import android.os.ParcelFileDescriptor
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -14,8 +18,14 @@ import androidx.compose.ui.test.performTextInput
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
+import androidx.test.platform.app.InstrumentationRegistry
 import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.data.Look
+import com.goreecloud.memos.data.Shown
+import com.goreecloud.memos.widget.BoardWidget
+import com.goreecloud.memos.widget.ChooseActivity
+import com.goreecloud.memos.widget.ListWidget
+import com.goreecloud.memos.widget.Widgets
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
 import org.junit.Rule
@@ -110,8 +120,24 @@ class QuickTest {
         assertTrue(app.store.get("groceries")!!.items.first { it.id == "0" }.done)
     }
 
-    @Test fun theSheetForChoosingShowsWhatThereIs() {
+    @Test fun aWidgetShowsOnlyWhatWasChosen() {
+        fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(InstrumentationRegistry.getInstrumentation().uiAutomation.executeShellCommand(command)).use { it.readBytes() }
+        shell("appwidget grantbind --package com.goreecloud.memos --user 0")
+        val host = AppWidgetHost(app, 78)
+        try {
+            fun choose(type: Class<*>, picture: String, tap: String): Int {
+                val id = host.allocateAppWidgetId()
+                assertTrue(AppWidgetManager.getInstance(app).bindAppWidgetIdIfAllowed(id, ComponentName(app, type)))
+                ActivityScenario.launch<ChooseActivity>(Widgets.choose(app, id, type)).use {
+                    wait(tap); picture(picture)
+                    compose.onNodeWithText(tap).performClick(); until { it.state == Lifecycle.State.DESTROYED }
+                }
+                return id
+            }
+            assertEquals("packing", app.widgetChoices.list(choose(ListWidget::class.java, "choose-list", "Packing")))
+            assertEquals(Shown.Label("Travel"), app.widgetChoices.board(choose(BoardWidget::class.java, "choose-memos", "Travel")))
+        } finally { host.deleteHost() }
         // Without a widget of ours, it closes at once and shows nothing.
-        ActivityScenario.launch<com.goreecloud.memos.widget.ChooseActivity>(Intent(app, com.goreecloud.memos.widget.ChooseActivity::class.java)).use { until { it.state == Lifecycle.State.DESTROYED } }
+        ActivityScenario.launch<ChooseActivity>(Intent(app, ChooseActivity::class.java)).use { until { it.state == Lifecycle.State.DESTROYED } }
     }
 }

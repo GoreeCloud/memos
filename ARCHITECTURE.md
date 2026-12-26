@@ -63,4 +63,8 @@ The service will be written in Codi, which already runs web services, databases 
 
 **Restoring is a plan before it is a change.** The app compares the backup with what is there. Unknown memos are added, older ones are brought up to date when the backup knows the version on the phone, and a memo that changed in both places is kept twice. The web app still refuses a backup when one of its memos already exists.
 
+**Widgets, the small sheet and the board share one store and one lane.** The store counts what was saved. When a widget ticks an item, the open board reads again, and an editor that shows the same list takes over the tick without losing what was typed. A tap on an old picture of a widget names the state it wants, so a second tap changes nothing.
+
+**Other apps can open the small sheet, but not save with it.** Shared text is cleaned, cut to the size of a memo and shown first. The taps of a widget go to a receiver that no other app can reach.
+
 **The app has no internet permission,** and Android is told not to copy its data to a cloud or a new phone.
