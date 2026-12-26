@@ -27,6 +27,8 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.tappableElement
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -198,6 +200,8 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
             }
         }
         // The bar leaves while somebody types, so it never covers a memo.
+        // Behind the three buttons of some phones, memos step back. With gestures there are none, and this has no height.
+        Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(colors.canvas.copy(alpha = .88f)))
         AnimatedVisibility(!typing && selection == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
             BottomBar(place, onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); label = null } else onPlace(it) }, onNew = { model.write(label = label) })
         }

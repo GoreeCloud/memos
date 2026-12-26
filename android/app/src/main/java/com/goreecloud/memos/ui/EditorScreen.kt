@@ -189,7 +189,7 @@ private class Limit(private val most: Int, private val onEnter: (() -> Unit)?) :
 }
 
 @Composable
-private fun Field(
+internal fun Field(
     state: EditorState, id: String, text: TextFieldState, style: TextStyle, hint: String, query: String, match: Int?, most: Int, modifier: Modifier = Modifier, struck: Boolean = false, onEnter: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
@@ -215,7 +215,7 @@ private fun Field(
 }
 
 @Composable
-private fun ItemRow(state: EditorState, item: EditItem, query: String, at: Pair<String, Int>?) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+internal fun ItemRow(state: EditorState, item: EditItem, query: String = "", at: Pair<String, Int>? = null) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
     LaunchedEffect(item) { snapshotFlow { '\n' in item.text.text }.collect { if (it) state.split(item) } }
     Box(Modifier.size(36.dp, 48.dp).clip(RoundedCornerShape(10.dp)).toggleable(item.done, role = Role.Checkbox) { item.done = it }.semantics { contentDescription = item.text.text.toString().ifBlank { "Empty item" } }, contentAlignment = Alignment.CenterStart) { Tick(item.done, 22) }
     Field(

@@ -2,4 +2,18 @@
 <resources>
     <!-- The name under the icon never contains GoreeCloud. About shows the full name. -->
     <string name="app_name">Memos</string>
+    <!-- Widgets, shortcuts and the tile. The phone shows these, also while Memos is closed. -->
+    <string name="new_memo">New memo</string>
+    <string name="new_list">New list</string>
+    <string name="write_a_memo">Write a memo</string>
+    <string name="write_a_list">Write a list</string>
+    <string name="write">Write</string>
+    <string name="add_item">Add an item</string>
+    <string name="one_moment">One moment</string>
+    <string name="widget_write">Quick capture</string>
+    <string name="widget_write_help">Write a memo or a list with one tap.</string>
+    <string name="widget_list">Checklist</string>
+    <string name="widget_list_help">Tick one of your lists on the home screen.</string>
+    <string name="widget_board">Board</string>
+    <string name="widget_board_help">See the memos you choose on the home screen.</string>
 </resources>

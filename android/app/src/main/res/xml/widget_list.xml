@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<appwidget-provider
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:initialLayout="@layout/widget_waiting"
+    android:resizeMode="horizontal|vertical"
+    android:updatePeriodMillis="0"
+    android:widgetCategory="home_screen|not_keyguard"
+    android:description="@string/widget_list_help"
+    android:configure="com.goreecloud.memos.widget.ChooseActivity"
+    android:widgetFeatures="reconfigurable|configuration_optional"
+    android:minWidth="140dp"
+    android:minHeight="180dp"
+    android:minResizeWidth="96dp"
+    android:minResizeHeight="72dp"
+    android:targetCellWidth="2"
+    android:targetCellHeight="3"
+    android:previewImage="@drawable/preview_list" />

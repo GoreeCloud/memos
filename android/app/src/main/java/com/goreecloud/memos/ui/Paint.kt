@@ -51,6 +51,7 @@ private val bold = Regex("""\*\*(?=\S)([^\n]+?)(?<=\S)\*\*(?!\*)""")
 private val struck = Regex("""~~(?=\S)([^\n]+?)(?<=\S)~~""")
 private val slanted = Regex("""(?<![\w*])\*(?=[^\s*])([^\n*]+?)(?<=[^\s*])\*(?!\w)""")
 private val link = Regex("""\[\[([^\[\]\n]{1,88})]]""")
+private val address = Regex("""https?://[^\s<>"')\]]+""")
 private val head = Regex("""(?m)^(#{1,3}\s+)(?=\S).*$""")
 private val bullet = Regex("""(?m)^\s*[-*+](?=\s+\S)""")
 
@@ -71,6 +72,7 @@ fun paint(source: String, selection: TextRange?, query: String, currentMatch: In
     for (found in struck.findAll(source)) around(found, 2, SpanStyle(textDecoration = TextDecoration.LineThrough))
     for (found in slanted.findAll(source)) around(found, 1, SpanStyle(fontStyle = FontStyle.Italic))
     for (found in link.findAll(source)) around(found, 2, SpanStyle(color = colors.mark, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))
+    for (found in address.findAll(source)) parts += Painting.Part(found.range.first, found.range.last + 1, SpanStyle(color = colors.mark, textDecoration = TextDecoration.Underline))
     for (found in head.findAll(source)) {
         val size = found.groupValues[1].length
         val from = found.range.first

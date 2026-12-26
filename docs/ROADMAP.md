@@ -6,7 +6,7 @@ A stage ends when its gate passes, not on a date. Only stage 1 exists.
 | --- | --- | --- |
 | 1. Web board | A finished local app: capture, masonry, search, backup, import | Built, version 0.1.0, in development. Screens approved |
 | 2. Ready for every day | Offline opening, links by name, find in a memo, label changes, open exports, setup, tips and optional analytics (done), Firefox and WebKit (done), measured speed and real devices | In progress |
-| 3. Android | Native Kotlin and Compose app with one to five widgets and share sheet. It works on its own, before there is a server | In progress. The drawings are approved. Board, editor and storage are built and tested on emulators. Widgets, sharing, setup and tips follow |
+| 3. Android | Native Kotlin and Compose app with one to five widgets and share sheet. It works on its own, before there is a server | In progress. The drawings are approved. Board, editor, storage, widgets and sharing are built and tested on emulators. Setup, tips and its own animations follow |
 | 4. Service and sync | Self-hosted service, GoreeCloud Identity sign-in, sync with visible conflicts, API | Planned |
 | 5. Linux | Native app with Qt Quick | Planned |
 | 6. Richer memos | Attachments, reminders, nested checklists, arranging, more views | Planned |
