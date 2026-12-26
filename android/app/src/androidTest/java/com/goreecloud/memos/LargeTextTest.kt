@@ -49,6 +49,9 @@ class LargeTextTest {
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Eggs\nLemons\nOlive oil"); picture("large-editor")
         for (name in listOf("Turn the text into a list", "Bold", "Link to a memo", "Color", "Labels")) compose.onNodeWithContentDescription(name).assertIsDisplayed()
         compose.onNodeWithText("Done").performClick(); wait("Groceries")
+        // The bar comes back when the keyboard has left.
+        compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Settings").assertIsDisplayed() }.isSuccess }
+        compose.waitForIdle(); Thread.sleep(600)
         compose.onNodeWithText("Settings").performClick(); wait("Appearance"); picture("large-settings")
     }
 

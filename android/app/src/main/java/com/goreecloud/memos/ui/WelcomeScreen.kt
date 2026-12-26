@@ -133,7 +133,8 @@ fun WelcomeScreen(model: MemosModel, choices: Choices, step: Int, empty: Boolean
                 Row(Modifier.navigationBarsPadding().padding(start = 26.dp, end = 20.dp, top = 6.dp, bottom = 16.dp).fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Row(Modifier.weight(1f).semantics(mergeDescendants = true) { contentDescription = "Step ${step + 1} of $SETUP_STEPS" }, verticalAlignment = Alignment.CenterVertically) {
                         for (i in 0 until SETUP_STEPS) Box(Modifier.padding(end = 4.dp).size(14.dp, 5.dp).background(if (i <= step) colors.mark else colors.line, CircleShape))
-                        Text("${step + 1} of $SETUP_STEPS", Modifier.padding(start = 6.dp).clearAndSetSemantics { }, style = Type.help.copy(fontSize = 14.sp), color = colors.soft, maxLines = 1)
+                        // The lines before it say the same, so very large letters leave the number out.
+                        if (androidx.compose.ui.platform.LocalDensity.current.fontScale <= 1.4f) Text("${step + 1} of $SETUP_STEPS", Modifier.padding(start = 6.dp).clearAndSetSemantics { }, style = Type.help.copy(fontSize = 14.sp), color = colors.soft, maxLines = 1)
                     }
                     QuietButton(if (step == 0) "Skip" else "Back", { if (step == 0) end(false) else onStep(step - 1) }, color = colors.soft)
                     YellowButton(if (step == SETUP_STEPS - 1) "Start writing" else "Next", { if (step == SETUP_STEPS - 1) end(true) else onStep(step + 1) }, height = 50)
