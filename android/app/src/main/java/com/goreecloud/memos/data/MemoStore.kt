@@ -3,6 +3,7 @@ package com.goreecloud.memos.data
 import android.content.ContentValues
 import android.content.Context
 import android.database.Cursor
+import android.database.DatabaseErrorHandler
 import android.database.sqlite.SQLiteDatabase
 import android.database.sqlite.SQLiteOpenHelper
 import androidx.core.database.sqlite.transaction
@@ -28,8 +29,10 @@ import kotlinx.serialization.json.Json
  *
  * Every version of a memo is kept as one record in the form of the backup file. A change writes the memo and its history
  * together or not at all, and is on the disk before it counts as saved. Call it from one background thread.
+ *
+ * Android would delete a damaged file and begin with an empty one. This one is only closed, so that it can still be rescued.
  */
-class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper(context, name, null, 1) {
+class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper(context, name, null, 1, DatabaseErrorHandler { it.close() }) {
     init { setWriteAheadLoggingEnabled(true) }
 
     override fun onConfigure(db: SQLiteDatabase) {

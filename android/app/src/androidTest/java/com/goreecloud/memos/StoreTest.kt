@@ -75,6 +75,17 @@ class StoreTest {
         assertEquals(1, store.restore(backup).same)
     }
 
+    @Test fun aDamagedFileIsNeverDeleted() {
+        store.add(Draft("a"))
+        store.close()
+        val file = context.getDatabasePath("test.db")
+        file.writeBytes(ByteArray(8_192) { (it % 251).toByte() })
+        val before = file.readBytes()
+        store = MemoStore(context, "test.db")
+        assertThrows(android.database.SQLException::class.java) { store.all() }
+        assertTrue("the damaged file is still there", file.exists() && file.readBytes().contentEquals(before))
+    }
+
     @Test fun manyMemosAreReadQuickly() {
         val memos = List(5_000) { memo -> create(Draft("Memo $memo", "Some words ".repeat(8), listOf("Home")), "m-$memo", now()) }
         store.restore(Backup(memos, memos, emptyList()))
