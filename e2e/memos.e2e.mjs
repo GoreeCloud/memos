@@ -485,6 +485,20 @@ test('the numbers fit every screen, are quiet when empty and can be read by ever
  await page.setViewportSize({width:320,height:640});await page.evaluate(()=>document.querySelectorAll('details').forEach(part=>{part.open=true;}));
  assert.deepEqual(await page.evaluate(()=>[...document.querySelectorAll('.settings :is(button,.button,label,p,h2,summary,dd)')].filter(item=>item.getBoundingClientRect().right>innerWidth+1).map(item=>item.textContent.slice(0,40))),[],'settings are too wide for a small phone');
 });
+test('on a real phone: a tapped button keeps its color, and words keep clear of the pin',async()=>{
+ const phone={viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2};
+ await open(phone,{});const next=page.getByRole('button',{name:'Next'});await next.waitFor();
+ const color=()=>next.evaluate(button=>getComputedStyle(button).backgroundColor),fresh=await color();await next.tap();await page.getByRole('heading',{name:'Make it yours'}).waitFor();await page.waitForTimeout(500);
+ if(await page.evaluate(()=>matchMedia('(hover:none)').matches))assert.equal(await color(),fresh,'the color of a mouse stayed after a tap');
+ const words='Words that reach the edge of a memo with ease whatever its width may be';
+ for(const options of [phone,{}]){
+  await open(options);await fill([memo(1,{body:'I am writing on a blue memo'}),memo(2,{title:words,body:words}),memo(3,{items:[{id:'a',text:words,done:false}]}),memo(4,{body:words+'\n\n'+words+'\n\n'+words}),memo(5,{title:'Mmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmmm',pinned:true}),memo(6,{body:'This is actually test help'})]);await still();
+  // Measured from the room that words may fill, because no font can be trusted to fill it.
+  assert.deepEqual(await page.locator('.tile').evaluateAll(tiles=>tiles.flatMap(tile=>{
+   const pin=tile.querySelector('.tile-pin svg').getBoundingClientRect();
+   return [...tile.querySelectorAll(':scope>:is(h3,.tile-body,.tile-items)')].filter(part=>part.getBoundingClientRect().top<pin.bottom).map(part=>pin.left-part.getBoundingClientRect().right+parseFloat(getComputedStyle(part).paddingRight)).filter(room=>room<7).map(room=>tile.textContent.slice(0,20)+' '+Math.round(room));})),[],'words can touch the pin');
+ }
+});
 test('the phone layout shows two columns, large targets and the full-screen editor',async()=>{
  await open({viewport:{width:390,height:844},hasTouch:true,isMobile:true,deviceScaleFactor:2});await fill(varied(20));
  assert.equal(new Set((await boxes()).map(b=>Math.round(b.left))).size,2);

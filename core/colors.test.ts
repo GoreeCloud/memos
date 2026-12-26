@@ -25,3 +25,8 @@ test('yellow is only a fill, never a mark or a letter',()=>{
  assert.deepEqual(rules.match(/(?<![-\w])(?:color|stroke|border-color|accent-color|text-decoration-color|box-shadow|outline):[^;}]*var\(--gc-brand\)/g),null);
  assert.doesNotMatch(rules,/#[0-9a-f]{6}\b/i,'colors belong in the tokens at the top');
 });
+test('a finger never leaves a mouse effect behind: every hover style needs a device that can hover',()=>{
+ let rest=css;
+ for(let from;(from=rest.indexOf('@media(hover:hover){'))>=0;){let depth=0,to=rest.indexOf('{',from);do{if(rest[to]==='{')depth++;if(rest[to]==='}')depth--;to++;}while(depth);rest=rest.slice(0,from)+rest.slice(to);}
+ assert.deepEqual(rest.match(/[^{}]*:hover[^{}]*/g),null);assert.ok(css.length>rest.length);
+});

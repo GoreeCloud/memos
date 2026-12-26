@@ -25,6 +25,7 @@ Not released.
 - Large boards are quick. With 50,000 memos a save took 2.7 seconds and now takes 50 ms, because only what a change touches is shown anew instead of reading every memo again.
 - Another open tab shows a change by itself.
 - In Settings, the buttons to report a problem and suggest a feature fit on a phone. The second one ran past the edge.
+- On a touch screen, a tapped button keeps its color, and the words of a memo keep clear of its pin. Both were found on a real phone.
 - The bars stay easy to read in browsers and on devices that do not blur what is behind them.
 - Every change is now tested in Firefox and in WebKit, the engine of Safari, as well as in Chrome.
 - Undo in a memo takes back whole steps. It went letter by letter, because the starting text of the box and every icon were rewritten on each key.
