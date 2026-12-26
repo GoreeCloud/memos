@@ -1,5 +1,22 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
+    <!-- The same colors as in ui/Theme.kt. Widgets need them here, because the home screen draws them. -->
     <color name="canvas">#F7F5EF</color>
     <color name="sunflower">#FFC21A</color>
+    <color name="on_brand">#3A2A00</color>
+    <color name="on_white">#3A2A00</color>
+    <color name="text">#23200F</color>
+    <color name="soft">#5D5847</color>
+    <color name="tonal">#EDEADE</color>
+    <color name="shade">#1223200F</color>
+    <color name="mark">#7D5700</color>
+    <color name="on_mark">#FFFFFF</color>
+    <color name="art_ink">#3A2A00</color>
+    <color name="art_dash">#B9AD8A</color>
+    <color name="paper_neutral">#FFFFFF</color>
+    <color name="paper_iris">#E9E3FB</color>
+    <color name="paper_moss">#DCEFDD</color>
+    <color name="paper_sand">#FBEAC0</color>
+    <color name="paper_sky">#D7E8FA</color>
+    <color name="paper_rose">#FBDCE4</color>
 </resources>

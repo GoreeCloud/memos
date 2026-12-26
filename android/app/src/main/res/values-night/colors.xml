@@ -1,4 +1,19 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <color name="canvas">#151410</color>
+    <color name="on_brand">#2A1E00</color>
+    <color name="text">#F5F2E8</color>
+    <color name="soft">#C1BBA8</color>
+    <color name="tonal">#2C2A22</color>
+    <color name="shade">#14FFFFFF</color>
+    <color name="mark">#FFCF4D</color>
+    <color name="on_mark">#2A1E00</color>
+    <color name="art_ink">#F5F2E8</color>
+    <color name="art_dash">#8C8468</color>
+    <color name="paper_neutral">#22211A</color>
+    <color name="paper_iris">#352D55</color>
+    <color name="paper_moss">#1F3D2C</color>
+    <color name="paper_sand">#46391A</color>
+    <color name="paper_sky">#1C3850</color>
+    <color name="paper_rose">#4F2937</color>
 </resources>

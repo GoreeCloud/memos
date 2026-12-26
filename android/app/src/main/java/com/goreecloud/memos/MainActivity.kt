@@ -1,5 +1,6 @@
 package com.goreecloud.memos
 
+import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
@@ -36,6 +37,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
+import com.goreecloud.memos.core.isMemoId
 import com.goreecloud.memos.ui.BoardScreen
 import com.goreecloud.memos.ui.EditorScreen
 import com.goreecloud.memos.ui.MemosTheme
@@ -53,7 +55,29 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
+        // After turning the phone, the same request is still there. It was already done.
+        if (savedInstanceState == null) follow(intent)
         setContent { Memos(model) }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        follow(intent)
+    }
+
+    /** Opened from a widget or the small sheet. Another app could ask for the same, so this only ever opens something. */
+    private fun follow(intent: Intent) {
+        // Opened again from the list of recent apps, Android repeats the last request.
+        if (intent.flags and Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY != 0) return
+        val id = intent.data?.lastPathSegment?.takeIf(::isMemoId)
+        when (intent.action) {
+            Go.MEMO -> id?.let { model.openMemo(it) }
+            Go.ADD -> id?.let { model.openMemo(it, adding = true) }
+            Go.DRAFT -> id?.let(model::openDraft)
+            Go.WRITE -> model.startWriting(false)
+            Go.LIST -> model.startWriting(true)
+        }
     }
 }
 

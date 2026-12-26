@@ -60,4 +60,5 @@ object Symbols {
     val Lock by symbol("M7,10h10a2,2 0 0 1 2,2v7a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-7a2,2 0 0 1 2,-2z", "M8 10V7a4 4 0 0 1 8 0v3")
     val Edit by symbol("m4 16-1 5 5-1L20 8l-4-4L4 16zM13 7l4 4")
     val Alert by symbol("M12 3 2 21h20L12 3zM12 9v5M12 18h.01")
+    val External by symbol("M13 4h7v7M20 4l-9 9M20 14v6H4V4h6")
 }

@@ -4,4 +4,11 @@
         <item name="android:colorAccent">@color/sunflower</item>
         <item name="android:windowBackground">@color/canvas</item>
     </style>
+    <!-- For the sheets above other apps. What is behind them stays visible. -->
+    <style name="Theme.Memos.Above" parent="android:style/Theme.Material.Light.NoActionBar">
+        <item name="android:colorAccent">@color/sunflower</item>
+        <item name="android:windowBackground">@android:color/transparent</item>
+        <item name="android:windowIsTranslucent">true</item>
+        <item name="android:windowAnimationStyle">@null</item>
+    </style>
 </resources>

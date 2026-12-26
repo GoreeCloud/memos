@@ -36,7 +36,7 @@ internal val light = MemoColors(
     shade = Color(0x1223200F), edge = Color(0x1723200F), bar = Color(0xFBFFFFFF), found = Color(0xFFFFD84D), danger = Color(0xFFB3261E), outline = Color(0x4D5A5032),
     papers = listOf(0xFFFFFFFF, 0xFFE9E3FB, 0xFFDCEFDD, 0xFFFBEAC0, 0xFFD7E8FA, 0xFFFBDCE4).map(::Color),
 )
-private val night = MemoColors(
+internal val night = MemoColors(
     dark = true, canvas = Color(0xFF151410), surface = Color(0xFF201F19), tonal = Color(0xFF2C2A22), text = Color(0xFFF5F2E8), soft = Color(0xFFC1BBA8), line = Color(0xFF3D3A2F),
     brand = Color(0xFFFFC21A), onBrand = Color(0xFF2A1E00), chosen = Color(0xFF54400A), onChosen = Color(0xFFFFE9A8), mark = Color(0xFFFFCF4D), onMark = Color(0xFF2A1E00),
     shade = Color(0x14FFFFFF), edge = Color(0x17FFFFFF), bar = Color(0xFB26241D), found = Color(0xFF7A5C00), danger = Color(0xFFFFB4AB), outline = Color(0x59C1BBA8),

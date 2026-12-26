@@ -32,6 +32,7 @@ import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
@@ -44,15 +45,14 @@ data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft
 }
 
 /** One writing session. [key] stays the same while it is open and is also the id of its draft. */
-data class Writing(val key: String, val start: Draft, val target: DraftTarget?, val pinned: Boolean = false, val asList: Boolean = false, val find: String = "", val generation: Long = 0)
+data class Writing(val key: String, val start: Draft, val target: DraftTarget?, val pinned: Boolean = false, val asList: Boolean = false, val find: String = "", val generation: Long = 0, val adding: Boolean = false)
 
 class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 class MemosModel(app: Application) : AndroidViewModel(app) {
     private val memos = app as MemosApp
     private val store get() = memos.store
-    // One lane: a change begins when the one before it has ended.
-    private val lane = Dispatchers.IO.limitedParallelism(1)
+    private val lane = memos.lane
 
     private val state = MutableStateFlow(Board())
     val board: StateFlow<Board> = state
@@ -62,13 +62,40 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     private val told = Channel<Notice>(Channel.BUFFERED)
     val notices = told.receiveAsFlow()
 
-    init { read() }
+    // What the board already knows. When somebody else saves something, for example a widget, the board reads again.
+    private var known = 0L to 0L
+    private fun stamp() = store.written.value to store.unfinished.value
+
+    init {
+        read()
+        viewModelScope.launch(lane) { combine(store.written, store.unfinished) { memos, drafts -> memos to drafts }.collect { catchUp() } }
+    }
+
+    private suspend fun catchUp() {
+        if (!state.value.ready || stamp() == known) return
+        refresh()
+        follow()
+    }
+
+    /** An item was ticked on the home screen while its list is open here. The open list takes over the tick and keeps what was typed. */
+    private suspend fun follow() {
+        val session = open.value ?: return
+        val memo = session.target?.let { state.value.byId[it.id] } ?: return
+        fun words(draft: Draft) = draft.copy(items = draft.items.map { it.copy(done = false) })
+        if (memo.revision == session.target.revision || memo.status == Status.Trashed || words(memo.draft) != words(session.start)) return
+        withContext(Dispatchers.Main) {
+            val typed = editor?.takeIf { it.session == session.key }
+            memo.items.zip(session.start.items) { now, before -> if (now.done != before.done) typed?.items?.firstOrNull { it.id == now.id }?.done = now.done }
+            open.update { if (it?.key == session.key) it.copy(start = memo.draft, target = DraftTarget(memo.id, memo.revision)) else it }
+        }
+    }
 
     fun tell(text: String) { told.trySend(Notice(text)) }
     fun choose(change: (Choices) -> Choices) = memos.choices.change(change(choices.value))
 
     fun read() = work {
         try {
+            known = stamp()
             val all = store.all().sortedWith(boardOrder)
             state.value = Board(all, store.drafts(), ready = true)
         } catch (problem: Exception) {
@@ -79,6 +106,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
 
     private fun work(run: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch(lane) {
         try {
+            catchUp()
             run()
         } catch (problem: MemoProblem) {
             told.send(Notice(problem.message!!))
@@ -91,9 +119,10 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    private fun refresh() { runCatching { state.value = Board(store.all().sortedWith(boardOrder), store.drafts(), ready = true) } }
+    private fun refresh() { known = stamp(); runCatching { state.value = Board(store.all().sortedWith(boardOrder), store.drafts(), ready = true) } }
 
     private fun show(changed: List<Memo>, removed: Set<String> = emptySet()) = state.update { board ->
+        known = stamp()
         val ids = changed.mapTo(HashSet(removed)) { it.id }
         board.copy(memos = (board.memos.filter { it.id !in ids } + changed).sortedWith(boardOrder))
     }
@@ -141,10 +170,11 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         // When the memo has changed since, both stay: this text becomes a memo of its own.
         val target = kept.target?.takeIf { memo?.revision == it.revision && memo.status != Status.Trashed }
         open.value = Writing(kept.id, kept.draft, target, memo?.pinned ?: false, kept.draft.items.isNotEmpty(), generation = if (target == kept.target) kept.generation ?: 0 else 0)
-        if (target != kept.target) work { store.dropDraft(kept.id); state.update { it.copy(drafts = store.drafts()) } }
+        if (target != kept.target) work { store.dropDraft(kept.id); drafts() }
     }
 
-    fun discard(kept: KeptDraft) = work { store.dropDraft(kept.id); state.update { it.copy(drafts = store.drafts()) } }
+    fun discard(kept: KeptDraft) = work { store.dropDraft(kept.id); drafts() }
+    private fun drafts() { known = stamp(); state.update { it.copy(drafts = store.drafts()) } }
 
     /** What is in the open editor. It is kept here, so that turning the phone loses nothing. */
     var editor: EditorState? = null
@@ -172,11 +202,13 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     }
 
     private suspend fun persist(session: Writing, draft: Draft) = withContext(lane) {
+        catchUp()
         val current = open.value
         if (current?.key != session.key) return@withContext
         try {
             if (draft.isBlank || draft == session.start && current.generation == 0L) return@withContext
             val kept = store.keepDraft(session.key, draft, current.target, current.generation)
+            known = stamp()
             open.update { if (it?.key == session.key) it.copy(generation = kept.generation!!) else it }
         } catch (problem: MemoProblem) {
             told.send(Notice(problem.message!!))
@@ -197,16 +229,37 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
                 key?.let { store.dropDraft(it) }
                 open.value = null
                 current.target?.let { target -> state.value.byId[target.id]?.let { move(listOf(it), Status.Trashed) } }
-                state.update { it.copy(drafts = store.drafts()) }
+                drafts()
                 return@work
             }
             val memo = store.finish(clean, current.target, key, pinned)
             show(listOf(memo))
-            state.update { it.copy(drafts = store.drafts()) }
+            drafts()
             open.value = null
             withContext(Dispatchers.Main) { then(memo) }
         }
     }
+
+    // From a widget, a shortcut or the small sheet
+
+    /** Saves what is still open in the editor, and then does what was asked for. */
+    private fun after(go: () -> Unit) {
+        val session = open.value
+        val typed = editor?.takeIf { it.session == session?.key }
+        if (session != null && typed != null) finish(session, typed.draft(), typed.pinned) { go() } else work { withContext(Dispatchers.Main) { go() } }
+    }
+
+    fun openMemo(id: String, adding: Boolean = false) {
+        if (open.value?.target?.id == id) { if (adding) editor?.takeIf { it.isList }?.addItem(); return }
+        after {
+            val memo = state.value.byId[id]?.takeIf { it.status != Status.Trashed }
+            if (memo == null) tell("This memo is not on the board any more.")
+            else open.value = Writing(newId(), memo.draft, DraftTarget(memo.id, memo.revision), memo.pinned, memo.items.isNotEmpty(), adding = adding && memo.items.isNotEmpty())
+        }
+    }
+
+    fun openDraft(id: String) { if (open.value?.key != id) after { state.value.drafts.firstOrNull { it.id == id }?.let(::resume) } }
+    fun startWriting(asList: Boolean) = after { write(asList) }
 
     // Backup
 

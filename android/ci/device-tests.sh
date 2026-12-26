@@ -11,7 +11,8 @@ for scale in window_animation_scale transition_animation_scale animator_duration
 "${GRADLE:-gradle}" :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk
 adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-adb shell am instrument -w -r com.goreecloud.memos.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/device-tests.txt | grep -E "^(OK|FAILURES|Tests run|INSTRUMENTATION_STATUS: (test|stack)=)" || true
+# TESTS=com.goreecloud.memos.WidgetTest runs only one class.
+adb shell am instrument -w -r ${TESTS:+-e class "$TESTS"} com.goreecloud.memos.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/device-tests.txt | grep -E "^(OK|FAILURES|Tests run|INSTRUMENTATION_STATUS: (test|stack)=)" || true
 mkdir -p app/build/screens
 adb pull /sdcard/Android/data/com.goreecloud.memos/files/screens/. app/build/screens/ || true
 grep -q "^OK (" app/build/device-tests.txt

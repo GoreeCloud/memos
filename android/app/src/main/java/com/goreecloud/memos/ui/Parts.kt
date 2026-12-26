@@ -100,12 +100,13 @@ fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = n
 }
 
 @Composable
-fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46) {
+fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46, together: Boolean = false) {
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (paper in Paper.entries) {
             val on = paper == chosen
             Box(
-                Modifier.size(maxOf(48, size).dp).clip(CircleShape).selectable(on, role = Role.RadioButton) { onChoose(paper) }.semantics { contentDescription = paper.label },
+                // Side by side with a button, each one still takes a tap on all of its share.
+                (if (together) Modifier.weight(1f).height(48.dp) else Modifier.size(maxOf(48, size).dp)).clip(CircleShape).selectable(on, role = Role.RadioButton) { onChoose(paper) }.semantics { contentDescription = paper.label },
                 contentAlignment = Alignment.Center,
             ) {
                 Box(Modifier.size(size.dp).background(colors.paper(paper), CircleShape).border(if (on) 2.5.dp else 1.5.dp, if (on) colors.mark else colors.outline, CircleShape), contentAlignment = Alignment.Center) {
