@@ -84,7 +84,7 @@ jobs:
           target: google_apis
           arch: x86_64
           profile: pixel_6
-          script: bash android/ci/device-tests.sh
+          script: bash android/ci/device-tests.sh && bash android/ci/release-test.sh
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
         if: always()
         with:
