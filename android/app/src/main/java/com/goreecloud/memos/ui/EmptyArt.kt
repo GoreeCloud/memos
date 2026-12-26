@@ -28,10 +28,10 @@ import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.core.Paper
 
-private fun shape(vararg points: Offset) = Path().apply { points.forEachIndexed { i, it -> if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }; close() }
-private val wood = shape(Offset(0f, 0f), Offset(6f, -15f), Offset(32f, -41f), Offset(41f, -32f), Offset(15f, -6f))
-private val tip = shape(Offset(0f, 0f), Offset(6f, -15f), Offset(15f, -6f))
-private val lead = shape(Offset(0f, 0f), Offset(2.3f, -5.6f), Offset(5.6f, -2.3f))
+private fun shape(points: List<Offset>) = Path().apply { points.forEachIndexed { i, it -> if (i == 0) moveTo(it.x, it.y) else lineTo(it.x, it.y) }; close() }
+private val wood = shape(listOf(Offset(0f, 0f), Offset(6f, -15f), Offset(32f, -41f), Offset(41f, -32f), Offset(15f, -6f)))
+private val tip = shape(listOf(Offset(0f, 0f), Offset(6f, -15f), Offset(15f, -6f)))
+private val lead = shape(listOf(Offset(0f, 0f), Offset(2.3f, -5.6f), Offset(5.6f, -2.3f)))
 
 /** A small board with a yellow memo and the red pin of the icon. With [writing], a pencil writes on it once. */
 @Composable

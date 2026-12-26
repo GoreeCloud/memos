@@ -180,7 +180,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     }
                     if (!board.ready) return@LazyVerticalStaggeredGrid
                     if (board.broken) {
-                        full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again", model::read) }
+                        full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again") { model.read() } }
                         return@LazyVerticalStaggeredGrid
                     }
                     if (place == Place.Memos && !searching && label == null) items(board.drafts, key = { "draft-" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { Unfinished(it, model) }
