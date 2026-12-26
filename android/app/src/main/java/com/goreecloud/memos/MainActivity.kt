@@ -8,6 +8,9 @@ import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.ContentTransform
+import androidx.compose.animation.EnterTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
@@ -33,6 +36,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -102,9 +106,19 @@ private fun ComponentActivity.Memos(model: MemosModel) {
         }
     }
     MemosTheme(dark) {
-        AnimatedContent(writing, contentKey = { it?.key }, transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith (fadeOut() + slideOutVertically { it / 12 }) }, label = "page") { session ->
+        // The board keeps its place, its search and its label while a memo is open.
+        val kept = rememberSaveableStateHolder()
+        AnimatedContent(
+            writing, contentKey = { it?.key }, label = "page",
+            transitionSpec = {
+                if (targetState == null && model.landing.value != null) {
+                    // The words of the page fade while its paper is already on the way to the board.
+                    ContentTransform(EnterTransition.None, fadeOut(tween(140)), targetContentZIndex = -1f)
+                } else (fadeIn() + slideInVertically { it / 12 }) togetherWith (fadeOut() + slideOutVertically { it / 12 })
+            },
+        ) { session ->
             if (session != null) EditorScreen(model, session, board, choices)
-            else BoardScreen(model, board, choices, dark, place, onSettings = { SettingsScreen(model, board, choices) }, onPlace = { place = it }) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
+            else kept.SaveableStateProvider("board") { BoardScreen(model, board, choices, dark, place, onSettings = { SettingsScreen(model, board, choices) }, onPlace = { place = it }) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } } }
         }
         if (writing != null) Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
     }
