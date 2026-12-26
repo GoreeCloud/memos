@@ -60,7 +60,7 @@ import com.goreecloud.memos.data.Look
 import com.goreecloud.memos.data.Preview
 import java.time.LocalDate
 
-private enum class Page(val title: String) { Main("Settings"), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), About("About") }
+private enum class Page(val title: String) { Main("Settings"), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), Help("Setup and tips"), About("About") }
 
 @Composable
 fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
@@ -76,6 +76,7 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
                 LinkRow("Board", "Memo size, how much shows, labels", Symbols.Memo) { page = Page.Board }
                 LinkRow("Backup and restore", "One file for this phone and the web app", Symbols.Shield) { page = Page.Backup }
                 LinkRow("Privacy", "Your memos stay on this phone", Symbols.Lock) { page = Page.Privacy }
+                LinkRow("Setup and tips", "See them again at any time", Symbols.Help) { page = Page.Help }
                 LinkRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Info) { page = Page.About }
             }
             Page.Look -> Answers(Look.entries, choices.look, { it.label }) { look -> model.choose { it.copy(look = look) } }
@@ -90,6 +91,11 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
                 Fact("On this phone only", "Memos has no internet permission. It cannot send anything anywhere by itself. There are no ads, no tracking and no account.")
                 Fact("Closed to other apps", "Android keeps your memos in a place that only Memos can open. They are not encrypted a second time, so someone who can unlock your phone can read them.")
                 Fact("Not in the cloud backup", "Android does not copy them to a cloud or a new phone. Save a backup file before you change phones or remove Memos.")
+            }
+            Page.Help -> {
+                SwitchRow("Tips", "A short note beside a button that you have not used yet. One at a time.", !choices.tipsOff) { on -> model.choose { it.copy(tipsOff = !on) } }
+                LinkRow("Show every tip again", "Also for what you already do") { model.guide.again(); model.tell("The tips come back while you use Memos.") }
+                LinkRow("See the setup again", "Your memos and choices stay as they are") { page = Page.Main; model.choose { it.copy(welcomed = false) } }
             }
             Page.About -> About()
         }
@@ -111,21 +117,27 @@ private fun BackupPage(model: MemosModel, board: Board) {
     var secret by remember { mutableStateOf<String?>(null) }
     var protect by rememberSaveable { mutableStateOf(false) }
     var ask by rememberSaveable { mutableStateOf(false) }
-    var sealed by remember { mutableStateOf<android.net.Uri?>(null) }
-    var result by remember { mutableStateOf<RestorePlan?>(null) }
     val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { to -> if (to != null) model.saveBackup(to, secret); secret = null }
-    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from -> if (from != null) model.readBackup(from, locked = { sealed = from }) { result = it } }
     fun name(end: String) = "memos-${LocalDate.now()}.$end"
 
     Text("The file holds all memos, their earlier versions and unfinished text. The web app reads it, and this app reads files from the web app.", Modifier.padding(bottom = 6.dp), style = Type.help, color = colors.soft)
     SwitchRow("Protect it with a passphrase", "Without the passphrase, nobody can read the file. Nobody can bring the passphrase back either.", protect) { protect = it }
     Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
         YellowButton("Save a backup", { if (protect) ask = true else save.launch(name("json")) }, enabled = board.memos.isNotEmpty() || board.drafts.isNotEmpty(), height = 48)
-        QuietButton("Restore a file", { open.launch(arrayOf("*/*")) })
+        Restoring(model) { open -> QuietButton("Restore a file", open) }
     }
     Text("Restoring adds what is missing and brings older memos up to date. When a memo changed in both places, you get both.", Modifier.padding(top = 14.dp), style = Type.help, color = colors.soft)
 
     if (ask) Passphrase("Choose a passphrase", "At least ${SealedBackup.SHORTEST} characters. Four or five words that do not belong together are strong and easy to remember.", "Save the backup", twice = true, { ask = false }) { secret = it; ask = false; save.launch(name("gcmemo")) }
+}
+
+/** Chooses a backup file, asks for its passphrase when it has one, and says what came in. [button] starts it. */
+@Composable
+fun Restoring(model: MemosModel, button: @Composable (open: () -> Unit) -> Unit) {
+    var sealed by remember { mutableStateOf<android.net.Uri?>(null) }
+    var result by remember { mutableStateOf<RestorePlan?>(null) }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from -> if (from != null) model.readBackup(from, locked = { sealed = from }) { result = it } }
+    button { open.launch(arrayOf("*/*")) }
     sealed?.let { from -> Passphrase("This backup is protected", "Type the passphrase that it was saved with.", "Open it", twice = false, { sealed = null }) { typed -> sealed = null; model.readBackup(from, typed) { result = it } } }
     result?.let { plan ->
         Sheet({ result = null }) {

@@ -33,6 +33,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -50,6 +51,8 @@ import com.goreecloud.memos.ui.QuietButton
 import com.goreecloud.memos.ui.SettingsScreen
 import com.goreecloud.memos.ui.Type
 import com.goreecloud.memos.ui.colors
+import com.goreecloud.memos.ui.WelcomeScreen
+import com.goreecloud.memos.ui.lightClock
 import com.goreecloud.memos.ui.isDark
 import kotlinx.coroutines.flow.collectLatest
 
@@ -93,10 +96,14 @@ private fun ComponentActivity.Memos(model: MemosModel) {
     val dark = isDark(choices.look)
     var place by rememberSaveable { mutableStateOf(Place.Memos) }
     val told = remember { SnackbarHostState() }
+    // Setup waits when somebody came to write something, for example from a widget.
+    var step by rememberSaveable { mutableIntStateOf(0) }
+    val setup = !choices.welcomed && writing == null
+    val clock = if (setup) lightClock(step, dark) else dark
     // The clock and the battery stay readable when Memos looks different from the phone.
-    LaunchedEffect(dark) {
-        val style = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
-        enableEdgeToEdge(style, style)
+    LaunchedEffect(dark, clock) {
+        fun style(light: Boolean) = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { light }
+        enableEdgeToEdge(style(clock), style(dark))
     }
     LaunchedEffect(model) {
         // A new message replaces the old one at once.
@@ -106,6 +113,11 @@ private fun ComponentActivity.Memos(model: MemosModel) {
         }
     }
     MemosTheme(dark) {
+        if (setup) {
+            WelcomeScreen(model, choices, step, board.ready && board.memos.isEmpty(), onStep = { step = it; place = Place.Memos })
+            Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
+            return@MemosTheme
+        }
         // The board keeps its place, its search and its label while a memo is open.
         val kept = rememberSaveableStateHolder()
         AnimatedContent(

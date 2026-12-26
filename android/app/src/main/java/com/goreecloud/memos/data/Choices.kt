@@ -2,6 +2,7 @@ package com.goreecloud.memos.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.goreecloud.memos.core.Tip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -17,6 +18,12 @@ data class Choices(
     val tickedLast: Boolean = true,
     val labelRow: Boolean = false,
     val pinsFolded: Boolean = false,
+    /** Setup was finished or left. */
+    val welcomed: Boolean = false,
+    val tipsOff: Boolean = false,
+    val tipsDone: Set<Tip> = emptySet(),
+    /** Somebody asked to see every tip again, also those for things that they already do. */
+    val tipsAgain: Boolean = false,
 )
 
 class ChoiceStore(context: Context) {
@@ -33,6 +40,10 @@ class ChoiceStore(context: Context) {
             putBoolean("tickedLast", next.tickedLast)
             putBoolean("labelRow", next.labelRow)
             putBoolean("pinsFolded", next.pinsFolded)
+            putBoolean("welcomed", next.welcomed)
+            putBoolean("tipsOff", next.tipsOff)
+            putStringSet("tipsDone", next.tipsDone.map { it.name }.toSet())
+            putBoolean("tipsAgain", next.tipsAgain)
         }
     }
 
@@ -47,6 +58,10 @@ class ChoiceStore(context: Context) {
             tickedLast = all["tickedLast"] as? Boolean ?: plain.tickedLast,
             labelRow = all["labelRow"] as? Boolean ?: plain.labelRow,
             pinsFolded = all["pinsFolded"] as? Boolean ?: plain.pinsFolded,
+            welcomed = all["welcomed"] as? Boolean ?: plain.welcomed,
+            tipsOff = all["tipsOff"] as? Boolean ?: plain.tipsOff,
+            tipsDone = (all["tipsDone"] as? Set<*>)?.let { done -> Tip.entries.filter { it.name in done }.toSet() } ?: plain.tipsDone,
+            tipsAgain = all["tipsAgain"] as? Boolean ?: plain.tipsAgain,
         )
     }
 }

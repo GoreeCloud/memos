@@ -24,6 +24,8 @@ import com.goreecloud.memos.core.now
 import com.goreecloud.memos.core.revise
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.ui.EditorState
+import com.goreecloud.memos.ui.Guide
+import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -37,7 +39,6 @@ import kotlinx.coroutines.flow.receiveAsFlow
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
-import java.io.IOException
 
 /** All memos in the order of the board. [ready] is false until they have been read. */
 data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft> = emptyList(), val ready: Boolean = false, val broken: Boolean = false) {
@@ -59,6 +60,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
 
     private val state = MutableStateFlow(Board())
     val board: StateFlow<Board> = state
+    val guide = Guide(viewModelScope, { choices.value }, ::choose)
     val choices: StateFlow<Choices> = memos.choices.choices
     private val open = MutableStateFlow<Writing?>(null)
     val writing: StateFlow<Writing?> = open
