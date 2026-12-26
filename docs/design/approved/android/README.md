@@ -6,4 +6,6 @@ The founder approved the first seven on December 26, 2026: “Yes”. His one ch
 
 On the same day he approved with “Yes to all”: 8. [choosing what a widget shows](widget-choosing.png), and the two movements that only Memos has: [a finished memo is pinned](moving-finished-memo.mp4) and [a pencil writes on the empty board](moving-empty-board.mp4).
 
-`draw.mjs` and `parts.mjs` draw them with Playwright, and `move.mjs` films the two movements. `draw.mjs` also holds the drawings for setup and tips, which are not approved yet. Their paths fit the workspace they were made in and need a change elsewhere. All names and memos are made up.
+Later that day, at 11:31, also with “Yes to all”: setup in four steps ([1 and 2](setup-1.png), [3 and 4](setup-2.png)) and the four tips ([list and search](tips-1.png), [pin and links](tips-2.png)).
+
+`draw.mjs` and `parts.mjs` draw them with Playwright, and `move.mjs` films the two movements. Their paths fit the workspace they were made in and need a change elsewhere. All names and memos are made up.
