@@ -65,7 +65,9 @@ export function MasonryBoard({memos,label,minTile,layoutKey,estimate,render}:Pro
   let frame=0;
   const update=()=>{
    frame=0;
-   const offset=-board.current!.getBoundingClientRect().top,from=offset-OVERSCAN,to=offset+window.innerHeight+OVERSCAN;
+   // The board can already have left the page when this frame comes.
+   const node=board.current;if(!node)return;
+   const offset=-node.getBoundingClientRect().top,from=offset-OVERSCAN,to=offset+window.innerHeight+OVERSCAN;
    setRange(old=>Math.abs(old.from-from)<SCROLL_STEP&&Math.abs(old.to-to)<SCROLL_STEP?old:{from,to});
   };
   const schedule=()=>{frame||=requestAnimationFrame(update);};
