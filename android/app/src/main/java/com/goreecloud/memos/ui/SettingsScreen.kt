@@ -26,7 +26,7 @@ import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthReject
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -163,7 +163,7 @@ private fun Passphrase(title: String, help: String, button: String, twice: Boole
 
 @Composable
 private fun Secret(text: TextFieldState, hint: String, last: Boolean) = BasicSecureTextField(
-    text, Modifier.padding(bottom = 8.dp).fillMaxWidth().semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLength(1024), textStyle = Type.row.copy(color = colors.text), cursorBrush = SolidColor(colors.mark),
+    text, Modifier.padding(bottom = 8.dp).fillMaxWidth().semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLengthReject(1024), textStyle = Type.row.copy(color = colors.text), cursorBrush = SolidColor(colors.mark),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (last) ImeAction.Done else ImeAction.Next),
     decorator = { field -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(colors.tonal, RoundedCornerShape(27.dp)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) { if (text.text.isEmpty()) Text(hint, style = Type.row, color = colors.soft); field() } },
 )

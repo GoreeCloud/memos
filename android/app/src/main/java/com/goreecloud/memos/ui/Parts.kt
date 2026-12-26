@@ -26,7 +26,7 @@ import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.InputTransformation
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.foundation.text.input.TextFieldState
-import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.maxLengthTrim
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
@@ -189,7 +189,7 @@ fun LineField(value: String, onChange: (String) -> Unit, hint: String, modifier:
     LaunchedEffect(value) { if (value != text.text.toString()) text.setTextAndPlaceCursorAtEnd(value) }
     LaunchedEffect(text) { snapshotFlow { text.text.toString() }.collect { change(it) } }
     BasicTextField(
-        text, modifier.semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLength(200), lineLimits = TextFieldLineLimits.SingleLine,
+        text, modifier.semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLengthTrim(200), lineLimits = TextFieldLineLimits.SingleLine,
         textStyle = Type.row.copy(color = colors.text, fontWeight = FontWeight.Normal), cursorBrush = SolidColor(colors.mark),
         keyboardOptions = KeyboardOptions(if (capitals) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, imeAction = action), onKeyboardAction = { onAction() },
         decorator = { field -> Box(contentAlignment = Alignment.CenterStart) { if (text.text.isEmpty()) Text(hint, style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); field() } },
