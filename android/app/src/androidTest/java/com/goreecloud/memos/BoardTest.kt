@@ -161,6 +161,16 @@ class BoardTest {
         assertEquals(3L, stored("tomatoes").revision)
     }
 
+    @Test fun aSearchIsStillThereAfterReadingAMemo() {
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        compose.onNodeWithText("Search memos").performClick()
+        compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
+        open("Cabin weekend"); wait("Done")
+        // The word was looked for in the memo as well. The first step back ends that.
+        back(); wait("Saved"); tap("Save and go back")
+        wait("1 memo found"); compose.onAllNodesWithText("Groceries").assertCountEquals(0)
+    }
+
     @Test fun manyMemosAreMovedTogether() {
         compose.onNodeWithText("Groceries").performTouchInput { longClick() }; wait("Select")
         compose.onNodeWithText("Select").performClick(); wait("1 selected")
