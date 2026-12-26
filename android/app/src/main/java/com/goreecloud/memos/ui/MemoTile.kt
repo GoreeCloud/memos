@@ -88,7 +88,7 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
             if (memo.title.isNotEmpty()) Text(marked(AnnotatedString(memo.title), query, colors), beside, style = Type.tileTitle)
             if (memo.body.isNotBlank()) Box(if (memo.title.isEmpty()) beside else Modifier) {
-                RichText(memo.body, query, actions.titleOf, actions.openById, if (memo.isShortThought) Type.thought else Type.tile, if (memo.isShortThought) Int.MAX_VALUE else choices.preview.lines)
+                RichText(memo.body, query, actions.titleOf, actions.openById.takeIf { !selecting }, if (memo.isShortThought) Type.thought else Type.tile, if (memo.isShortThought) Int.MAX_VALUE else choices.preview.lines)
             }
             if (items.isNotEmpty()) Column(if (memo.title.isEmpty() && memo.body.isBlank()) beside else Modifier) {
                 for (item in items.take(most)) {

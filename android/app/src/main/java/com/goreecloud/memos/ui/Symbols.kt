@@ -57,6 +57,7 @@ object Symbols {
     val Clock by symbol("M3,12a9,9 0 1 0 18,0a9,9 0 1 0 -18,0z", "M12 7v5l4 2")
     val Info by symbol("M3,12a9,9 0 1 0 18,0a9,9 0 1 0 -18,0z", "M12 11v6M12 7.5h.01")
     val Shield by symbol("M12 2 4 5v6c0 5 3.3 8.5 8 11 4.7-2.5 8-6 8-11V5z", "m8.5 12 2.5 2.5 4.5-5")
+    val Lock by symbol("M7,10h10a2,2 0 0 1 2,2v7a2,2 0 0 1 -2,2h-10a2,2 0 0 1 -2,-2v-7a2,2 0 0 1 2,-2z", "M8 10V7a4 4 0 0 1 8 0v3")
     val Edit by symbol("m4 16-1 5 5-1L20 8l-4-4L4 16zM13 7l4 4")
     val Alert by symbol("M12 3 2 21h20L12 3zM12 9v5M12 18h.01")
 }

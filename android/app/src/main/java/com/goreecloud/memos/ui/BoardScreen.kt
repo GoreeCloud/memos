@@ -1,5 +1,6 @@
 package com.goreecloud.memos.ui
 
+import android.os.Build
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.fadeIn
@@ -55,7 +56,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
-import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
@@ -125,7 +125,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     Columns.Wide -> maxOf(1, (width / 380.dp).toInt())
                 }
                 val grid = rememberLazyStaggeredGridState()
-                LaunchedEffect(query, label) { grid.scrollToItem(0) }
+                LaunchedEffect(query, label, searching) { grid.scrollToItem(0) }
                 val shown = remember(board.memos, query, place, label) { find(board.memos, query, place.status, label) }
                 val actions = remember(board, selection) {
                     TileActions(
@@ -222,8 +222,15 @@ private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: P
             .then(if (searching) Modifier.border(2.dp, colors.mark, CircleShape) else Modifier).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (searching) RoundButton(Symbols.ArrowLeft, "Leave the search", onLeave) else Box(Modifier.size(48.dp).clip(CircleShape).clickable { focus.requestFocus() }.semantics { contentDescription = hint }, contentAlignment = Alignment.Center) { Symbol(Symbols.Search, 22, colors.soft) }
-        LineField(query, onQuery, hint, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) onStart() }, ImeAction.Search)
+        // The field exists only during a search. Otherwise older phones put the cursor into it as soon as Memos opens.
+        if (searching) {
+            RoundButton(Symbols.ArrowLeft, "Leave the search", onLeave)
+            LineField(query, onQuery, hint, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus), ImeAction.Search)
+            LaunchedEffect(Unit) { focus.requestFocus() }
+        } else Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onStart), verticalAlignment = Alignment.CenterVertically) {
+            Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Symbol(Symbols.Search, 22, colors.soft) }
+            Text(hint, Modifier.padding(horizontal = 4.dp), style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+        }
         if (query.isNotEmpty()) RoundButton(Symbols.Close, "Clear the search", { onQuery("") }, size = 20)
         else if (!searching) RoundButton(if (dark) Symbols.Sun else Symbols.Moon, if (dark) "Use the light theme" else "Use the dark theme", onLook)
     }
@@ -244,7 +251,7 @@ private fun SelectionBar(chosen: List<Memo>, place: Place, onClose: () -> Unit, 
 @Composable
 private fun BottomBar(place: Place, onPlace: (Place) -> Unit, onNew: () -> Unit) = Row(
     Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth()
-        .shadow(if (colors.dark) 0.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
+        .shadow(if (colors.dark) 0.dp else if (Build.VERSION.SDK_INT < 28) 5.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
         .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
     horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
 ) {

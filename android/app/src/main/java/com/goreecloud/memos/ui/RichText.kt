@@ -49,7 +49,7 @@ fun marked(text: AnnotatedString, query: String, colors: MemoColors): AnnotatedS
 
 /** Memo text as it reads. On the board [lines] says how much of it shows. */
 @Composable
-fun RichText(source: String, query: String, titleOf: (String) -> String?, openMemo: (String) -> Unit, style: TextStyle, lines: Int = Int.MAX_VALUE) {
+fun RichText(source: String, query: String, titleOf: (String) -> String?, openMemo: ((String) -> Unit)?, style: TextStyle, lines: Int = Int.MAX_VALUE) {
     // A long text is only read as far as it can show.
     val blocks = remember(source, lines) { parseMarkdown(if (lines == Int.MAX_VALUE) source else source.take(lines * 160).replace(Regex("""\[\[memo:[^]]*]?$"""), "")) }
     val look = colors
@@ -61,10 +61,12 @@ fun RichText(source: String, query: String, titleOf: (String) -> String?, openMe
             is Inline.Strong -> withStyle(SpanStyle(fontWeight = FontWeight.Bold)) { add(part.children) }
             is Inline.Emphasis -> withStyle(SpanStyle(fontStyle = FontStyle.Italic)) { add(part.children) }
             is Inline.Strike -> withStyle(SpanStyle(textDecoration = TextDecoration.LineThrough)) { add(part.children) }
-            is Inline.Web -> withLink(LinkAnnotation.Url(part.address, TextLinkStyles(SpanStyle(color = look.mark, textDecoration = TextDecoration.Underline)))) { append(part.text) }
+            // While memos are being selected, a link is only text. A tap on it chooses the memo.
+            is Inline.Web -> if (openMemo == null) withStyle(SpanStyle(color = look.mark, textDecoration = TextDecoration.Underline)) { append(part.text) } else withLink(LinkAnnotation.Url(part.address, TextLinkStyles(SpanStyle(color = look.mark, textDecoration = TextDecoration.Underline)))) { append(part.text) }
             is Inline.ToMemo -> {
                 val title = titleOf(part.id)
                 if (title == null) withStyle(SpanStyle(color = look.soft, fontStyle = FontStyle.Italic)) { append(NOT_AVAILABLE) }
+                else if (openMemo == null) withStyle(SpanStyle(color = look.mark, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline)) { append(title) }
                 else withLink(LinkAnnotation.Clickable(part.id, TextLinkStyles(SpanStyle(color = look.mark, fontWeight = FontWeight.SemiBold, textDecoration = TextDecoration.Underline))) { openMemo(part.id) }) { append(title) }
             }
         }

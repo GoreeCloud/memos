@@ -39,8 +39,12 @@ class Painting(private val source: String, private val hidden: BooleanArray, pri
  * The text that is saved is never touched.
  */
 class Paint(private val field: TextFieldState, private val here: Boolean, private val query: String, private val currentMatch: Int?, private val colors: MemoColors) : OutputTransformation {
-    override fun TextFieldBuffer.transformOutput() = painting().putOn(this)
-    fun painting() = paint(field.text.toString(), if (here) field.selection else null, query, currentMatch, colors)
+    // While somebody types, the field can already be one letter ahead of what is being drawn. Only what is drawn counts here.
+    override fun TextFieldBuffer.transformOutput() = painting(toString()).putOn(this)
+    fun painting(source: String = field.text.toString()): Painting {
+        val cursor = field.selection.takeIf { here }?.let { TextRange(it.start.coerceAtMost(source.length), it.end.coerceAtMost(source.length)) }
+        return paint(source, cursor, query, currentMatch, colors)
+    }
 }
 
 private val bold = Regex("""\*\*(?=\S)([^\n]+?)(?<=\S)\*\*(?!\*)""")

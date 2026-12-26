@@ -100,6 +100,15 @@ class EditorTest {
         }
     }
 
+    @Test fun `a text that is drawn one letter late does not stop the app`() {
+        val field = TextFieldState("Take [[pack")
+        for (drawn in listOf("", "Take", "Take [[pa")) {
+            val late = TextFieldState(drawn)
+            late.edit { com.goreecloud.memos.ui.Paint(field, true, "", null, light).painting(toString()).putOn(this) }
+            assertEquals(drawn, late.text.toString())
+        }
+    }
+
     @Test fun `dates are short`() {
         fun of(value: String, clock24: Boolean = false) = shortDate(value, clock24, ZoneId.of("UTC"), LocalDate.of(2026, 12, 26), Locale.US)
         assertEquals("8:05 AM", of("2026-12-26T08:05:00Z")); assertEquals("08:05", of("2026-12-26T08:05:00Z", true))

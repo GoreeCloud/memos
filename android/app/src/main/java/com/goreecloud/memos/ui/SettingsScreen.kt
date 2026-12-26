@@ -75,8 +75,8 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
                 LinkRow("Appearance", choices.look.label, if (colors.dark) Symbols.Moon else Symbols.Sun) { page = Page.Look }
                 LinkRow("Board", "Memo size, how much shows, labels", Symbols.Memo) { page = Page.Board }
                 LinkRow("Backup and restore", "One file for this phone and the web app", Symbols.Shield) { page = Page.Backup }
-                LinkRow("Privacy", "Your memos stay on this phone", Symbols.Info) { page = Page.Privacy }
-                LinkRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Edit) { page = Page.About }
+                LinkRow("Privacy", "Your memos stay on this phone", Symbols.Lock) { page = Page.Privacy }
+                LinkRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Info) { page = Page.About }
             }
             Page.Look -> Answers(Look.entries, choices.look, { it.label }) { look -> model.choose { it.copy(look = look) } }
             Page.Board -> {

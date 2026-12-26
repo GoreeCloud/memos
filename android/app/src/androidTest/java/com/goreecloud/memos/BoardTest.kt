@@ -1,12 +1,14 @@
 package com.goreecloud.memos
 
 import android.graphics.Bitmap
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
+import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
@@ -79,7 +81,10 @@ class BoardTest {
     private fun tap(label: String) = compose.onNodeWithContentDescription(label).performClick()
     private fun stored(id: String) = app.store.get(id)!!
     private fun until(what: () -> Boolean) = compose.waitUntil(10_000, what)
-    private fun back() = compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }
+    private fun back() { compose.waitForIdle(); compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
+
+    /** Taps the title of a memo, not a link or a tick in the middle of it. */
+    private fun open(memo: String) = compose.onNodeWithText(memo).performTouchInput { click(Offset(30f, 45f)) }
 
     private fun picture(name: String) {
         compose.waitForIdle()
@@ -115,10 +120,12 @@ class BoardTest {
     }
 
     @Test fun labelsAreInTheSearchAndTheRowComesBackWithASwitch() {
-        compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performClick(); wait("Labels")
+        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
+        compose.onNodeWithText("Search memos").performClick(); wait("Labels")
         picture("labels-search")
         compose.onAllNodesWithText("Travel").onFirst().performClick(); gone("Groceries"); wait("Cabin weekend"); wait("Show all")
         compose.onNodeWithText("Show all").performClick(); wait("Groceries")
+        compose.onNodeWithText("Search memos").performClick(); wait("Labels")
         compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
         back(); wait("Groceries")
         compose.onNodeWithText("Settings").performClick(); wait("Appearance")
@@ -143,15 +150,15 @@ class BoardTest {
         until { app.store.drafts().isEmpty() }
         val trip = app.store.all().single { it.title == "Trip" }
         assertEquals("Take what is in [[memo:packing]]", trip.body)
-        compose.onNodeWithText("Trip").performClick(); wait("Saved")
+        open("Trip"); wait("Saved")
         tap("Bold"); tap("Color"); tap("Rose"); picture("color"); back()
         compose.onNodeWithText("Done").performClick(); until { stored(trip.id).color == Paper.Rose }
     }
 
     @Test fun aListIsWrittenItemByItem() {
-        compose.onNodeWithText("Cabin weekend").performClick(); wait("Saved"); picture("editor-text")
+        open("Cabin weekend"); wait("Saved"); picture("editor-text")
         tap("Save and go back"); wait("Groceries")
-        compose.onNodeWithText("Groceries").performClick(); wait("Add item"); picture("editor-list")
+        open("Groceries"); wait("Add item"); picture("editor-list")
         compose.onNodeWithText("Add item").performClick()
         compose.onNode(hasSetTextAction() and hasContentDescription("Item") and hasText("")).performTextInput("Tea\nFlour")
         picture("editor-list-typing")
@@ -179,7 +186,7 @@ class BoardTest {
         compose.onNodeWithText("Go on").performClick(); wait("Saved")
         compose.onNodeWithText("Done").performClick(); until { stored("tomatoes").title == "Tomatoes and basil" }
         wait("Tomatoes and basil"); gone("You were not finished")
-        compose.onNodeWithText("Tomatoes and basil").performClick(); wait("Saved")
+        open("Tomatoes and basil"); wait("Saved")
         tap("More actions"); compose.onNodeWithText("Earlier versions").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Version 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
         compose.onNodeWithText("Version 1", substring = true).performClick(); picture("history")

@@ -66,11 +66,11 @@ class StoreTest {
         store.keepDraft("d-1", Draft(body = "half"), DraftTarget(memo.id, 2), 0)
         val backup = BackupFile.decode(BackupFile.encode(store.backup()))
         context.deleteDatabase("other.db")
-        MemoStore(context, "other.db").use { other ->
-            assertEquals(1, other.restore(backup).added)
-            assertEquals(1, other.restore(backup).same)
-            assertEquals(backup, other.backup())
-        }
+        val other = MemoStore(context, "other.db")
+        assertEquals(1, other.restore(backup).added)
+        assertEquals(1, other.restore(backup).same)
+        assertEquals(backup, other.backup())
+        other.close()
         context.deleteDatabase("other.db")
         assertEquals(1, store.restore(backup).same)
     }
