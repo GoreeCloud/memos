@@ -85,17 +85,18 @@ class SetupTest {
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Eggs\nLemons\nOlive oil")
         wait("Make it a checklist"); picture("tip-list"); compose.onNodeWithText("Later").assertIsDisplayed()
         compose.onNodeWithContentDescription("Turn the text into a list").performClick(); gone("Make it a checklist")
-        assertTrue(Tip.Checklist in choices.tipsDone)
+        compose.waitUntil(15_000) { Tip.Checklist in choices.tipsDone }
     }
 
     @Test fun theTipForAPinLeavesWithATapOnThePin() {
         wait("Groceries")
         only(create(Draft(body = "Ask Ana about the garden key", color = Paper.Rose), "ana", now()), create(Draft("Groceries", color = Paper.Moss, items = listOf(Item("1", "Eggs", false), Item("2", "Lemons", false), Item("3", "Rice", true))), "list", "2026-12-01T10:00:00.000Z"))
         set(Choices(look = Look.Light, welcomed = true)); wait("Keep it on top"); picture("tip-pin")
-        assertTrue("a list is there already", Tip.Checklist in choices.tipsDone)
+        // A list is there already, so its tip is not needed.
+        compose.waitUntil(15_000) { Tip.Checklist in choices.tipsDone }
         compose.onNodeWithContentDescription("Pin: Ask Ana about the garden key").performClick(); gone("Keep it on top")
         compose.waitUntil(15_000) { app.store.get("ana")!!.pinned }
-        assertTrue(Tip.Pin in choices.tipsDone)
+        compose.waitUntil(15_000) { Tip.Pin in choices.tipsDone }
     }
 
     @Test fun theTipForLinksAndNoMoreTips() {

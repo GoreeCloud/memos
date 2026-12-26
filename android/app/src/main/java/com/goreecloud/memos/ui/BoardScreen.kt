@@ -250,7 +250,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     }
 
     // Somebody who already uses a feature does not need its tip.
-    LaunchedEffect(board.memos, choices.tipsAgain) { if (board.ready && !choices.tipsAgain) (usedTips(board.memos) - choices.tipsDone).let { used -> if (used.isNotEmpty()) model.choose { it.copy(tipsDone = it.tipsDone + used) } } }
+    LaunchedEffect(board.memos, choices.tipsAgain, choices.tipsDone) { if (board.ready && !choices.tipsAgain) (usedTips(board.memos) - choices.tipsDone).let { used -> if (used.isNotEmpty()) model.choose { it.copy(tipsDone = it.tipsDone + used) } } }
 
     menu?.let { id -> board.byId[id]?.let { memo -> MemoMenu(memo, model, board, onSelect = { selection = listOf(id) }, onClose = { menu = null }) } ?: run { menu = null } }
 }
