@@ -41,8 +41,6 @@ import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -59,7 +57,6 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
@@ -226,11 +223,7 @@ private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: P
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (searching) RoundButton(Symbols.ArrowLeft, "Leave the search", onLeave) else Box(Modifier.size(48.dp).clip(CircleShape).clickable { focus.requestFocus() }.semantics { contentDescription = hint }, contentAlignment = Alignment.Center) { Symbol(Symbols.Search, 22, colors.soft) }
-        BasicTextField(
-            query, onQuery, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) onStart() }.semantics { contentDescription = hint },
-            textStyle = Type.tile.copy(fontSize = Type.row.fontSize, color = colors.text), singleLine = true, cursorBrush = SolidColor(colors.mark), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
-            decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) { if (query.isEmpty()) Text(hint, style = Type.tile.copy(fontSize = Type.row.fontSize), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); field() } },
-        )
+        LineField(query, onQuery, hint, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) onStart() }, ImeAction.Search)
         if (query.isNotEmpty()) RoundButton(Symbols.Close, "Clear the search", { onQuery("") }, size = 20)
         else if (!searching) RoundButton(if (dark) Symbols.Sun else Symbols.Moon, if (dark) "Use the light theme" else "Use the dark theme", onLook)
     }

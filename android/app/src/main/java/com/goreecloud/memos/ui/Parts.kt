@@ -21,23 +21,39 @@ import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
+import androidx.compose.material3.SheetValue
+import androidx.compose.material3.rememberBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.core.Paper
@@ -105,7 +121,7 @@ fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifi
 @Composable
 fun Sheet(onClose: () -> Unit, background: Color = colors.surface, content: @Composable ColumnScope.() -> Unit) {
     ModalBottomSheet(
-        onDismissRequest = onClose, sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true), containerColor = background, contentColor = colors.text,
+        onDismissRequest = onClose, sheetState = rememberBottomSheetState(SheetValue.Hidden, setOf(SheetValue.Hidden, SheetValue.Expanded)), containerColor = background, contentColor = colors.text,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
         dragHandle = { Box(Modifier.padding(top = 12.dp, bottom = 18.dp).size(38.dp, 4.5.dp).background(colors.soft.copy(alpha = .45f), CircleShape)) },
     ) { Column(Modifier.fillMaxWidth().padding(horizontal = 22.dp).padding(bottom = 14.dp), content = content) }
@@ -162,4 +178,20 @@ fun <T> Answers(options: List<T>, chosen: T, label: (T) -> String, onChoose: (T)
             if (on) Symbol(Symbols.Check, 22, colors.mark)
         }
     }
+}
+
+/** One line to type in, for searches and names. */
+@Composable
+fun LineField(value: String, onChange: (String) -> Unit, hint: String, modifier: Modifier = Modifier, action: ImeAction = ImeAction.Done, capitals: Boolean = false, onAction: () -> Unit = {}) {
+    val text = remember { TextFieldState(value) }
+    val change by rememberUpdatedState(onChange)
+    // Cleared from outside, for example after a label was added.
+    LaunchedEffect(value) { if (value != text.text.toString()) text.setTextAndPlaceCursorAtEnd(value) }
+    LaunchedEffect(text) { snapshotFlow { text.text.toString() }.collect { change(it) } }
+    BasicTextField(
+        text, modifier.semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLength(200), lineLimits = TextFieldLineLimits.SingleLine,
+        textStyle = Type.row.copy(color = colors.text, fontWeight = FontWeight.Normal), cursorBrush = SolidColor(colors.mark),
+        keyboardOptions = KeyboardOptions(if (capitals) KeyboardCapitalization.Sentences else KeyboardCapitalization.None, imeAction = action), onKeyboardAction = { onAction() },
+        decorator = { field -> Box(contentAlignment = Alignment.CenterStart) { if (text.text.isEmpty()) Text(hint, style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); field() } },
+    )
 }

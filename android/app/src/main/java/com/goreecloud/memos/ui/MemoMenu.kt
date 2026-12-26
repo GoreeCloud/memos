@@ -22,9 +22,6 @@ import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
-import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -35,16 +32,12 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
-import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.input.ImeAction
-import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
@@ -131,11 +124,7 @@ fun LabelSheet(start: List<String>, board: Board, onChange: (List<String>) -> Un
     Sheet(onClose) {
         Text("Labels", Modifier.padding(bottom = 12.dp).semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
         Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(colors.tonal, CircleShape).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            BasicTextField(
-                typed, { typed = it.take(100) }, Modifier.weight(1f).semantics { contentDescription = "New label" }, textStyle = Type.row.copy(color = colors.text, fontWeight = FontWeight.Normal), singleLine = true, cursorBrush = SolidColor(colors.mark),
-                keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences, imeAction = ImeAction.Done), keyboardActions = KeyboardActions(onDone = { add() }),
-                decorationBox = { field -> Box { if (typed.isEmpty()) Text("New label", style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft); field() } },
-            )
+            LineField(typed, { typed = it }, "New label", Modifier.weight(1f), capitals = true, onAction = ::add)
             RoundButton(Symbols.Plus, "Add this label", ::add, enabled = name.isNotEmpty())
         }
         LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 380.dp)) {

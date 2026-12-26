@@ -22,8 +22,11 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.BasicSecureTextField
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.maxLength
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -43,7 +46,6 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardType
-import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
 import com.goreecloud.memos.BuildConfig
@@ -143,13 +145,61 @@ private fun BackupPage(model: MemosModel, board: Board) {
 @Composable
 private fun Passphrase(title: String, help: String, button: String, twice: Boolean, onClose: () -> Unit, onReady: (String) -> Unit) = Sheet(onClose) {
     // Not saved with the state of the screen, so it never reaches the disk.
+    val one = remember { TextFieldState() }
+    val two = remember { TextFieldState() }
+    val first = one.text.toString()
+    val second = two.text.toString()
+    val good = SealedBackup.isGood(first) && (!twice || first == second)
+    Text(title, Modifier.semantics { heading() }, style = Type.row)
+    Text(text, Modifier.padding(top = 4.dp), style = Type.help, color = colors.soft)
+}
+
+@Composable
+private fun BackupPage(model: MemosModel, board: Board) {
+    var secret by remember { mutableStateOf<String?>(null) }
+    var protect by rememberSaveable { mutableStateOf(false) }
+    var ask by rememberSaveable { mutableStateOf(false) }
+    var sealed by remember { mutableStateOf<android.net.Uri?>(null) }
+    var result by remember { mutableStateOf<RestorePlan?>(null) }
+    val save = rememberLauncherForActivityResult(ActivityResultContracts.CreateDocument("application/octet-stream")) { to -> if (to != null) model.saveBackup(to, secret); secret = null }
+    val open = rememberLauncherForActivityResult(ActivityResultContracts.OpenDocument()) { from -> if (from != null) model.readBackup(from, locked = { sealed = from }) { result = it } }
+    fun name(end: String) = "memos-${LocalDate.now()}.$end"
+
+    Text("The file holds all memos, their earlier versions and unfinished text. The web app reads it, and this app reads files from the web app.", Modifier.padding(bottom = 6.dp), style = Type.help, color = colors.soft)
+    SwitchRow("Protect it with a passphrase", "Without the passphrase, nobody can read the file. Nobody can bring the passphrase back either.", protect) { protect = it }
+    Row(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.CenterVertically) {
+        YellowButton("Save a backup", { if (protect) ask = true else save.launch(name("json")) }, enabled = board.memos.isNotEmpty() || board.drafts.isNotEmpty(), height = 48)
+        QuietButton("Restore a file", { open.launch(arrayOf("*/*")) })
+    }
+    Text("Restoring adds what is missing and brings older memos up to date. When a memo changed in both places, you get both.", Modifier.padding(top = 14.dp), style = Type.help, color = colors.soft)
+
+    if (ask) Passphrase("Choose a passphrase", "At least ${SealedBackup.SHORTEST} characters. Four or five words that do not belong together are strong and easy to remember.", "Save the backup", twice = true, { ask = false }) { secret = it; ask = false; save.launch(name("gcmemo")) }
+    sealed?.let { from -> Passphrase("This backup is protected", "Type the passphrase that it was saved with.", "Open it", twice = false, { sealed = null }) { typed -> sealed = null; model.readBackup(from, typed) { result = it } } }
+    result?.let { plan ->
+        Sheet({ result = null }) {
+            Text(if (plan.changesAnything) "Your backup is restored" else "Everything was here already", Modifier.semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
+            Column(Modifier.padding(vertical = 10.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                if (plan.added > 0) Text("${count(plan.added)} added", style = Type.row)
+                if (plan.updated > 0) Text("${count(plan.updated)} brought up to date", style = Type.row)
+                if (plan.copies > 0) Text("${count(plan.copies)} had changed in both places, so you have both now", style = Type.row)
+                if (plan.drafts.isNotEmpty()) Text("${plan.drafts.size} unfinished", style = Type.row)
+                if (plan.same > 0) Text("${count(plan.same)} were the same or newer here", style = Type.help, color = colors.soft)
+            }
+            YellowButton("Done", { result = null }, Modifier.align(Alignment.End))
+        }
+    }
+}
+
+@Composable
+private fun Passphrase(title: String, help: String, button: String, twice: Boolean, onClose: () -> Unit, onReady: (String) -> Unit) = Sheet(onClose) {
+    // Not saved with the state of the screen, so it never reaches the disk.
     var first by remember { mutableStateOf("") }
     var second by remember { mutableStateOf("") }
     val good = SealedBackup.isGood(first) && (!twice || first == second)
     Text(title, Modifier.semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
     Text(help, Modifier.padding(top = 4.dp, bottom = 12.dp), style = Type.help, color = colors.soft)
-    Secret(first, "Passphrase", !twice) { first = it }
-    if (twice) Secret(second, "The same again", true) { second = it }
+    Secret(one, "Passphrase", !twice)
+    if (twice) Secret(two, "The same again", true)
     Text(if (twice && SealedBackup.isGood(first) && second.isNotEmpty() && first != second) "They are not the same yet." else " ", Modifier.padding(start = 6.dp), style = Type.small, color = colors.danger)
     Row(Modifier.fillMaxWidth().padding(top = 6.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         QuietButton("Cancel", onClose)
@@ -158,10 +208,10 @@ private fun Passphrase(title: String, help: String, button: String, twice: Boole
 }
 
 @Composable
-private fun Secret(value: String, hint: String, last: Boolean, onChange: (String) -> Unit) = BasicTextField(
-    value, { onChange(it.take(1024)) }, Modifier.padding(bottom = 8.dp).fillMaxWidth().semantics { contentDescription = hint }, textStyle = Type.row.copy(color = colors.text), singleLine = true, cursorBrush = SolidColor(colors.mark), visualTransformation = PasswordVisualTransformation(),
+private fun Secret(text: TextFieldState, hint: String, last: Boolean) = BasicSecureTextField(
+    text, Modifier.padding(bottom = 8.dp).fillMaxWidth().semantics { contentDescription = hint }, inputTransformation = InputTransformation.maxLength(1024), textStyle = Type.row.copy(color = colors.text), cursorBrush = SolidColor(colors.mark),
     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Password, imeAction = if (last) ImeAction.Done else ImeAction.Next),
-    decorationBox = { field -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(colors.tonal, RoundedCornerShape(27.dp)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) { if (value.isEmpty()) Text(hint, style = Type.row, color = colors.soft); field() } },
+    decorator = { field -> Box(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(colors.tonal, RoundedCornerShape(27.dp)).padding(horizontal = 20.dp), contentAlignment = Alignment.CenterStart) { if (text.text.isEmpty()) Text(hint, style = Type.row, color = colors.soft); field() } },
 )
 
 @Composable

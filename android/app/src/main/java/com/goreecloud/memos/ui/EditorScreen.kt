@@ -32,8 +32,10 @@ import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.text.input.InputTransformation
+import androidx.compose.foundation.text.input.TextFieldBuffer
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -74,7 +76,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
-import androidx.compose.ui.text.input.TextFieldValue
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -84,6 +85,8 @@ import com.goreecloud.memos.Board
 import com.goreecloud.memos.MemosModel
 import com.goreecloud.memos.Writing
 import com.goreecloud.memos.core.Draft
+import com.goreecloud.memos.core.MAX_BODY
+import com.goreecloud.memos.core.MAX_TITLE
 import com.goreecloud.memos.core.Memo
 import com.goreecloud.memos.core.Status
 import com.goreecloud.memos.core.matches
@@ -112,8 +115,8 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
 
     // Every place where the searched words stand: the field, and which match in that field.
     val query = state.finding.orEmpty()
-    val places = remember(query, state.title.text, state.body.text, state.items.map { it.value.text }) {
-        buildList { matches(state.title.text, query).indices.forEach { add(TITLE to it) }; matches(state.body.text, query).indices.forEach { add(BODY to it) }; for (item in state.items) matches(item.value.text, query).indices.forEach { add(item.id to it) } }
+    val places = remember(query, state.title.text, state.body.text, state.items.map { it.text.text }) {
+        buildList { matches(state.title.text.toString(), query).indices.forEach { add(TITLE to it) }; matches(state.body.text.toString(), query).indices.forEach { add(BODY to it) }; for (item in state.items) matches(item.text.text.toString(), query).indices.forEach { add(item.id to it) } }
     }
     val at = places.getOrNull(state.current.coerceIn(0, maxOf(0, places.size - 1)))
 
@@ -130,10 +133,10 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
             }
             Column(Modifier.weight(1f).verticalScroll(scroll).padding(horizontal = 24.dp).padding(top = 14.dp, bottom = 24.dp)) {
                 if (archived) Text("This memo is in the archive.", Modifier.padding(bottom = 10.dp), style = Type.help, color = colors.soft)
-                Field(state, TITLE, state.title, state::name, Type.title, "Title", query, at?.takeIf { it.first == TITLE }?.second, bold = true)
+                Field(state, TITLE, state.title, Type.title, "Title", query, at?.takeIf { it.first == TITLE }?.second, MAX_TITLE, onEnter = { state.wanted = if (state.isList) state.items.firstOrNull()?.id else BODY })
                 Spacer(Modifier.height(10.dp))
                 if (!state.isList || state.body.text.isNotEmpty()) Field(
-                    state, BODY, state.body, state::type, Type.writing, if (state.isList) "Text" else "Write something", query, at?.takeIf { it.first == BODY }?.second,
+                    state, BODY, state.body, Type.writing, if (state.isList) "Text" else "Write something", query, at?.takeIf { it.first == BODY }?.second, MAX_BODY,
                     Modifier.heightIn(min = if (state.isList) 0.dp else 140.dp),
                 )
                 if (state.isList) {
@@ -175,37 +178,50 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     }
 }
 
+/** Keeps a text within its limit. With [onEnter], the text stays one paragraph and Enter goes on elsewhere. */
+private class Limit(private val most: Int, private val onEnter: (() -> Unit)?) : InputTransformation {
+    override fun TextFieldBuffer.transformInput() {
+        if (onEnter != null && '\n' in asCharSequence()) {
+            if (length == originalText.length + 1) { revertAllChanges(); onEnter() } else for (i in length - 1 downTo 0) if (asCharSequence()[i] == '\n') replace(i, i + 1, " ")
+        }
+        if (length > most && length > originalText.length) revertAllChanges()
+    }
+}
+
 @Composable
 private fun Field(
-    state: EditorState, id: String, value: TextFieldValue, onChange: (TextFieldValue) -> Unit, style: TextStyle, hint: String, query: String, match: Int?, modifier: Modifier = Modifier, bold: Boolean = false, struck: Boolean = false,
+    state: EditorState, id: String, text: TextFieldState, style: TextStyle, hint: String, query: String, match: Int?, most: Int, modifier: Modifier = Modifier, struck: Boolean = false, onEnter: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
     val view = remember { BringIntoViewRequester() }
-    var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
+    var layout by remember { mutableStateOf<(() -> TextLayoutResult?)?>(null) }
     val look = colors
     val here = state.cursorIn == id
-    val paint = remember(value.selection, here, query, match, look, bold) { Paint(if (here) value.selection else null, query, match, look) }
+    val paint = remember(text, here, query, match, look) { Paint(text, here, query, match, look) }
+    val enter by rememberUpdatedState(onEnter)
+    val limit = remember(most, onEnter == null) { Limit(most, if (onEnter == null) null else { -> enter?.invoke() }) }
     LaunchedEffect(state.wanted) { if (state.wanted == id) { focus.requestFocus(); state.wanted = null } }
     LaunchedEffect(match, query, layout == null) {
-        val range = match?.let { matches(value.text, query).getOrNull(it) } ?: return@LaunchedEffect
-        val lines = layout ?: return@LaunchedEffect
-        view.bringIntoView(lines.getCursorRect(paint.filter(value.annotatedString).offsetMapping.originalToTransformed(range.first).coerceAtMost(lines.layoutInput.text.length)).inflate(80f))
+        val range = match?.let { matches(text.text.toString(), query).getOrNull(it) } ?: return@LaunchedEffect
+        val lines = layout?.invoke() ?: return@LaunchedEffect
+        view.bringIntoView(lines.getCursorRect(paint.painting().shown(range.first).coerceAtMost(lines.layoutInput.text.length)).inflate(80f))
     }
     BasicTextField(
-        value, onChange, modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus).onFocusChanged { if (it.isFocused) state.cursorIn = id else if (state.cursorIn == id) state.cursorIn = null }.semantics { contentDescription = hint },
-        textStyle = style.copy(color = if (struck) look.soft else look.text, textDecoration = if (struck) TextDecoration.LineThrough else null), cursorBrush = SolidColor(look.mark), visualTransformation = paint, onTextLayout = { layout = it },
-        keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
-        decorationBox = { field -> Box { if (value.text.isEmpty()) Text(hint, style = style, color = look.soft.copy(alpha = .8f)); field() } },
+        text, modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus).onFocusChanged { if (it.isFocused) state.cursorIn = id else if (state.cursorIn == id) state.cursorIn = null }.semantics { contentDescription = hint },
+        inputTransformation = limit, outputTransformation = paint, onTextLayout = { result -> layout = result }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
+        textStyle = style.copy(color = if (struck) look.soft else look.text, textDecoration = if (struck) TextDecoration.LineThrough else null), cursorBrush = SolidColor(look.mark),
+        decorator = { field -> Box { if (text.text.isEmpty()) Text(hint, style = style, color = look.soft.copy(alpha = .8f)); field() } },
     )
 }
 
 @Composable
 private fun ItemRow(state: EditorState, item: EditItem, query: String, at: Pair<String, Int>?) = Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-    Box(Modifier.size(36.dp, 48.dp).clip(RoundedCornerShape(10.dp)).toggleable(item.done, role = Role.Checkbox) { item.done = it }.semantics { contentDescription = item.value.text.ifBlank { "Empty item" } }, contentAlignment = Alignment.CenterStart) { Tick(item.done, 22) }
+    LaunchedEffect(item) { snapshotFlow { '\n' in item.text.text }.collect { if (it) state.split(item) } }
+    Box(Modifier.size(36.dp, 48.dp).clip(RoundedCornerShape(10.dp)).toggleable(item.done, role = Role.Checkbox) { item.done = it }.semantics { contentDescription = item.text.text.toString().ifBlank { "Empty item" } }, contentAlignment = Alignment.CenterStart) { Tick(item.done, 22) }
     Field(
-        state, item.id, item.value, { state.type(item, it) }, Type.writing, "Item", query, at?.takeIf { it.first == item.id }?.second, struck = item.done,
+        state, item.id, item.text, Type.writing, "Item", query, at?.takeIf { it.first == item.id }?.second, Int.MAX_VALUE, struck = item.done,
         modifier = Modifier.weight(1f).onPreviewKeyEvent { event ->
-            if (event.key == Key.Backspace && event.type == KeyEventType.KeyDown && item.value.text.isEmpty() && state.items.size > 1) { state.remove(item); true } else false
+            if (event.key == Key.Backspace && event.type == KeyEventType.KeyDown && item.text.text.isEmpty() && state.items.size > 1) { state.remove(item); true } else false
         },
     )
     if (state.cursorIn == item.id) RoundButton(Symbols.Close, "Remove this item", { state.remove(item) }, size = 18)
@@ -254,11 +270,7 @@ private fun FindBar(state: EditorState, count: Int) {
     LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
     Row(Modifier.padding(horizontal = 14.dp, vertical = 8.dp).fillMaxWidth().heightIn(min = 54.dp).clip(CircleShape).background(colors.bar).border(2.dp, colors.mark, CircleShape).padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
         RoundButton(Symbols.Close, "Close the search", { state.finding = null }, size = 20)
-        BasicTextField(
-            query, { state.finding = it; state.current = 0 }, Modifier.weight(1f).focusRequester(focus).semantics { contentDescription = "Find in this memo" }, textStyle = Type.row.copy(color = colors.text, fontWeight = FontWeight.Normal), singleLine = true, cursorBrush = SolidColor(colors.mark),
-            keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search), keyboardActions = KeyboardActions(onSearch = { step(1) }),
-            decorationBox = { field -> Box { if (query.isEmpty()) Text("Find in this memo", style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1); field() } },
-        )
+        LineField(query, { state.finding = it; state.current = 0 }, "Find in this memo", Modifier.weight(1f).focusRequester(focus), ImeAction.Search) { step(1) }
         if (query.isNotBlank()) Text(if (count == 0) "None" else "${now + 1} of $count", Modifier.padding(horizontal = 8.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.small, color = colors.soft)
         RoundButton(Symbols.ChevronUp, "Previous", { step(-1) }, enabled = count > 1, size = 20)
         RoundButton(Symbols.ChevronDown, "Next", { step(1) }, enabled = count > 1, size = 20)
