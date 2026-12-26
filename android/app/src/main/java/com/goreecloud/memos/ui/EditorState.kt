@@ -106,8 +106,8 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     }
 
     private var focused: TextFieldValue?
-        get() = if (cursorIn == BODY) body else items.firstOrNull { it.id == field }?.value
-        set(value) { if (value != null) if (cursorIn == BODY) type(value) else items.firstOrNull { it.id == field }?.let { it.value = value } }
+        get() = if (cursorIn == BODY) body else items.firstOrNull { it.id == cursorIn }?.value
+        set(value) { if (value != null) if (cursorIn == BODY) type(value) else items.firstOrNull { it.id == cursorIn }?.let { it.value = value } }
 
     val canFormat get() = cursorIn == BODY
     val canLink get() = focused != null
