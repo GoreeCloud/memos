@@ -15,6 +15,8 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.Lifecycle
 import androidx.test.core.app.ActivityScenario
 import androidx.test.ext.junit.runners.AndroidJUnit4
@@ -81,7 +83,11 @@ class QuickTest {
 
     @Test fun aSharedPageIsSeenBeforeItIsSaved() {
         ActivityScenario.launch<QuickActivity>(share("Start tomatoes indoors", "\"Sow eight weeks before the last frost\"\n https://garden.example/tomatoes")).use {
-            wait("Garden"); compose.onNodeWithText("Garden").performClick(); compose.onNodeWithContentDescription("Moss").performClick(); picture("share")
+            wait("Garden")
+            // Nobody asked for the keyboard yet. On Android 8 it came by itself and moved the buttons away.
+            Thread.sleep(1_500)
+            it.onActivity { sheet -> assertTrue("no keyboard", ViewCompat.getRootWindowInsets(sheet.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true) }
+            compose.onNodeWithText("Garden").performClick(); compose.onNodeWithContentDescription("Moss").performClick(); picture("share")
             assertEquals(11, app.store.all().size)
             compose.onNodeWithText("Save").performClick(); until { app.store.all().size == 12 }
         }

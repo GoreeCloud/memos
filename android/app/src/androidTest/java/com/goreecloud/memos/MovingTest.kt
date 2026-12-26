@@ -78,6 +78,7 @@ class MovingTest {
         compose.onNodeWithText("Done").performClick(); until("the board") { model.landing.value != null && there("Pinned") }
         // The page has faded after 0.14 seconds, and the bar is back soon after. The memo is still moving then.
         compose.mainClock.advanceTimeBy(700); checkNotNull(model.landing.value)
+        until("the bar") { runCatching { compose.onNodeWithContentDescription("New memo").assertIsDisplayed() }.isSuccess }
         compose.onNodeWithContentDescription("New memo").performClick(); until("the next memo") { model.writing.value != null }
         repeat(10) { compose.mainClock.advanceTimeByFrame() }
         until("nothing left of the first one") { model.landing.value == null }
