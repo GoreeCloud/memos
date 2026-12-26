@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
@@ -32,6 +31,8 @@ import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.toggleableState
+import androidx.compose.ui.state.ToggleableState
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
@@ -95,7 +96,11 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
                     val words = plainNames(item.text, actions.titleOf)
                     Row(
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
-                            .then(if (active && !selecting) Modifier.toggleable(item.done, role = Role.Checkbox) { actions.tick(memo, item.id) } else Modifier)
+                            // Holding works on the whole memo, also on a line of its list.
+                            .then(
+                                if (active && !selecting) Modifier.combinedClickable(role = Role.Checkbox, onLongClickLabel = "More actions", onLongClick = { actions.menu(memo) }) { actions.tick(memo, item.id) }
+                                    .semantics { toggleableState = ToggleableState(item.done) } else Modifier,
+                            )
                             .padding(vertical = 4.5.dp),
                     ) {
                         Tick(item.done, 19)

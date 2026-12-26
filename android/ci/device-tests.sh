@@ -5,6 +5,8 @@ cd "$(dirname "$0")/.."
 serial="${ANDROID_SERIAL:-emulator-5554}"
 [[ "$serial" == emulator-* ]] && [ "$(adb -s "$serial" shell getprop ro.kernel.qemu | tr -d '\r')" = 1 ] || { echo "Only an emulator may run these tests." >&2; exit 2; }
 export ANDROID_SERIAL="$serial"
+# A slow emulator complains about its own system. Its message would cover the app.
+adb shell settings put global hide_error_dialogs 1
 for scale in window_animation_scale transition_animation_scale animator_duration_scale; do adb shell settings put global "$scale" 0; done
 "${GRADLE:-gradle}" :app:assembleDebug :app:assembleDebugAndroidTest --console=plain
 adb install -r -t app/build/outputs/apk/debug/app-debug.apk

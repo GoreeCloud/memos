@@ -83,6 +83,12 @@ class BoardTest {
     private fun until(what: () -> Boolean) = compose.waitUntil(10_000, what)
     private fun back() { compose.waitForIdle(); compose.runOnUiThread { compose.activity.onBackPressedDispatcher.onBackPressed() }; compose.waitForIdle() }
 
+    /** A sheet is a window of its own, so it needs the back action of the phone. */
+    private fun closeSheet() {
+        InstrumentationRegistry.getInstrumentation().uiAutomation.performGlobalAction(android.accessibilityservice.AccessibilityService.GLOBAL_ACTION_BACK)
+        compose.waitUntil(10_000) { compose.onAllNodes(androidx.compose.ui.test.isRoot()).fetchSemanticsNodes().size == 1 }
+    }
+
     /** Taps the title of a memo, not a link or a tick in the middle of it. */
     private fun open(memo: String) = compose.onNodeWithText(memo).performTouchInput { click(Offset(30f, 45f)) }
 
@@ -151,7 +157,7 @@ class BoardTest {
         val trip = app.store.all().single { it.title == "Trip" }
         assertEquals("Take what is in [[memo:packing]]", trip.body)
         open("Trip"); wait("Saved")
-        tap("Bold"); tap("Color"); tap("Rose"); picture("color"); back()
+        tap("Bold"); tap("Color"); tap("Rose"); picture("color"); closeSheet()
         compose.onNodeWithText("Done").performClick(); until { stored(trip.id).color == Paper.Rose }
     }
 
