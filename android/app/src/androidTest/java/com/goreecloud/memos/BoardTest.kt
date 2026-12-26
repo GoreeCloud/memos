@@ -165,7 +165,7 @@ class BoardTest {
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
         compose.onNodeWithText("Search memos").performClick()
         compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
-        open("Cabin weekend"); wait("Done")
+        open("Cabin weekend"); wait("1 of 1")
         // The word was looked for in the memo as well. The first step back ends that.
         back(); wait("Saved"); tap("Save and go back")
         wait("1 memo found"); compose.onAllNodesWithText("Groceries").assertCountEquals(0)
