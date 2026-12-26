@@ -37,7 +37,8 @@ const results={},add=(name,ms)=>(results[name]??=[]).push(ms);
 // Times in the page itself: from the action until the wanted state has been painted.
 await page.addInitScript(()=>{window.timed=async(act,ready)=>{const start=performance.now();await act();while(!ready())await new Promise(requestAnimationFrame);await new Promise(done=>requestAnimationFrame(()=>setTimeout(done)));return performance.now()-start;};
  window.type=(input,value)=>{Object.getOwnPropertyDescriptor(Object.getPrototypeOf(input),'value').set.call(input,value);input.dispatchEvent(new Event('input',{bubbles:true}));};});
-for(let i=0;i<5;i++){const start=Date.now();await page.goto(origin+'?'+i);await page.locator('.tile').first().waitFor();add('open the board',Date.now()-start);}
+// The first opening after so many memos came in does not know yet which ones to show first. The counts in the menu come with the last memo.
+for(let i=0;i<6;i++){const start=Date.now(),once=i?'':', first time';await page.goto(origin+'?'+i);await page.locator('.tile').first().waitFor();add('open the board'+once,Date.now()-start);await page.locator('.rail small').first().waitFor();add('whole board there'+once,Date.now()-start);}
 await page.waitForTimeout(500);
 const terms=['forest','kettle meadow','memo 4','zipper','no such words','garden harbor','e','ribbon','group 7','memo 1234'];
 for(let i=0;i<samples;i++)add('search',await page.evaluate(async term=>{

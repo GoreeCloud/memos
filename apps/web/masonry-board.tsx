@@ -71,7 +71,9 @@ export function MasonryBoard({memos,label,minTile,layoutKey,estimate,render}:Pro
   const schedule=()=>{frame||=requestAnimationFrame(update);};
   update();
   window.addEventListener('scroll',schedule,{passive:true});window.addEventListener('resize',schedule);
-  return ()=>{cancelAnimationFrame(frame);window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
+  // Pinned memos, a message or labels above this board can change its place without a scroll.
+  const above=new ResizeObserver(schedule);above.observe(board.current!.closest('main')??document.body);
+  return ()=>{cancelAnimationFrame(frame);above.disconnect();window.removeEventListener('scroll',schedule);window.removeEventListener('resize',schedule);};
  },[layout.height>0]);
 
  return <div ref={board} className="board" role="list" aria-label={label} data-settled={settled} style={{height:layout.height}}>

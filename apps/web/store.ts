@@ -3,10 +3,12 @@ import {applyBulk,validateSelection,type BulkAction,type MemoSelection} from '..
 import {makeCheckpoint,nextAutomaticCheckpoint,MAX_DRAFTS,type CaptureCheckpoint,type DraftTarget} from '../../core/capture.ts';
 import {changeLabels,relabel,undoLabels,type LabelUndo} from '../../core/labels.ts';
 import type {MemoChanges} from '../../core/collection.ts';
+import {referenceIds} from '../../core/links.ts';
 import {decryptRecoverySet} from '../../core/encrypted-set.ts';
 import {verifyRecoverySet,type RecoveryFile} from '../../core/recovery-set.ts';
 import {createPartitionWriter,type RecoveryPart} from '../../core/partition.ts';
 import {createRecoveryWriter,parseRecoveryBundle,recoveryPatch,type RecoveryBundle} from '../../core/recovery.ts';
+const PART=2_000;
 export const CHANGED='goreecloud-memos-changed';
 export function createMemoStore(name='goreecloud-memos-development'){
  // What was written since the app last asked. Nothing has to be read again to show it.
@@ -41,8 +43,24 @@ export function createMemoStore(name='goreecloud-memos-development'){
   });
   opened=attempt;return attempt;
  }
+ // Read in parts, so that a draft is kept and the page answers while a large board is read. One transaction sees one state.
  async function all():Promise<Memo[]>{
-  const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('memos','readonly');const req=tx.objectStore('memos').getAll();tx.oncomplete=()=>resolve(req.result as Memo[]);tx.onabort=()=>reject(tx.error||Error('Read aborted'));});
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction('memos','readonly'),store=tx.objectStore('memos'),memos:Memo[]=[];
+   const next=(after?:string)=>{const req=store.getAll(after===undefined?undefined:IDBKeyRange.lowerBound(after,true),PART);req.onsuccess=()=>{const part=req.result as Memo[];for(const memo of part)memos.push(memo);if(part.length===PART)next(part[PART-1].id);};};
+   tx.oncomplete=()=>resolve(memos);tx.onabort=()=>reject(tx.error||Error('Read aborted'));next();
+  });
+ }
+ // A few memos by their ids, and the memos they link to, so that links have names from the start.
+ async function some(ids:readonly string[]):Promise<{memos:Memo[];linked:Memo[]}>{
+  const db=await database();return new Promise((resolve,reject)=>{
+   const tx=db.transaction('memos','readonly'),store=tx.objectStore('memos'),memos:Memo[]=[],linked:Memo[]=[],asked=new Set(ids);
+   for(const id of asked){const req=store.get(id);req.onsuccess=()=>{
+    const memo=req.result as Memo|undefined;if(!memo)return;memos.push(memo);
+    if(memo.body.includes('[[memo:'))for(const to of referenceIds(memo.body))if(!asked.has(to)){asked.add(to);const link=store.get(to);link.onsuccess=()=>{if(link.result)linked.push(link.result as Memo);};}
+   };}
+   tx.oncomplete=()=>resolve({memos,linked});tx.onabort=()=>reject(tx.error||Error('Read aborted'));
+  });
  }
  async function history(id:string):Promise<Memo[]>{
   const db=await database();return new Promise((resolve,reject)=>{const tx=db.transaction('history','readonly');const req=tx.objectStore('history').index('memo').getAll(id);tx.oncomplete=()=>resolve((req.result as Memo[]).sort((a,b)=>b.revision-a.revision));tx.onabort=()=>reject(tx.error||Error('Read aborted'));});
@@ -303,7 +321,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
   });
  }
  async function close(){if(opened){const db=await opened;db.close();opened=undefined;}}
- return {all,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
+ return {all,some,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft,close};
 }
 const instance=createMemoStore();
-export const {all,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;
+export const {all,some,takeChanges,history,add,update,restoreRevision,restoreBackup,restoreRecoverySet,restoreEncryptedSet,exportBackup,exportSelectedBackup,exportDraftBackup,exportPartitionedBackup,bulkUpdate,changeLabel,restoreLabels,purge,listDrafts,saveDraft,saveAutomaticDraft,commitCapture,removeDraft}=instance;

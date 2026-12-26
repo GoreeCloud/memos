@@ -18,7 +18,7 @@ const meanings:[string,string][]=[
  ['Memos pinned','Times a memo was pinned, one by one or several at once.'],
  ['Links added','Links to another memo that were saved.'],
  ['Exports and backups','Exports and backups that were made. The numbers are not part of them.'],
- ['Opening','From opening the page until your memos are ready.'],
+ ['Opening','From opening the page until your first memos are there.'],
  ['Saving','From saving or changing a memo until the board shows it.'],
  ['Searching','From the last letter until the matches are there.'],
  ['Problems','Times a save, an opening, an export or something else failed. Only the kind is kept.'],

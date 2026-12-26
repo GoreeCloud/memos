@@ -4,7 +4,7 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 
 | Capability | What works | Checked by |
 | --- | --- | --- |
-| Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
+| Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen. The newest memos show before the rest has been read | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
 | Offline | Opens and saves without a connection after one visit. New versions wait for the person, damaged ones are refused | `e2e/offline.e2e.mjs`, with the server switched off |
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
 | Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, six colors | Browser tests |
@@ -36,5 +36,6 @@ Version 0.1.0, development. Web only. Nothing is released or deployed.
 - Exports are not encrypted, and the export window says so.
 - On an iPhone the link list should stay above the keyboard. That has not been tried on a real one.
 - Offline opening needs HTTPS and a host that does not alter the files. It has been tested in Chrome only.
-- **Speed,** measured on December 25, 2026 with `e2e/speed.mjs`, 50,000 made-up memos and 40 samples in Chrome 159 on two cores of a 2.1 GHz Xeon, until the change is on the screen, 95th percentile: save 50 ms, search 65 ms. The targets are 100 and 200 ms. With the processor slowed four times, which misses the targets: save 161 ms, search 208 ms. With 5,000 memos, slowed four times: save 89 ms, search 83 ms. No real phone has been measured.
-- **Opening 50,000 memos takes about 2.4 seconds.** Nearly all of it is the browser reading its database. 5,000 memos open in about 1.1 seconds on the slowed processor.
+- **Speed,** measured on December 25, 2026 with `e2e/speed.mjs` in Chrome 159, until the change is on the screen, 95th percentile. The targets are 100 ms for a save and 200 ms for a search. With 50,000 made-up memos a save took 50 ms and a search 65 ms on one computer. On another one (two cores of a 2.8 GHz Xeon) the same version took 67 to 70 ms and about 300 ms, so **the search target is not met everywhere.** With the processor slowed four times both targets are missed. No real phone has been measured.
+- **Opening shows the newest memos first.** With 50,000 memos the first screen comes after about 0.2 seconds and the whole board after about 3. Before, nothing showed for those 3 seconds. With 5,000 memos on a processor slowed four times it is 0.7 to 0.9 seconds and about 1.3. Until everything is there, counts stay hidden, and search, the archive and the trash wait.
+- The very first opening after an import or a restore in a new browser, or after the browser lost its settings, waits for the whole board as before.
