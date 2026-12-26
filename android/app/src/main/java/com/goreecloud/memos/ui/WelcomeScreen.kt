@@ -254,29 +254,29 @@ private fun BoardScene(step: Int, columns: Columns) {
 
 @Composable
 private fun HomeScene() = Box(Modifier.fillMaxSize().clipToBounds().background(Brush.verticalGradient(if (colors.dark) listOf(Color(0xFF10182B), Color(0xFF2A2F52), Color(0xFF554064)) else listOf(Color(0xFF9FD0EA), Color(0xFFD3E6E6), Color(0xFFFBE3BD))))) {
-    Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().widthIn(max = 460.dp).padding(horizontal = 24.dp).padding(top = 34.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
+    Column(Modifier.align(Alignment.TopCenter).statusBarsPadding().widthIn(max = 460.dp).padding(horizontal = 24.dp).padding(top = 18.dp).wrapContentHeight(Alignment.Top, unbounded = true)) {
         Row(Modifier.fillMaxWidth().height(72.dp).background(colors.brand, CircleShape).padding(start = 22.dp, end = 9.dp), verticalAlignment = Alignment.CenterVertically) {
             Symbol(Symbols.Edit, 23, colors.onBrand)
             Text("Write a memo", Modifier.weight(1f).padding(start = 12.dp), style = Type.row.copy(fontSize = 17.5.sp, fontWeight = FontWeight.SemiBold), color = colors.onBrand, maxLines = 1)
             Box(Modifier.size(54.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Symbol(Symbols.Checklist, 25, Color(0xFF3A2A00)) }
         }
-        Row(Modifier.padding(top = 20.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(.57f).requiredHeight(216.dp).background(colors.paper(Paper.Moss), RoundedCornerShape(28.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+        Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(.57f).requiredHeight(202.dp).background(colors.paper(Paper.Moss), RoundedCornerShape(28.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Groceries", Modifier.weight(1f), style = Type.thought, maxLines = 1)
                     Box(Modifier.size(36.dp).background(colors.shade, CircleShape), contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 21) }
                 }
                 Box(Modifier.padding(top = 9.dp, bottom = 4.dp).fillMaxWidth().height(5.dp).background(colors.shade, CircleShape)) { Box(Modifier.fillMaxWidth(.4f).height(5.dp).background(colors.mark, CircleShape)) }
-                for (name in listOf("Eggs", "Lemons", "Olive oil")) Row(Modifier.height(40.dp), verticalAlignment = Alignment.CenterVertically) { Tick(false, 21); Text(name, Modifier.padding(start = 12.dp), style = Type.row.copy(fontWeight = FontWeight.Normal), maxLines = 1) }
+                for (name in listOf("Eggs", "Lemons", "Olive oil")) Row(Modifier.height(38.dp), verticalAlignment = Alignment.CenterVertically) { Tick(false, 21); Text(name, Modifier.padding(start = 12.dp), style = Type.row.copy(fontWeight = FontWeight.Normal), maxLines = 1) }
             }
-            Column(Modifier.weight(.43f).requiredHeight(216.dp).background(colors.canvas, RoundedCornerShape(28.dp)).padding(start = 10.dp, end = 10.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(Modifier.weight(.43f).requiredHeight(202.dp).background(colors.canvas, RoundedCornerShape(28.dp)).padding(start = 10.dp, end = 10.dp, top = 12.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 Row(Modifier.padding(start = 4.dp, bottom = 3.dp), verticalAlignment = Alignment.CenterVertically) {
                     Image(painterResource(R.drawable.logo), null, Modifier.size(20.dp))
                     Spacer(Modifier.width(7.dp))
                     Text("Pinned", style = Type.section, maxLines = 1)
                 }
                 for ((paper, name) in listOf(Paper.Sky to "Cabin weekend", Paper.Sand to "Call the dentist", Paper.Iris to "Books", Paper.Rose to "Birthday"))
-                    Text(name, Modifier.fillMaxWidth().background(colors.paper(paper), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 9.dp), style = Type.small.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    Text(name, Modifier.fillMaxWidth().background(colors.paper(paper), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 8.dp), style = Type.small.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }
     }

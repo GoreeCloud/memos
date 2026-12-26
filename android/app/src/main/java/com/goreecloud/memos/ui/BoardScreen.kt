@@ -65,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -302,6 +303,8 @@ private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, on
         .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
     horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
 ) {
+    // Five places share the width. Their names grow with the letters of the phone only as far as every name still fits, as in the bars of Android itself.
+    val fit = LocalDensity.current.fontScale.let { if (it > 1.2f) 1.2f / it else 1f }
     for (one in Place.entries) {
         if (one == Place.Trash) Box(Modifier.padding(horizontal = 4.dp).size(58.dp, 54.dp).clip(RoundedCornerShape(21.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }, contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 28, colors.onBrand) }
         val on = one == place
@@ -310,7 +313,7 @@ private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, on
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Symbol(one.symbol, 23, if (on) colors.onChosen else colors.soft)
-            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f), color = if (on) colors.onChosen else colors.soft, maxLines = 1)
+            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f * fit), color = if (on) colors.onChosen else colors.soft, maxLines = 1, softWrap = false)
         }
     }
 }
