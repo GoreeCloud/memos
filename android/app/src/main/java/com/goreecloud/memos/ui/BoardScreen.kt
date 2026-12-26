@@ -1,0 +1,305 @@
+package com.goreecloud.memos.ui
+
+import androidx.activity.compose.BackHandler
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
+import androidx.compose.foundation.layout.PaddingValues
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.isImeVisible
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
+import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
+import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridItemSpan
+import androidx.compose.foundation.lazy.staggeredgrid.items
+import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.shadow
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
+import androidx.compose.ui.focus.onFocusChanged
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalFocusManager
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.input.ImeAction
+import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import com.goreecloud.memos.Board
+import com.goreecloud.memos.MemosModel
+import com.goreecloud.memos.core.KeptDraft
+import com.goreecloud.memos.core.Memo
+import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.find
+import com.goreecloud.memos.core.labelCounts
+import com.goreecloud.memos.data.Choices
+import com.goreecloud.memos.data.Columns
+import com.goreecloud.memos.data.Look
+
+enum class Place(val label: String, val symbol: ImageVector) {
+    Memos("Memos", Symbols.Memo), Archive("Archive", Symbols.Archive), Trash("Trash", Symbols.Trash), Settings("Settings", Symbols.Settings);
+
+    val status get() = when (this) { Archive -> Status.Archived; Trash -> Status.Trashed; else -> Status.Active }
+}
+
+private const val PINNED = "Pinned"
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean, place: Place, onSettings: @Composable () -> Unit, onPlace: (Place) -> Unit, notice: @Composable () -> Unit) {
+    var query by rememberSaveable(place) { mutableStateOf("") }
+    var searching by rememberSaveable(place) { mutableStateOf(false) }
+    var label by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    var selection by rememberSaveable(place) { mutableStateOf<List<String>?>(null) }
+    var menu by remember { mutableStateOf<String?>(null) }
+    val typing = WindowInsets.isImeVisible
+    val chosen = selection?.mapNotNull { board.byId[it] }?.filter { it.status == place.status }
+    val focus = LocalFocusManager.current
+
+    fun leaveSearch() { searching = false; query = ""; focus.clearFocus() }
+    BackHandler(place != Place.Memos) { onPlace(Place.Memos) }
+    BackHandler(label != null) { label = null }
+    BackHandler(searching) { leaveSearch() }
+    BackHandler(selection != null) { selection = null }
+
+    val labels = remember(board.memos) { labelCounts(board.memos) }
+    // A label that nobody uses any more would leave an empty board behind.
+    LaunchedEffect(labels, board.ready) { if (board.ready && labels.none { it.first == label }) label = null }
+
+    Box(Modifier.fillMaxSize().background(colors.canvas)) {
+        if (place == Place.Settings) onSettings() else Column(Modifier.fillMaxSize().statusBarsPadding()) {
+            if (chosen != null) SelectionBar(
+                chosen, place, onClose = { selection = null },
+                onAll = { selection = find(board.memos, query, place.status, label).map { it.id } },
+                onMove = { to -> model.move(chosen, to); selection = null },
+            ) else SearchBar(query, searching, dark, place, onQuery = { query = it }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
+            BoxWithConstraints(Modifier.weight(1f)) {
+                val width = maxWidth
+                val columns = when (choices.columns) {
+                    Columns.Compact -> maxOf(3, (width / 190.dp).toInt())
+                    Columns.Comfortable -> if (width < 560.dp) 2 else (width / 248.dp).toInt()
+                    Columns.Wide -> maxOf(1, (width / 380.dp).toInt())
+                }
+                val grid = rememberLazyStaggeredGridState()
+                LaunchedEffect(query, label) { grid.scrollToItem(0) }
+                val shown = remember(board.memos, query, place, label) { find(board.memos, query, place.status, label) }
+                val actions = remember(board, selection) {
+                    TileActions(
+                        open = { memo -> if (selection == null) model.edit(memo, query.trim()) else selection = selection!!.let { if (memo.id in it) it - memo.id else it + memo.id }.ifEmpty { null } },
+                        menu = { memo -> if (selection == null) { focus.clearFocus(); menu = memo.id } },
+                        pin = model::pin, tick = model::tick, restore = { model.move(listOf(it), Status.Active) },
+                        titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } },
+                    )
+                }
+                val tile = @Composable { memo: Memo, modifier: Modifier -> MemoTile(memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions, modifier) }
+
+                LazyVerticalStaggeredGrid(
+                    StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), grid,
+                    contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 150.dp), verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    val finding = searching && query.isBlank()
+                    if (finding && place == Place.Memos) {
+                        if (labels.isNotEmpty()) full("labels") {
+                            Column {
+                                Section("Labels")
+                                FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
+                                    for ((name, count) in labels) Chip(name, onClick = { label = name; leaveSearch() }, count = count)
+                                }
+                            }
+                        }
+                    } else if (choices.labelRow && place == Place.Memos && labels.isNotEmpty() && !searching) full("row") {
+                        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                            Chip("All", label == null, { label = null })
+                            for ((name) in labels) Chip(name, label == name, { label = name })
+                        }
+                    }
+                    if (!searching) full("title") {
+                        Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                            Text(label ?: place.label, Modifier.weight(1f).padding(start = 2.dp).semantics { heading() }, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
+                            if (label != null && !choices.labelRow) QuietButton("Show all", { label = null }, color = colors.mark)
+                            if (place == Place.Trash && shown.isNotEmpty()) EmptyTrash(shown) { model.deleteForGood(shown) }
+                        }
+                    }
+                    if (!board.ready) return@LazyVerticalStaggeredGrid
+                    if (board.broken) {
+                        full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again", model::read) }
+                        return@LazyVerticalStaggeredGrid
+                    }
+                    if (place == Place.Memos && !searching && label == null) items(board.drafts, key = { "draft-" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { Unfinished(it, model) }
+                    val pinned = if (place == Place.Memos) shown.takeWhile { it.pinned } else emptyList()
+                    val rest = shown.subList(pinned.size, shown.size)
+                    if (searching && shown.isNotEmpty()) full("found") { Section(if (query.isBlank()) "Memos" else if (shown.size == 1) "1 memo found" else "${shown.size} memos found") }
+                    else if (pinned.isNotEmpty()) full("pinned") {
+                        Row(
+                            Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(role = Role.Button) { model.choose { it.copy(pinsFolded = !it.pinsFolded) } }.semantics { stateDescription = if (choices.pinsFolded) "Closed" else "Open" },
+                            verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            Text(PINNED, Modifier.padding(start = 2.dp), style = Type.section, color = colors.soft)
+                            Text("${pinned.size}", style = Type.section.copy(fontWeight = FontWeight.Medium), color = colors.soft)
+                            Symbol(if (choices.pinsFolded) Symbols.ChevronRight else Symbols.ChevronDown, 16, colors.soft)
+                        }
+                    }
+                    if (searching || !choices.pinsFolded) items(pinned, key = { it.id }, contentType = { "memo" }) { tile(it, Modifier.animateItem()) }
+                    if (pinned.isNotEmpty() && rest.isNotEmpty() && !searching) full("rest") { Section("Everything else") }
+                    items(rest, key = { it.id }, contentType = { "memo" }) { tile(it, Modifier.animateItem()) }
+                    if (shown.isEmpty()) full("empty") {
+                        when {
+                            query.isNotBlank() -> Empty("Nothing matches", "Try fewer letters. The search looks in titles, text, lists and labels${if (place == Place.Memos) ", not in the archive or the trash" else ""}.")
+                            place == Place.Archive -> Empty("The archive is empty", "Memos that you want to keep but not see every day go here.")
+                            place == Place.Trash -> Empty("The trash is empty", "Deleted memos wait here until you delete them for good.")
+                            else -> Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo") { model.write() }
+                        }
+                    }
+                }
+            }
+        }
+        // The bar leaves while somebody types, so it never covers a memo.
+        AnimatedVisibility(!typing && selection == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+            BottomBar(place, onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); label = null } else onPlace(it) }, onNew = { model.write(label = label) })
+        }
+        Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp)) { notice() }
+    }
+
+    menu?.let { id -> board.byId[id]?.let { memo -> MemoMenu(memo, model, board, onSelect = { selection = listOf(id) }, onClose = { menu = null }) } ?: run { menu = null } }
+}
+
+private fun LazyStaggeredGridScope.full(key: String, content: @Composable () -> Unit) = item(key, contentType = key, span = StaggeredGridItemSpan.FullLine) { content() }
+
+@Composable
+private fun Section(text: String) = Text(text, Modifier.padding(start = 2.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }, style = Type.section, color = colors.soft)
+
+@Composable
+private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: Place, onQuery: (String) -> Unit, onStart: () -> Unit, onLeave: () -> Unit, onLook: () -> Unit) {
+    val focus = remember { FocusRequester() }
+    val hint = "Search " + place.label.lowercase()
+    Row(
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).fillMaxWidth().heightIn(min = 56.dp)
+            .shadow(if (dark) 0.dp else 4.dp, CircleShape, ambientColor = Color(0x4023200F), spotColor = Color(0x4023200F)).clip(CircleShape).background(colors.surface)
+            .then(if (searching) Modifier.border(2.dp, colors.mark, CircleShape) else Modifier).padding(horizontal = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        if (searching) RoundButton(Symbols.ArrowLeft, "Leave the search", onLeave) else Box(Modifier.size(48.dp).clip(CircleShape).clickable { focus.requestFocus() }.semantics { contentDescription = hint }, contentAlignment = Alignment.Center) { Symbol(Symbols.Search, 22, colors.soft) }
+        BasicTextField(
+            query, onQuery, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus).onFocusChanged { if (it.isFocused) onStart() }.semantics { contentDescription = hint },
+            textStyle = Type.tile.copy(fontSize = Type.row.fontSize, color = colors.text), singleLine = true, cursorBrush = SolidColor(colors.mark), keyboardOptions = KeyboardOptions(imeAction = ImeAction.Search),
+            decorationBox = { field -> Box(contentAlignment = Alignment.CenterStart) { if (query.isEmpty()) Text(hint, style = Type.tile.copy(fontSize = Type.row.fontSize), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); field() } },
+        )
+        if (query.isNotEmpty()) RoundButton(Symbols.Close, "Clear the search", { onQuery("") }, size = 20)
+        else if (!searching) RoundButton(if (dark) Symbols.Sun else Symbols.Moon, if (dark) "Use the light theme" else "Use the dark theme", onLook)
+    }
+}
+
+@Composable
+private fun SelectionBar(chosen: List<Memo>, place: Place, onClose: () -> Unit, onAll: () -> Unit, onMove: (Status) -> Unit) = Row(
+    Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).fillMaxWidth().heightIn(min = 56.dp).clip(CircleShape).background(colors.chosen).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    RoundButton(Symbols.Close, "Stop selecting", onClose, tint = colors.onChosen)
+    Text("${chosen.size} selected", Modifier.weight(1f).padding(start = 4.dp), style = Type.row, color = colors.onChosen)
+    RoundButton(Symbols.Select, "Select all", onAll, tint = colors.onChosen)
+    if (place != Place.Memos) RoundButton(Symbols.Restore, "Restore", { onMove(Status.Active) }, tint = colors.onChosen)
+    if (place == Place.Memos) RoundButton(Symbols.Archive, "Archive", { onMove(Status.Archived) }, tint = colors.onChosen)
+    if (place != Place.Trash) RoundButton(Symbols.Trash, "Move to the trash", { onMove(Status.Trashed) }, tint = colors.onChosen)
+}
+
+@Composable
+private fun BottomBar(place: Place, onPlace: (Place) -> Unit, onNew: () -> Unit) = Row(
+    Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth()
+        .shadow(if (colors.dark) 0.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
+        .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
+    horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
+) {
+    for (one in Place.entries) {
+        if (one == Place.Trash) Box(Modifier.padding(horizontal = 4.dp).size(58.dp, 54.dp).clip(RoundedCornerShape(21.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }, contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 28, colors.onBrand) }
+        val on = one == place
+        Column(
+            Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (on) colors.chosen else Color.Transparent).selectable(on, role = Role.Tab) { onPlace(one) }.padding(vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Symbol(one.symbol, 23, if (on) colors.onChosen else colors.soft)
+            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f), color = if (on) colors.onChosen else colors.soft, maxLines = 1)
+        }
+    }
+}
+
+@Composable
+private fun Unfinished(kept: KeptDraft, model: MemosModel) = Row(
+    Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.chosen).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    val name = kept.draft.title.ifBlank { kept.draft.body.trim().lineSequence().first().ifEmpty { kept.draft.items.firstOrNull { it.text.isNotBlank() }?.text ?: "Untitled memo" } }
+    Column(Modifier.weight(1f)) {
+        Text("You were not finished", style = Type.section, color = colors.onChosen)
+        Text(name, style = Type.tile, color = colors.onChosen, maxLines = 1, overflow = TextOverflow.Ellipsis)
+    }
+    QuietButton("Go on", { model.resume(kept) }, color = colors.onChosen)
+    RoundButton(Symbols.Close, "Delete this draft", { model.discard(kept) }, size = 18, tint = colors.onChosen)
+}
+
+@Composable
+private fun EmptyTrash(all: List<Memo>, onEmpty: () -> Unit) {
+    var asking by rememberSaveable { mutableStateOf(false) }
+    QuietButton("Empty trash", { asking = true }, color = colors.danger)
+    if (asking) Sheet({ asking = false }) {
+        Text(if (all.size == 1) "Delete this memo for good?" else "Delete ${all.size} memos for good?", style = Type.title.copy(fontSize = Type.thought.fontSize * 1.2f))
+        Text("They and their earlier versions cannot be brought back.", Modifier.padding(top = 8.dp, bottom = 18.dp), style = Type.help, color = colors.soft)
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.End) {
+            QuietButton("Keep them", { asking = false })
+            QuietButton("Delete for good", { asking = false; onEmpty() }, color = colors.danger)
+        }
+    }
+}
+
+@Composable
+fun Empty(title: String, text: String, button: String? = null, onClick: () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = 56.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    EmptyArt()
+    Spacer(Modifier.height(18.dp))
+    Text(title, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f, lineHeight = Type.thought.lineHeight * 1.2f), textAlign = TextAlign.Center)
+    Text(text, Modifier.padding(top = 6.dp).widthIn(max = 320.dp), style = Type.help, color = colors.soft, textAlign = TextAlign.Center)
+    if (button != null) YellowButton(button, onClick, Modifier.padding(top = 20.dp), height = 48)
+}

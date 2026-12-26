@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Pins GoreeCloud UI to the exact files of its release. Other libraries come from Google and Maven Central as before. -->
+<verification-metadata xmlns="https://schema.gradle.org/dependency-verification" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="https://schema.gradle.org/dependency-verification https://schema.gradle.org/dependency-verification/dependency-verification-1.3.xsd">
+   <configuration>
+      <verify-metadata>true</verify-metadata>
+      <verify-signatures>false</verify-signatures>
+      <trusted-artifacts>
+         <trust group="^(?!com[.]goreecloud([.]|$)).*" regex="true"/>
+      </trusted-artifacts>
+   </configuration>
+   <components>
+      <component group="com.goreecloud.ui" name="gc-ui-compose" version="1.3.0">
+         <artifact name="gc-ui-compose-1.3.0.aar">
+            <sha256 value="7ce12ac34e4839c54be93565116fa5e772bcae55da8446f0fff781764ec52a04" origin="GoreeCloud UI release v1.3.0"/>
+         </artifact>
+         <artifact name="gc-ui-compose-1.3.0.module">
+            <sha256 value="076ce3eac99d36646b4757a8420930b92791fa0fe439859531502bc42745478f" origin="GoreeCloud UI release v1.3.0"/>
+         </artifact>
+         <artifact name="gc-ui-compose-1.3.0-sources.jar">
+            <sha256 value="1a78067c359e29f4541e16c93e4c70bba746231ab74db02b64e7344d55e73fd6" origin="GoreeCloud UI release v1.3.0"/>
+         </artifact>
+      </component>
+   </components>
+</verification-metadata>

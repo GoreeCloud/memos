@@ -1,0 +1,95 @@
+package com.goreecloud.memos
+
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.SystemBarStyle
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.viewModels
+import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInVertically
+import androidx.compose.animation.slideOutVertically
+import androidx.compose.animation.togetherWith
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.material3.SnackbarDuration
+import androidx.compose.material3.SnackbarHost
+import androidx.compose.material3.SnackbarHostState
+import androidx.compose.material3.SnackbarResult
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import com.goreecloud.memos.ui.BoardScreen
+import com.goreecloud.memos.ui.EditorScreen
+import com.goreecloud.memos.ui.MemosTheme
+import com.goreecloud.memos.ui.Place
+import com.goreecloud.memos.ui.QuietButton
+import com.goreecloud.memos.ui.SettingsScreen
+import com.goreecloud.memos.ui.Type
+import com.goreecloud.memos.ui.colors
+import com.goreecloud.memos.ui.isDark
+import kotlinx.coroutines.flow.collectLatest
+
+class MainActivity : ComponentActivity() {
+    private val model: MemosModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        setContent { Memos(model) }
+    }
+}
+
+@Composable
+private fun ComponentActivity.Memos(model: MemosModel) {
+    val board by model.board.collectAsState()
+    val choices by model.choices.collectAsState()
+    val writing by model.writing.collectAsState()
+    val dark = isDark(choices.look)
+    var place by rememberSaveable { mutableStateOf(Place.Memos) }
+    val told = remember { SnackbarHostState() }
+    // The clock and the battery stay readable when Memos looks different from the phone.
+    LaunchedEffect(dark) {
+        val style = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { dark }
+        enableEdgeToEdge(style, style)
+    }
+    LaunchedEffect(model) {
+        // A new message replaces the old one at once.
+        model.notices.collectLatest { notice ->
+            val result = told.showSnackbar(notice.text, if (notice.undo != null) "Undo" else null, duration = if (notice.undo != null) SnackbarDuration.Long else SnackbarDuration.Short)
+            if (result == SnackbarResult.ActionPerformed) notice.undo?.invoke()
+        }
+    }
+    MemosTheme(dark) {
+        AnimatedContent(writing, contentKey = { it?.key }, transitionSpec = { (fadeIn() + slideInVertically { it / 12 }) togetherWith (fadeOut() + slideOutVertically { it / 12 }) }, label = "page") { session ->
+            if (session != null) EditorScreen(model, session, board, choices)
+            else BoardScreen(model, board, choices, dark, place, onSettings = { SettingsScreen(model, board, choices) }, onPlace = { place = it }) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
+        }
+        if (writing != null) Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
+    }
+}
+
+@Composable
+private fun Message(text: String, action: String?, onAction: () -> Unit) = Row(
+    Modifier.padding(horizontal = 16.dp).background(if (colors.dark) colors.text else colors.onBrand.copy(red = .13f, green = .12f, blue = .06f), CircleShape).heightIn(min = 48.dp).padding(start = 20.dp, end = if (action == null) 20.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(text, Modifier.weight(1f, fill = false).padding(vertical = 10.dp), style = Type.help, color = colors.canvas)
+    if (action != null) QuietButton(action, onAction, color = if (colors.dark) colors.canvas else colors.brand)
+}

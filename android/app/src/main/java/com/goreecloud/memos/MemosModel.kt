@@ -1,0 +1,247 @@
+package com.goreecloud.memos
+
+import android.app.Application
+import android.net.Uri
+import androidx.lifecycle.AndroidViewModel
+import androidx.lifecycle.viewModelScope
+import com.goreecloud.memos.core.BackupFile
+import com.goreecloud.memos.core.BackupProblem
+import com.goreecloud.memos.core.Draft
+import com.goreecloud.memos.core.DraftTarget
+import com.goreecloud.memos.core.KeptDraft
+import com.goreecloud.memos.core.LinkNames
+import com.goreecloud.memos.core.MAX_BACKUP_BYTES
+import com.goreecloud.memos.core.Memo
+import com.goreecloud.memos.core.MemoProblem
+import com.goreecloud.memos.core.Paper
+import com.goreecloud.memos.core.RestorePlan
+import com.goreecloud.memos.core.SealedBackup
+import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.boardOrder
+import com.goreecloud.memos.core.linkName
+import com.goreecloud.memos.core.newId
+import com.goreecloud.memos.core.now
+import com.goreecloud.memos.core.revise
+import com.goreecloud.memos.data.Choices
+import com.goreecloud.memos.ui.EditorState
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.receiveAsFlow
+import kotlinx.coroutines.flow.update
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import java.io.IOException
+
+/** All memos in the order of the board. [ready] is false until they have been read. */
+data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft> = emptyList(), val ready: Boolean = false, val broken: Boolean = false) {
+    val byId: Map<String, Memo> by lazy { memos.associateBy { it.id } }
+}
+
+/** One writing session. [key] stays the same while it is open and is also the id of its draft. */
+data class Writing(val key: String, val start: Draft, val target: DraftTarget?, val pinned: Boolean = false, val asList: Boolean = false, val find: String = "", val generation: Long = 0)
+
+class Notice(val text: String, val undo: (() -> Unit)? = null)
+
+class MemosModel(app: Application) : AndroidViewModel(app) {
+    private val memos = app as MemosApp
+    private val store get() = memos.store
+    // One lane: a change begins when the one before it has ended.
+    private val lane = Dispatchers.IO.limitedParallelism(1)
+
+    private val state = MutableStateFlow(Board())
+    val board: StateFlow<Board> = state
+    val choices: StateFlow<Choices> = memos.choices.choices
+    private val open = MutableStateFlow<Writing?>(null)
+    val writing: StateFlow<Writing?> = open
+    private val told = Channel<Notice>(Channel.BUFFERED)
+    val notices = told.receiveAsFlow()
+
+    init { read() }
+
+    fun tell(text: String) { told.trySend(Notice(text)) }
+    fun choose(change: (Choices) -> Choices) = memos.choices.change(change(choices.value))
+
+    fun read() = work {
+        try {
+            val all = store.all().sortedWith(boardOrder)
+            state.value = Board(all, store.drafts(), ready = true)
+        } catch (problem: Exception) {
+            state.update { it.copy(ready = true, broken = true) }
+            if (problem is RuntimeException && problem !is android.database.SQLException) throw problem
+        }
+    }
+
+    private fun work(run: suspend CoroutineScope.() -> Unit): Job = viewModelScope.launch(lane) {
+        try {
+            run()
+        } catch (problem: MemoProblem) {
+            told.send(Notice(problem.message!!))
+            refresh()
+        } catch (problem: BackupProblem) {
+            told.send(Notice(problem.message!!))
+        } catch (_: android.database.SQLException) {
+            told.send(Notice("That could not be saved. Is there free space on the phone?"))
+            refresh()
+        }
+    }
+
+    private fun refresh() { runCatching { state.value = Board(store.all().sortedWith(boardOrder), store.drafts(), ready = true) } }
+
+    private fun show(changed: List<Memo>, removed: Set<String> = emptySet()) = state.update { board ->
+        val ids = changed.mapTo(HashSet(removed)) { it.id }
+        board.copy(memos = (board.memos.filter { it.id !in ids } + changed).sortedWith(boardOrder))
+    }
+
+    // Changes to memos on the board
+
+    private fun change(seen: List<Memo>, notice: String?, undo: ((Memo) -> Memo)? = null, how: (Memo) -> Memo) = work {
+        // Two quick taps are two changes, and the second one builds on the first.
+        val current = seen.map { state.value.byId[it.id] ?: it }
+        val before = current.associateBy { it.id }
+        val after = store.updateAll(current, how)
+        show(after)
+        if (notice != null) told.send(Notice(notice, undo?.let { back -> { change(after, null) { now -> back(before.getValue(now.id)).let { old -> revise(now, now.revision, now(), old.draft, old.pinned, old.status) } } } }))
+    }
+
+    fun pin(memo: Memo) = change(listOf(memo), if (memo.pinned) "Unpinned" else "Pinned", { it }) { revise(it, it.revision, now(), pinned = !memo.pinned) }
+    fun paint(memo: Memo, paper: Paper) = change(listOf(memo), null) { revise(it, it.revision, now(), it.draft.copy(color = paper)) }
+    fun label(memo: Memo, labels: List<String>) = change(listOf(memo), null) { revise(it, it.revision, now(), it.draft.copy(labels = labels)) }
+    fun tick(memo: Memo, item: String) = change(listOf(memo), null) { now -> revise(now, now.revision, now(), now.draft.copy(items = now.items.map { if (it.id == item) it.copy(done = !it.done) else it })) }
+
+    fun move(seen: List<Memo>, to: Status) {
+        if (seen.isEmpty()) return
+        val word = when (to) { Status.Active -> "Back on the board"; Status.Archived -> "Archived"; Status.Trashed -> "Moved to the trash" }
+        change(seen, if (seen.size == 1) word else "${seen.size} memos: ${word.replaceFirstChar { it.lowercase() }}", { it }) { revise(it, it.revision, now(), status = to) }
+    }
+
+    fun deleteForGood(seen: List<Memo>) = work {
+        store.purge(seen)
+        show(emptyList(), seen.mapTo(HashSet()) { it.id })
+        told.send(Notice(if (seen.size == 1) "Deleted for good" else "${seen.size} memos deleted for good"))
+    }
+
+    suspend fun history(id: String): List<Memo> = withContext(lane) { store.history(id) }
+
+    fun goBackTo(memo: Memo, version: Memo) = change(listOf(memo), "Earlier version restored", { it }) { revise(it, it.revision, now(), version.draft, version.pinned, version.status) }
+
+    // Writing
+
+    fun write(asList: Boolean = false, label: String? = null) { open.value = Writing(newId(), Draft(labels = listOfNotNull(label)), null, asList = asList) }
+    fun edit(memo: Memo, find: String = "") { open.value = Writing(newId(), memo.draft, DraftTarget(memo.id, memo.revision), memo.pinned, memo.items.isNotEmpty(), find) }
+
+    /** Goes on with writing that was interrupted, for example when the phone was switched off. */
+    fun resume(kept: KeptDraft) {
+        val memo = kept.target?.let { state.value.byId[it.id] }
+        // When the memo has changed since, both stay: this text becomes a memo of its own.
+        val target = kept.target?.takeIf { memo?.revision == it.revision && memo.status != Status.Trashed }
+        open.value = Writing(kept.id, kept.draft, target, memo?.pinned ?: false, kept.draft.items.isNotEmpty(), generation = if (target == kept.target) kept.generation ?: 0 else 0)
+        if (target != kept.target) work { store.dropDraft(kept.id); state.update { it.copy(drafts = store.drafts()) } }
+    }
+
+    fun discard(kept: KeptDraft) = work { store.dropDraft(kept.id); state.update { it.copy(drafts = store.drafts()) } }
+
+    /** What is in the open editor. It is kept here, so that turning the phone loses nothing. */
+    var editor: EditorState? = null
+        private set
+
+    fun editorFor(session: Writing): EditorState = editor?.takeIf { it.session == session.key } ?: EditorState(
+        session, LinkNames(titleOf = { id -> state.value.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, named = { name -> state.value.memos.filter { it.status != Status.Trashed && linkName(it.name) == name }.map { it.id } }),
+    ).also { editor = it }
+
+    private var keeping: Job? = null
+
+    /** Called after every change in the editor. What was typed is on the disk less than a second later. */
+    fun keep(session: Writing, draft: Draft, saved: (Boolean) -> Unit) {
+        keeping?.cancel()
+        keeping = viewModelScope.launch {
+            delay(600)
+            withContext(NonCancellable) { persist(session, draft); saved(true) }
+        }
+    }
+
+    /** At once, when the app goes to the background. */
+    fun keepNow(session: Writing, draft: Draft) {
+        keeping?.cancel()
+        viewModelScope.launch(NonCancellable) { persist(session, draft) }
+    }
+
+    private suspend fun persist(session: Writing, draft: Draft) = withContext(lane) {
+        val current = open.value
+        if (current?.key != session.key) return@withContext
+        try {
+            if (draft.isBlank || draft == session.start && current.generation == 0L) return@withContext
+            val kept = store.keepDraft(session.key, draft, current.target, current.generation)
+            open.update { if (it?.key == session.key) it.copy(generation = kept.generation!!) else it }
+        } catch (problem: MemoProblem) {
+            told.send(Notice(problem.message!!))
+        } catch (_: android.database.SQLException) {
+            told.send(Notice("Your text is not saved yet. Is there free space on the phone?"))
+        }
+    }
+
+    /** Saves and closes. The editor stays open when that fails, so no word is lost. */
+    fun finish(session: Writing, draft: Draft, pinned: Boolean, then: (Memo?) -> Unit = {}) {
+        keeping?.cancel()
+        work {
+            val current = open.value?.takeIf { it.key == session.key } ?: return@work
+            val clean = draft.copy(items = draft.items.filter { it.text.isNotBlank() })
+            val key = session.key.takeIf { current.generation > 0 }
+            if (clean.isBlank) {
+                // Nothing was written, or everything was removed. An existing memo then goes to the trash, where it can be found again.
+                key?.let { store.dropDraft(it) }
+                open.value = null
+                current.target?.let { target -> state.value.byId[target.id]?.let { move(listOf(it), Status.Trashed) } }
+                state.update { it.copy(drafts = store.drafts()) }
+                return@work
+            }
+            val memo = store.finish(clean, current.target, key, pinned)
+            show(listOf(memo))
+            state.update { it.copy(drafts = store.drafts()) }
+            open.value = null
+            withContext(Dispatchers.Main) { then(memo) }
+        }
+    }
+
+    // Backup
+
+    /** With a [secret] of at least 16 characters, nobody can read the file without it. */
+    fun saveBackup(to: Uri, secret: String? = null) = work {
+        val backup = store.backup()
+        val bytes = BackupFile.encode(backup).let { if (secret == null) it else SealedBackup.seal(it, secret) }
+        val resolver = getApplication<Application>().contentResolver
+        val written = try {
+            resolver.openOutputStream(to, "wt")?.use { it.write(bytes); true } ?: false
+        } catch (_: IOException) { false } catch (_: SecurityException) { false }
+        val read = if (!written) null else try { resolver.openInputStream(to)?.use { it.readBytes() } } catch (_: IOException) { null }
+        told.send(Notice(if (read?.contentEquals(bytes) == true) "Backup saved and checked: ${count(backup.memos.size)}" else "The backup was not saved. Choose another place and try again."))
+    }
+
+    /** [locked] is called when the file needs a passphrase. */
+    fun readBackup(from: Uri, secret: String? = null, locked: () -> Unit = {}, done: (RestorePlan) -> Unit) = work {
+        val bytes = try {
+            getApplication<Application>().contentResolver.openInputStream(from)?.use { input ->
+                val kept = java.io.ByteArrayOutputStream()
+                val part = ByteArray(64 * 1024)
+                while (true) {
+                    val size = input.read(part)
+                    if (size < 0) break
+                    kept.write(part, 0, size)
+                    if (kept.size() > MAX_BACKUP_BYTES + SealedBackup.OVERHEAD) break
+                }
+                kept.toByteArray()
+            }
+        } catch (_: IOException) { null } catch (_: SecurityException) { null } ?: throw BackupProblem("This file could not be read.")
+        if (SealedBackup.isSealed(bytes) && secret == null) return@work withContext(Dispatchers.Main) { locked() }
+        val plan = store.restore(BackupFile.decode(if (secret == null) bytes else SealedBackup.open(bytes, secret)))
+        refresh()
+        withContext(Dispatchers.Main) { done(plan) }
+    }
+}
+
+fun count(memos: Int) = if (memos == 1) "1 memo" else "$memos memos"
