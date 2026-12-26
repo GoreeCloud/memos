@@ -1,6 +1,8 @@
 package com.goreecloud.memos
 
 import androidx.compose.ui.MotionDurationScale
+import androidx.compose.ui.test.ComposeUiTestConfig
+import androidx.compose.ui.test.ExperimentalTestApi
 import androidx.compose.ui.test.assertIsDisplayed
 import androidx.compose.ui.test.hasContentDescription
 import androidx.compose.ui.test.hasSetTextAction
@@ -84,9 +86,10 @@ class MovingTest {
 }
 
 /** A phone that is set to remove animations. */
+@OptIn(ExperimentalTestApi::class)
 @RunWith(AndroidJUnit4::class)
 class StillTest {
-    private val compose = createAndroidComposeRule<MainActivity>(object : MotionDurationScale { override val scaleFactor = 0f })
+    private val compose = createAndroidComposeRule<MainActivity>(ComposeUiTestConfig(effectContext = object : MotionDurationScale { override val scaleFactor = 0f }))
     @get:Rule val rules: RuleChain = RuleChain.outerRule(Drawn()).around(compose)
 
     @Test fun withoutAnimationsEverythingIsThereAtOnce() {
