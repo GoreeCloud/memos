@@ -8,7 +8,7 @@ import {buildLinkIndex} from '../../core/links.ts';
 import {plainNames} from '../../core/names.ts';
 import type {TipId} from '../../core/guide.ts';
 import type {LabelUndo} from '../../core/labels.ts';
-import {applyChanges,reconcile,Tally,type MemoChanges} from '../../core/collection.ts';
+import {applyChanges,firstIds,readFirstIds,reconcile,sortMemos,Tally,type MemoChanges} from '../../core/collection.ts';
 import {runMutation} from '../../core/mutation.ts';
 import {minimumTileFor,previewLines,readPreferences,type Preferences} from '../../core/preferences.ts';
 import * as storage from './store.ts';
@@ -34,6 +34,8 @@ type Route={view:Status|'settings';label:string;page?:'analytics'};
 type Toast={text:string;undo?:()=>void;id:number};
 type Question={title:string;body:string;action:string;danger?:boolean;run:()=>void};
 const PREFERENCES='goreecloud-memos-preferences';
+// Ids only, never a title or a text.
+const FIRST='goreecloud-memos-first';
 const load=()=>{try{return readPreferences(localStorage.getItem(PREFERENCES));}catch{return readPreferences(null);}};
 const text=(error:unknown)=>error instanceof Error?error.message:String(error);
 
@@ -56,16 +58,17 @@ function estimate(memo:Memo,width:number,lines:number|null):number{
 
 export function App(){
  const [memos,setMemos]=useState<readonly Memo[]>([]),[drafts,setDrafts]=useState<CaptureCheckpoint[]>([]);
- const [phase,setPhase]=useState<'loading'|'ready'|'failed'>('loading'),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false);
+ const [phase,setPhase]=useState<'loading'|'ready'|'failed'>('loading'),[failure,setFailure]=useState(''),[busy,setBusy]=useState(false),[first,setFirst]=useState(false);
  const [route,setRoute]=useState<Route>(readRoute),[query,setQuery]=useState(''),[collapsed,setCollapsed]=useState(false);
  const [selection,setSelection]=useState<MemoSelection[]>([]),[editor,setEditor]=useState<{start:EditorStart;key:number}|null>(null),[reading,setReading]=useState<Memo|null>(null);
  const [menu,setMenu]=useState<MenuState|null>(null),[toast,setToast]=useState<Toast|null>(null),[question,setQuestion]=useState<Question|null>(null),[help,setHelp]=useState(false);
  const [naming,setNaming]=useState<string|null>(null),[exporting,setExporting]=useState<ExportScope|null>(null);
  const {newVersion}=useOffline();
  const [preferences,setPreferences]=useState<Preferences>(load),[welcome,setWelcome]=useState(()=>!preferences.welcomed);
- const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0),stale=useRef(false),shownChanges=useRef(0),began=useRef(0),due=useRef<number|null>(null),typed=useRef<number|null>(null),wasOn=useRef<Route['page']>(undefined);
+ const lock=useRef(false),queue=useRef<Promise<unknown>>(Promise.resolve()),search=useRef<HTMLInputElement>(null),latest=useRef(memos),counter=useRef(0),stale=useRef(false),reads=useRef(new Set<MemoChanges[]>()),restarts=useRef(0),began=useRef(0),due=useRef<number|null>(null),typed=useRef<number|null>(null),wasOn=useRef<Route['page']>(undefined);
  latest.current=memos;
- const ready=phase==='ready',status:Status=route.view==='settings'?'active':route.view;
+ // The first screen can be there before the whole board has been read. It is only for the plain board: a search, a label or a count needs all memos.
+ const ready=phase==='ready',usable=ready||first&&phase==='loading',status:Status=route.view==='settings'?'active':route.view;
 
  const notify=useCallback((message:string,undo?:()=>void)=>setToast({text:message,undo,id:++counter.current}),[]);
  useEffect(()=>{if(!toast)return;const id=window.setTimeout(()=>setToast(null),toast.undo?9_000:6_000);return ()=>window.clearTimeout(id);},[toast]);
@@ -94,28 +97,39 @@ export function App(){
  },[]);
  const refresh=useCallback(async()=>{stale.current=false;
   for(;;){
-   const at=shownChanges.current,rows=await storage.all();
-   // Something was saved and shown while this was reading. What was read is older, so it is read again.
-   if(at!==shownChanges.current)continue;
-   const during=storage.takeChanges();if(during)analytics.sawChanges(during.memos,byId.current);show(reconcile(latest.current,rows));
+   // What is saved while this reads is collected, because what was read may be older.
+   const since:MemoChanges[]=[],at=restarts.current;reads.current.add(since);
+   let rows:Memo[];try{rows=await storage.all();}finally{reads.current.delete(since);}
+   // A backup was restored in the meantime, so everything is read again.
+   if(at!==restarts.current)continue;
+   const during=storage.takeChanges();if(during)analytics.sawChanges(during.memos,byId.current);show(reconcile(latest.current,rows));for(const changes of since)show(null,changes);
    if(during){show(null,during);return;}
   }
  },[show]);
  // After a change only the memos it touched are shown anew. A restored backup is read in full.
  // Taking something back is not counted as using a feature.
  const settle=useCallback(async(counts=true)=>{
-  const changes=storage.takeChanges();shownChanges.current++;
-  if(!changes){await refresh();return;}
+  const changes=storage.takeChanges();
+  if(!changes){restarts.current++;await refresh();return;}
+  for(const since of reads.current)since.push(changes);
   if(counts)analytics.sawChanges(changes.memos,byId.current);
   if(changes.memos.length||changes.removed.length)due.current=began.current;
   show(null,changes);
  },[refresh,show]);
  useEffect(()=>{if(due.current!==null){analytics.timed('saving',performance.now()-due.current);due.current=null;}},[memos]);
  const refreshDrafts=useCallback(async()=>{setDrafts((await storage.listDrafts()).sort((a,b)=>compareUTC(b.createdAt,a.createdAt)));},[]);
- const start=useCallback(()=>{setPhase('loading');Promise.all([refresh(),refreshDrafts()]).then(()=>setPhase('ready'),error=>{analytics.failed('opening');setFailure(text(error));setPhase('failed');});},[refresh,refreshDrafts]);
+ // The memos at the top of the board come first, by their ids. They are read from the same place as all others.
+ const showFirst=useCallback(async()=>{
+  const ids=readFirstIds(localStorage.getItem(FIRST));if(!ids.length)return;
+  const {memos,linked}=await storage.some(ids),top=memos.filter(memo=>memo.status==='active');if(!top.length)return;
+  show(sortMemos(top));for(const memo of linked)byId.current.set(memo.id,memo);
+  setFirst(true);
+ },[show]);
+ const start=useCallback(()=>{setPhase('loading');setFirst(false);refreshDrafts().then(()=>showFirst().catch(()=>{/* the whole board follows, or says what is wrong */})).then(refresh).then(()=>setPhase('ready'),error=>{analytics.failed('opening');setFailure(text(error));setPhase('failed');});},[refresh,refreshDrafts,showFirst]);
+ useEffect(()=>{if(ready)try{const ids=JSON.stringify(firstIds(memos));if(localStorage.getItem(FIRST)!==ids)localStorage.setItem(FIRST,ids);}catch{/* the board then opens the usual way */}},[memos,ready]);
  useEffect(start,[start]);
  const timed=useRef(false);
- useEffect(()=>{if(ready&&!timed.current){timed.current=true;analytics.timed('opening',performance.now());}},[ready]);
+ useEffect(()=>{if(usable&&!timed.current){timed.current=true;analytics.timed('opening',performance.now());}},[usable]);
  useEffect(()=>{analytics.dropOldNumbers();return analytics.watchProblems();},[]);
  useEffect(()=>{
   const changed=()=>{setRoute(readRoute());setSelection([]);setMenu(null);window.scrollTo(0,0);};
@@ -252,7 +266,7 @@ export function App(){
 
  // Pasting onto the board starts a memo with what was copied.
  useEffect(()=>{
-  const blocked=()=>!!document.querySelector('dialog[open]')||route.view==='settings'||!ready;
+  const blocked=()=>!!document.querySelector('dialog[open]')||route.view==='settings'||!usable;
   const typing=(target:EventTarget|null)=>target instanceof HTMLElement&&(target.isContentEditable||(target.matches('input,textarea,select')&&!target.matches('input[type=checkbox]')));
   const paste=(event:ClipboardEvent)=>{if(blocked()||typing(event.target))return;const value=event.clipboardData?.getData('text/plain').trim();if(value){event.preventDefault();create('body',value.slice(0,100_000));}};
   const keys=(event:KeyboardEvent)=>{
@@ -276,7 +290,7 @@ export function App(){
   };
   document.addEventListener('paste',paste);document.addEventListener('keydown',keys);
   return ()=>{document.removeEventListener('paste',paste);document.removeEventListener('keydown',keys);};
- },[actions,create,menu,patch,ready,remove,route.view,selection.length,toggle]);
+ },[actions,create,menu,patch,usable,remove,route.view,selection.length,toggle]);
 
  const lines=previewLines[preferences.preview],minTile=(width:number)=>minimumTileFor(preferences.tileSize,width);
  const board=(list:readonly Memo[],label:string)=><MasonryBoard memos={list} label={label} minTile={minTile} layoutKey={preferences.tileSize+preferences.preview+preferences.tickedLast} estimate={(memo,width)=>estimate(memo,width,lines)}
@@ -286,6 +300,7 @@ export function App(){
   wasOn.current=route.page;
  },[route]);
  const heading=route.label||(route.view==='archived'?'Archive':route.view==='trashed'?'Trash':'Memos');
+ const early=!ready&&usable&&route.view==='active'&&!route.label&&!query;
  const nav:[string,string,IconName,boolean,number][]=[['','Memos','memo',route.view==='active'&&!route.label,counts.active],['archive','Archive','archive',route.view==='archived',counts.archived],['trash','Trash','trash',route.view==='trashed',counts.trashed]];
  const boardIdle=ready&&route.view==='active'&&!query&&!editor&&!menu&&!selecting&&!reading&&!question&&!help&&naming===null&&!exporting&&!welcome;
  const boardTip:TipId|null=guide.open('pin')&&counts.active>1?'pin':guide.open('search')&&counts.active>7?'search':null;
@@ -294,9 +309,9 @@ export function App(){
  return <div className="shell">
   <a className="skip" href="#board" onClick={event=>{event.preventDefault();document.getElementById('board')?.focus();}}>Skip to memos</a>
   <aside className="rail"><div className="wordmark"><strong>Memos</strong><span>GoreeCloud</span></div>
-   <button type="button" className="button primary new-memo" disabled={!ready} onClick={()=>create()}><Icon name="plus"/>New memo</button>
-   <nav aria-label="Main">{nav.map(([path,label,icon,on,count])=><a key={path} href={'#/'+path} aria-current={on?'page':undefined}><Icon name={icon}/><span>{label}</span>{count>0&&<small>{count}</small>}</a>)}</nav>
-   {counts.labels.length>0&&<nav aria-label="Labels" className="rail-labels"><h2>Labels</h2>{counts.labels.map(([label,count])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined} onContextMenu={event=>{event.preventDefault();labelMenu(label,{x:event.clientX,y:event.clientY},event.currentTarget);}}><Icon name="tag" size={18}/><span>{label}</span><small>{count}</small></a>)}</nav>}
+   <button type="button" className="button primary new-memo" disabled={!usable} onClick={()=>create()}><Icon name="plus"/>New memo</button>
+   <nav aria-label="Main">{nav.map(([path,label,icon,on,count])=><a key={path} href={'#/'+path} aria-current={on?'page':undefined}><Icon name={icon}/><span>{label}</span>{ready&&count>0&&<small>{count}</small>}</a>)}</nav>
+   {ready&&counts.labels.length>0&&<nav aria-label="Labels" className="rail-labels"><h2>Labels</h2>{counts.labels.map(([label,count])=><a key={label} href={'#/label/'+encodeURIComponent(label)} aria-current={route.label===label?'page':undefined} onContextMenu={event=>{event.preventDefault();labelMenu(label,{x:event.clientX,y:event.clientY},event.currentTarget);}}><Icon name="tag" size={18}/><span>{label}</span><small>{count}</small></a>)}</nav>}
    <nav aria-label="App" className="rail-foot"><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav></aside>
 
   <main id="board" tabIndex={-1}>
@@ -308,12 +323,13 @@ export function App(){
     {interrupted.length>0&&ready&&!editor&&<div className="banner"><Icon name="edit"/><p><strong>{interrupted.length===1?'You left a memo unfinished.':interrupted.length+' memos were left unfinished.'}</strong> <span>{(plainNames(interrupted[0].draft.title||interrupted[0].draft.body||interrupted[0].draft.items[0]?.text||'',memoTitle)).slice(0,80)}</span></p>{interrupted.length>1&&<a className="button quiet" href="#/settings">See all</a>}<button type="button" className="button" onClick={()=>resume(interrupted[0])}>Continue</button></div>}
     <div className="view-head"><div className="view-name"><h1>{heading}</h1>{route.label&&ready&&counts.has(route.label)&&<button type="button" className="icon-button" aria-haspopup="menu" aria-label={'Actions for the label '+route.label} title="Label actions" onClick={event=>{const box=event.currentTarget.getBoundingClientRect();labelMenu(route.label,{x:box.left-20,y:box.bottom+6},event.currentTarget);}}><Icon name="more"/></button>}</div>
      {route.view==='trashed'&&groups.regular.length>0&&<button type="button" className="button quiet danger" onClick={()=>remove(selectVisible(groups.regular))}>{query?'Delete these forever':groups.regular.length>MAX_BULK_MEMOS?`Delete the first ${MAX_BULK_MEMOS} forever`:'Empty trash'}</button>}
-     {route.view==='active'&&ready&&!query&&<div className="composer"><button type="button" onClick={()=>create()}>Write a memo…</button><button type="button" className="icon-button" aria-label="New checklist" title="New checklist" onClick={()=>create('items')}><Icon name="checklist"/></button></div>}</div>
+     {route.view==='active'&&(ready||early)&&!query&&<div className="composer"><button type="button" onClick={()=>create()}>Write a memo…</button><button type="button" className="icon-button" aria-label="New checklist" title="New checklist" onClick={()=>create('items')}><Icon name="checklist"/></button></div>}</div>
 
-    {phase==='loading'&&<div className="skeleton" role="status" aria-label="Opening your memos">{[150,92,210,120,176,98].map((height,i)=><i key={i} style={{height}}/>)}</div>}
+    {early&&<p className="unseen" role="status">Your newest memos are here. The rest is opening.</p>}
+    {phase==='loading'&&!early&&<div className="skeleton" role="status" aria-label="Opening your memos">{[150,92,210,120,176,98].map((height,i)=><i key={i} style={{height}}/>)}</div>}
     {phase==='failed'&&<Empty art="search" title="Your memos could not be opened" body={failure+' Nothing was deleted. Close other Memos tabs, then try again.'}><button type="button" className="button primary" onClick={start}>Try again</button></Empty>}
-    {ready&&groups.pinned.length>0&&<section aria-label="Pinned"><h2 className="group"><button type="button" aria-expanded={!collapsed} onClick={()=>{setCollapsed(!collapsed);setSelection([]);}}>Pinned<small>{groups.pinned.length}</small><Icon name="chevronDown" size={16}/></button></h2>{!collapsed&&board(groups.pinned,'Pinned memos')}</section>}
-    {ready&&groups.regular.length>0&&<section aria-label={heading}>{groups.pinned.length>0&&<h2 className="group plain">Everything else</h2>}{board(groups.regular,heading)}</section>}
+    {(ready||early)&&groups.pinned.length>0&&<section aria-label="Pinned"><h2 className="group"><button type="button" aria-expanded={!collapsed} onClick={()=>{setCollapsed(!collapsed);setSelection([]);}}>Pinned{ready&&<small>{groups.pinned.length}</small>}<Icon name="chevronDown" size={16}/></button></h2>{!collapsed&&board(groups.pinned,'Pinned memos')}</section>}
+    {(ready||early)&&groups.regular.length>0&&<section aria-label={heading}>{groups.pinned.length>0&&<h2 className="group plain">Everything else</h2>}{board(groups.regular,heading)}</section>}
     {ready&&rows.length===0&&(shownQuery?<Empty art="search" title={'Nothing matches “'+shownQuery+'”'} body={'Search looks at titles, text, checklists and labels in '+heading+'.'}><button type="button" className="button" onClick={()=>setQuery('')}>Clear search</button></Empty>:
      route.view==='archived'?<Empty art="archive" title="Nothing archived" body="Archive a memo to clear it from the board and still find it here."/>:
      route.view==='trashed'?<Empty art="trash" title="The trash is empty" body="Memos stay here until you delete them forever."/>:
@@ -322,7 +338,7 @@ export function App(){
    </>}
   </main>
 
-  <nav className="dock lens" aria-label="Main navigation">{nav.slice(0,2).map(([path,label,icon,on])=><a key={path} href={'#/'+path} aria-current={on||(path===''&&route.label)?'page':undefined}><Icon name={icon}/><span>{label}</span></a>)}<button type="button" className="dock-new" aria-label="New memo" disabled={!ready} onClick={()=>create()}><Icon name="plus" size={24}/></button><a href="#/trash" aria-current={route.view==='trashed'?'page':undefined}><Icon name="trash"/><span>Trash</span></a><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav>
+  <nav className="dock lens" aria-label="Main navigation">{nav.slice(0,2).map(([path,label,icon,on])=><a key={path} href={'#/'+path} aria-current={on||(path===''&&route.label)?'page':undefined}><Icon name={icon}/><span>{label}</span></a>)}<button type="button" className="dock-new" aria-label="New memo" disabled={!usable} onClick={()=>create()}><Icon name="plus" size={24}/></button><a href="#/trash" aria-current={route.view==='trashed'?'page':undefined}><Icon name="trash"/><span>Trash</span></a><a href="#/settings" aria-current={route.view==='settings'?'page':undefined}><Icon name="settings"/><span>Settings</span></a></nav>
 
   {selecting&&<SelectionBar count={selection.length} status={status} busy={busy} all={Math.min(MAX_BULK_MEMOS,groups.visible.length)} labels={counts.labels.map(([label])=>label)} onAll={()=>setSelection(selectVisible(groups.visible))} onClear={()=>setSelection([])} onExport={()=>{const ids=new Set(selection.map(x=>x.id));setExporting({heading:'Memos',memos:memos.filter(memo=>ids.has(memo.id))});}} onDelete={()=>remove(selection)} onBulk={bulk}
    allPinned={selection.every(({id})=>memos.find(memo=>memo.id===id)?.pinned)}/>}

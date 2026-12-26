@@ -37,6 +37,24 @@ export function reconcile(before:readonly Memo[],read:readonly Memo[]):Memo[]{
  return sortMemos(read.map(memo=>{const old=known.get(memo.id);return old&&old.revision===memo.revision&&old.updatedAt===memo.updatedAt&&old.title===memo.title&&old.body===memo.body?old:memo;}));
 }
 
+// The ids of the memos at the top of the board. They are kept to show the first screen before the rest is read.
+export const FIRST_MEMOS=120;
+export function firstIds(sorted:readonly Memo[],most=FIRST_MEMOS):string[]{
+ const ids:string[]=[];let labels=false;
+ // One memo with a label is always among them. Otherwise the row of labels on a phone would come late and push the board down.
+ for(const memo of sorted){
+  if(memo.status!=='active')continue;
+  const has=memo.labels.length>0;
+  if(ids.length<most||has&&!labels)ids.push(memo.id);
+  if(has)labels=true;if(labels&&ids.length>=most)break;
+ }
+ return ids;
+}
+// Anything that is not a short list of ids counts as nothing, and the board opens the usual way.
+export function readFirstIds(source:string|null):string[]{
+ try{const ids:unknown=JSON.parse(source??'');return Array.isArray(ids)&&ids.length<=FIRST_MEMOS+1&&ids.every(id=>typeof id==='string'&&id.length>0&&id.length<=200)?[...new Set(ids as string[])]:[];}catch{return [];}
+}
+
 // How many memos there are per place and per label, kept up to date memo by memo.
 export class Tally{
  readonly states:Record<Status,number>={active:0,archived:0,trashed:0};

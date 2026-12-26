@@ -22,6 +22,8 @@ The app runs entirely in the browser. There is no server.
 
 **Masonry is calculated, not left to CSS.** CSS columns read top to bottom and move memos between columns when a height changes. `placeTiles` puts each memo in the shortest column in reading order, then remembers that column while the list and the width stay the same. Tiles are positioned with transforms, and only those near the screen are drawn. New tiles are measured before the browser paints. If someone jumps far down a long board, heights above are estimates until they are seen, so the scroll position can shift a little.
 
+**The first screen does not wait for the whole board.** Reading 50,000 memos takes the browser seconds. So the ids of the first 120 memos on the board are kept in local storage, and one with a label, since labels take up space on a phone. Opening reads those memos and what they link to, shows them, and then reads everything in parts of 2,000 within one transaction. The ids are only a hint: missing, damaged or old ones mean the usual way of opening. Whatever is saved in the meantime is applied to the finished read.
+
 **Only rewriting a memo changes its date.** Pins, colors, labels, ticks and filing create a new revision but keep the date. Otherwise ticking an item would send the memo to the top of the board.
 
 **Every write is one transaction with a revision check.** A memo and its history row are saved together. A change based on an old revision is refused, and the editor offers to save the text as a new memo. Changes in one tab run one after another.

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {applyChanges,reconcile,sortMemos,Tally} from './collection.ts';
+import {firstIds,readFirstIds,FIRST_MEMOS,applyChanges,reconcile,sortMemos,Tally} from './collection.ts';
 import {blank,compareMemos,create,revise,searchText,visible,type Memo} from './model.ts';
 const at=(n:number)=>new Date(Date.UTC(2026,0,1)+n*60_000).toISOString();
 const note=(n:number,extra:Partial<Memo>={}):Memo=>({...create({...blank(),title:'t'+n},'m-'+n,at(n%50)),...extra});
@@ -39,4 +39,12 @@ test('search text is kept per version of a memo',()=>{
  const a=note(1,{body:'Red [[memo:m-2]]'}),b=revise(a,1,{body:'Blue'},at(60));
  assert.equal(searchText(a),searchText(a));assert.match(searchText(a),/red/);assert.doesNotMatch(searchText(a),/memo:/);assert.match(searchText(b),/blue/);
  assert.deepEqual(visible([a,b].map((m,i)=>({...m,id:'x'+i})),'blue','active').map(m=>m.id),['x1']);
+});
+test('the first screen is remembered as ids of active memos in the order of the board, and nothing else',()=>{
+ const row=(id:string,status:'active'|'archived'='active',labels:string[]=[])=>({id,status,labels}) as never;
+ assert.deepEqual(firstIds([row('a'),row('b','archived'),row('c'),row('d')],2),['a','c']);assert.deepEqual(firstIds([]),[]);
+ assert.deepEqual(firstIds([row('a'),row('b'),row('c'),row('d','archived',['x']),row('e','active',['x']),row('f','active',['x'])],2),['a','b','e'],'the row of labels would come late');
+ assert.deepEqual(firstIds([row('a','active',['x']),row('b'),row('c','active',['x'])],2),['a','b']);
+ assert.deepEqual(readFirstIds('["a","c","a"]'),['a','c']);
+ for(const bad of [null,'','{','{}','"a"','[1]','[""]','[null]',JSON.stringify(Array.from({length:FIRST_MEMOS+2},(_,i)=>'m'+i)),JSON.stringify(['x'.repeat(201)])])assert.deepEqual(readFirstIds(bad),[],String(bad).slice(0,20));
 });
