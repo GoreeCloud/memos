@@ -50,7 +50,7 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     var finding by mutableStateOf(writing.find.ifEmpty { null })
     var current by mutableStateOf(0)
 
-    init { if (isList && items.isEmpty()) addItem() }
+    init { if (isList && (items.isEmpty() || writing.adding)) addItem() }
 
     fun draft() = Draft(title.words, names.toCodes(body.words), labels, if (isList) items.map { Item(it.id, names.toCodes(it.text.words), it.done) } else emptyList(), color)
 

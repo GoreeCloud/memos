@@ -1,0 +1,44 @@
+<?xml version="1.0" encoding="utf-8"?>
+<FrameLayout
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+    <LinearLayout
+        android:id="@+id/write"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@drawable/pill_yellow"
+        android:gravity="center_vertical"
+        android:orientation="horizontal"
+        android:paddingStart="22dp"
+        android:paddingEnd="9dp"
+        android:contentDescription="@string/write_a_memo">
+        <ImageView
+            android:layout_width="23dp"
+            android:layout_height="23dp"
+            android:src="@drawable/sym_edit"
+            android:importantForAccessibility="no" />
+        <TextView
+            android:id="@+id/words"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_weight="1"
+            android:layout_marginStart="12dp"
+            android:ellipsize="end"
+            android:maxLines="1"
+            android:text="@string/write_a_memo"
+            android:textColor="@color/on_brand"
+            android:textSize="17.5sp"
+            android:fontFamily="sans-serif-medium"
+            android:importantForAccessibility="no" />
+        <ImageView
+            android:id="@+id/list"
+            android:layout_width="54dp"
+            android:layout_height="54dp"
+            android:padding="14.5dp"
+            android:background="@drawable/round_white"
+            android:src="@drawable/sym_checklist"
+            android:contentDescription="@string/write_a_list" />
+    </LinearLayout>
+</FrameLayout>

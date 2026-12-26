@@ -22,6 +22,9 @@ import com.goreecloud.memos.core.newId
 import com.goreecloud.memos.core.now
 import com.goreecloud.memos.core.planRestore
 import com.goreecloud.memos.core.revise
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.update
 import kotlinx.serialization.json.Json
 
 /**
@@ -34,6 +37,17 @@ import kotlinx.serialization.json.Json
  */
 class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper(context, name, null, 1, DatabaseErrorHandler { it.close() }) {
     init { setWriteAheadLoggingEnabled(true) }
+
+    private val memosWritten = MutableStateFlow(0L)
+    private val draftsWritten = MutableStateFlow(0L)
+
+    /** Counts what was saved, so that the board and the widgets notice what the other one did. */
+    val written: StateFlow<Long> = memosWritten
+    val unfinished: StateFlow<Long> = draftsWritten
+    private fun <T> T.told(memos: Boolean = true, drafts: Boolean = false): T = also {
+        if (memos) memosWritten.update { it + 1 }
+        if (drafts) draftsWritten.update { it + 1 }
+    }
 
     override fun onConfigure(db: SQLiteDatabase) {
         db.setForeignKeyConstraintsEnabled(true)
@@ -57,16 +71,28 @@ class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper
     fun add(draft: Draft, pinned: Boolean = false): Memo {
         val memo = create(draft, newId(), now()).copy(pinned = pinned)
         writableDatabase.transaction { insert(memo) }
-        return memo
+        return memo.told()
     }
 
     /** [change] gets the version that is stored now. It has to be the one that the caller has seen. */
     fun update(seen: Memo, change: (Memo) -> Memo): Memo = writableDatabase.run {
-        transaction { put(change(stored(seen.id)?.takeIf { it.revision == seen.revision } ?: throw changed())) }
+        transaction { put(change(stored(seen.id)?.takeIf { it.revision == seen.revision } ?: throw changed())) }.told()
     }
 
     fun updateAll(seen: List<Memo>, change: (Memo) -> Memo): List<Memo> = writableDatabase.run {
-        transaction { seen.map { put(change(stored(it.id)?.takeIf { now -> now.revision == it.revision } ?: throw changed())) } }
+        transaction { seen.map { put(change(stored(it.id)?.takeIf { now -> now.revision == it.revision } ?: throw changed())) } }.told()
+    }
+
+    /** One item of a list, ticked or not. A second tap on an old picture of the list changes nothing. */
+    fun tick(id: String, item: String, done: Boolean): Memo? {
+        val memo = get(id)?.takeIf { it.status != Status.Trashed && it.items.any { one -> one.id == item && one.done != done } } ?: return null
+        return update(memo) { now -> revise(now, now.revision, now(), now.draft.copy(items = now.items.map { if (it.id == item) it.copy(done = done) else it })) }
+    }
+
+    /** The same list once more, with nothing ticked. */
+    fun startAgain(id: String): Memo? {
+        val memo = get(id)?.takeIf { it.status != Status.Trashed && it.done > 0 } ?: return null
+        return update(memo) { now -> revise(now, now.revision, now(), now.draft.copy(items = now.items.map { it.copy(done = false) })) }
     }
 
     /** Only what is in the trash can be deleted for good. Its history goes with it. */
@@ -76,7 +102,7 @@ class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper
             if (memo?.revision != one.revision || memo.status != Status.Trashed) throw changed()
             delete("memos", "id=?", arrayOf(one.id))
         }
-    }
+    }.told()
 
     /** Keeps what is in the open editor. [last] is the generation that this editor saved before, or 0. */
     fun keepDraft(id: String, draft: Draft, target: DraftTarget?, last: Long): KeptDraft = writableDatabase.run {
@@ -85,10 +111,10 @@ class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper
             if ((before?.generation ?: 0) != last) throw changed()
             if (before == null && rawQuery("SELECT count(*) FROM drafts", null).use { it.moveToFirst(); it.getInt(0) } >= MAX_DRAFTS) throw MemoProblem("There are $MAX_DRAFTS unfinished memos. Finish or delete one first.")
             KeptDraft(id, now(), draft, target, last + 1).also { insertWithOnConflict("drafts", null, row(it), SQLiteDatabase.CONFLICT_REPLACE) }
-        }
+        }.told(memos = false, drafts = true)
     }
 
-    fun dropDraft(id: String) { writableDatabase.delete("drafts", "id=?", arrayOf(id)) }
+    fun dropDraft(id: String) { writableDatabase.delete("drafts", "id=?", arrayOf(id)).told(memos = false, drafts = true) }
 
     /** Saves what was written, and removes the draft of that editor in the same step. */
     fun finish(draft: Draft, target: DraftTarget?, draftId: String?, pinned: Boolean? = null): Memo = writableDatabase.run {
@@ -101,7 +127,7 @@ class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper
             }
             draftId?.let { delete("drafts", "id=?", arrayOf(it)) }
             memo
-        }
+        }.told(drafts = draftId != null)
     }
 
     fun backup(): Backup = readableDatabase.run {
@@ -125,7 +151,7 @@ class MemoStore(context: Context, name: String? = "memos.db") : SQLiteOpenHelper
             for (memo in plan.history) insertOrThrow("history", null, row(memo))
             for (draft in plan.drafts) insertOrThrow("drafts", null, row(draft))
             plan
-        }
+        }.told(drafts = true)
     }
 
     private fun changed() = MemoProblem("This memo changed in the meantime. Open it again.")
