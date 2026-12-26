@@ -115,6 +115,6 @@ class SetupTest {
         tap("Later"); gone("Find anything")
         assertFalse(choices.tipsOff); assertFalse(Tip.Search in choices.tipsDone)
         // Asking for them brings them back at once, also for what is done already.
-        compose.runOnUiThread { model.guide.again() }; wait("Keep it on top")
+        compose.runOnUiThread { app.choices.change(choices.copy(pinsFolded = true)); model.guide.again() }; wait("Keep it on top")
     }
 }

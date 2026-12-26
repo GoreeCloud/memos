@@ -240,7 +240,8 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
         val calm = place == Place.Memos && board.ready && !typing && !searching && label == null && selection == null && menu == null && landing == null
         val tip = when {
             !calm -> null
-            model.guide.open(Tip.Pin, choices) && active >= 2 -> Tip.Pin
+            // Without a pin in sight, the next tip has its turn.
+            model.guide.open(Tip.Pin, choices) && active >= 2 && Tip.Pin.name in spots -> Tip.Pin
             model.guide.open(Tip.Search, choices) && active >= 10 -> Tip.Search
             else -> null
         }
