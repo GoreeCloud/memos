@@ -247,6 +247,22 @@ test('an old or damaged list of first memos never shows anything wrong',async()=
  // A start on another page waits for everything, as before.
  await holdRest();await page.goto(origin+'#/archive');await page.reload();await page.getByRole('status',{name:'Opening your memos'}).waitFor();await letRestIn();await tile('Memo 3').waitFor();assert.equal(await page.locator('.tile').count(),1);
 });
+test('the button for light and dark always shows the other one, and one tap is enough',async()=>{
+ const theme=()=>page.evaluate(()=>document.documentElement.dataset.gcTheme),shows=async(now,other)=>{await page.getByRole('button',{name:`Use the ${other} theme`}).waitFor({timeout:5_000});assert.equal(await theme(),now);};
+ await page.emulateMedia({colorScheme:'light'});await shows('light','dark');await page.emulateMedia({colorScheme:'dark'});await shows('dark','light');
+ await page.getByRole('button',{name:'Use the light theme'}).click();await shows('light','dark');await page.getByRole('button',{name:'Use the dark theme'}).click();await shows('dark','light');
+ await page.reload();await shows('dark','light');await page.emulateMedia({colorScheme:'light'});await shows('dark','light');
+});
+test('a board that has just left is not measured any more',async()=>{
+ // Lets the screen change at the worst moment: right after a board left the page and before it could clean up.
+ await context.addInitScript(()=>{
+  const frame=window.requestAnimationFrame;let now=false;window.left=0;window.requestAnimationFrame=run=>now?(run(performance.now()),0):frame.call(window,run);
+  new MutationObserver(all=>{if(!all.some(({removedNodes})=>[...removedNodes].some(node=>node.nodeType===1&&(node.matches('.board')||node.querySelector('.board')))))return;window.left++;now=true;window.dispatchEvent(new Event('resize'));now=false;}).observe(document,{childList:true,subtree:true});
+ });
+ await page.reload();await fill([memo(1,{labels:['Home']})]);
+ await tile('Memo 1').hover();await page.getByRole('button',{name:'Archive: Memo 1',exact:true}).click();await tile('Memo 1').waitFor({state:'detached'});await toast('Archived');
+ assert.ok(await page.evaluate(()=>window.left)>0,'no board left, so nothing was tested');assert.deepEqual(problems,[],'the app measured a board that was gone');
+});
 test('archive can be undone, and the trash deletes for good only after a question',async()=>{
  await fill([memo(1),memo(2)]);
  await tile('Memo 1').hover();await tile('Memo 1').getByRole('button',{name:'Archive: Memo 1'}).click();await toast('Archived');

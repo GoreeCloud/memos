@@ -141,11 +141,13 @@ export function App(){
   window.addEventListener('hashchange',changed);document.addEventListener('visibilitychange',returned);window.addEventListener('storage',heard);window.addEventListener('pageshow',shown);
   return ()=>{window.removeEventListener('hashchange',changed);document.removeEventListener('visibilitychange',returned);window.removeEventListener('storage',heard);window.removeEventListener('pageshow',shown);};
  },[refresh]);
+ // Kept as state, so that the button in the top bar always shows what is on the screen.
+ const [night,setNight]=useState(()=>matchMedia('(prefers-color-scheme: dark)').matches),dark=preferences.theme==='dark'||(preferences.theme==='system'&&night);
  useEffect(()=>{
-  const media=matchMedia('(prefers-color-scheme: dark)');
-  const apply=()=>{const dark=preferences.theme==='dark'||(preferences.theme==='system'&&media.matches);document.documentElement.dataset.gcTheme=dark?'dark':'light';document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#151410':'#f7f5ef');};
-  apply();media.addEventListener('change',apply);return ()=>media.removeEventListener('change',apply);
- },[preferences.theme]);
+  const media=matchMedia('(prefers-color-scheme: dark)'),follow=()=>setNight(media.matches);
+  follow();media.addEventListener('change',follow);return ()=>media.removeEventListener('change',follow);
+ },[]);
+ useEffect(()=>{document.documentElement.dataset.gcTheme=dark?'dark':'light';document.querySelector('meta[name=theme-color]')?.setAttribute('content',dark?'#151410':'#f7f5ef');},[dark]);
 
  // Changes run one after another, so two quick ticks are both kept.
  const commit=useCallback((write:()=>Promise<unknown>,done:string,undo?:()=>void,counts=true):Promise<boolean>=>{
@@ -304,7 +306,7 @@ export function App(){
  const nav:[string,string,IconName,boolean,number][]=[['','Memos','memo',route.view==='active'&&!route.label,counts.active],['archive','Archive','archive',route.view==='archived',counts.archived],['trash','Trash','trash',route.view==='trashed',counts.trashed]];
  const boardIdle=ready&&route.view==='active'&&!query&&!editor&&!menu&&!selecting&&!reading&&!question&&!help&&naming===null&&!exporting&&!welcome;
  const boardTip:TipId|null=guide.open('pin')&&counts.active>1?'pin':guide.open('search')&&counts.active>7?'search':null;
- const interrupted=drafts.filter(draft=>draft.automatic),dark=document.documentElement.dataset.gcTheme==='dark';
+ const interrupted=drafts.filter(draft=>draft.automatic);
 
  return <div className="shell">
   <a className="skip" href="#board" onClick={event=>{event.preventDefault();document.getElementById('board')?.focus();}}>Skip to memos</a>
