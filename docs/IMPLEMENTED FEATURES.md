@@ -1,6 +1,6 @@
 # Implemented features
 
-Version 0.1.0, development. Web only. Nothing is released or deployed.
+Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
 | Capability | What works | Checked by |
 | --- | --- | --- |

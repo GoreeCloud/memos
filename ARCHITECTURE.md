@@ -54,3 +54,13 @@ A self-hosted service with its own versioned API, PostgreSQL, and sign-in throug
 The service will be written in Codi, which already runs web services, databases and Identity sign-in in its own tests. No Use Memos engine will be imported. Its archive format will be read with our own code. The earlier review stays in [IMPORTS](IMPORTS.md).
 
 **Language.** GoreeCloud Codi is the default for code beneath the interface and becomes required for Stable once Codi reaches Candidate. `core/` is TypeScript today and has no interface or browser storage code, so it can move to Codi in parts. No engine is imported, so there is no engine to assess.
+
+## The Android app
+
+**It is a second app on the same rules, not the web page in a frame.** `android/` is written in Kotlin with Jetpack Compose. Its `core` package repeats the rules of `core/` here, and each side is tested with a backup file from the other one.
+
+**Every version of a memo is one record in one SQLite file,** in the form of the backup file. A change writes the memo and its history in one transaction and counts as saved when it is on the disk. All changes go through one thread.
+
+**Restoring is a plan before it is a change.** The app compares the backup with what is there. Unknown memos are added, older ones are brought up to date when the backup knows the version on the phone, and a memo that changed in both places is kept twice. The web app still refuses a backup when one of its memos already exists.
+
+**The app has no internet permission,** and Android is told not to copy its data to a cloud or a new phone.

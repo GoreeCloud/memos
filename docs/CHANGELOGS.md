@@ -1,5 +1,13 @@
 # Changelogs
 
+## Android 0.1.0-dev, development
+
+Not signed and not released.
+
+- The first part of the native Android app: board, editor, search, labels, archive, trash, earlier versions, backup and restore, and settings.
+- It asks for no permission. The row of labels above the board is off by default.
+- Restoring a backup adds what is missing, brings older memos up to date, and keeps both when a memo changed in both places.
+
 ## 0.1.0, development, December 25, 2026
 
 Not released.
