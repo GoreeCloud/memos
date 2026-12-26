@@ -71,7 +71,7 @@ class TileActions(
 
 @OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
-fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, chosen: Boolean, actions: TileActions, modifier: Modifier = Modifier) {
+fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, chosen: Boolean, actions: TileActions, modifier: Modifier = Modifier, pin: Modifier = Modifier) {
     val shape = RoundedCornerShape(20.dp)
     val active = memo.status == Status.Active
     val items = orderItems(memo.items, choices.tickedLast)
@@ -124,7 +124,7 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
                 }
             }
         }
-        if (active && !selecting) RoundButton(if (memo.pinned) Symbols.Pinned else Symbols.Pin, (if (memo.pinned) "Unpin: " else "Pin: ") + memo.name, { actions.pin(memo) }, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-1).dp), size = 18, tint = if (memo.pinned) colors.mark else colors.soft)
+        if (active && !selecting) RoundButton(if (memo.pinned) Symbols.Pinned else Symbols.Pin, (if (memo.pinned) "Unpin: " else "Pin: ") + memo.name, { actions.pin(memo) }, Modifier.align(Alignment.TopEnd).offset(x = 2.dp, y = (-1).dp).then(pin), size = 18, tint = if (memo.pinned) colors.mark else colors.soft)
         if (chosen) Box(Modifier.align(Alignment.TopEnd).padding(10.dp).size(26.dp).background(colors.mark, CircleShape).clearAndSetSemantics { }, contentAlignment = Alignment.Center) { Symbol(Symbols.Check, 16, colors.onMark) }
     }
 }

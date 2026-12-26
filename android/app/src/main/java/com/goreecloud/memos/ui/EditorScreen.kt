@@ -89,6 +89,8 @@ import com.goreecloud.memos.core.MAX_BODY
 import com.goreecloud.memos.core.MAX_TITLE
 import com.goreecloud.memos.core.Memo
 import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.Tip
+import com.goreecloud.memos.core.looksLikeList
 import com.goreecloud.memos.core.matches
 import com.goreecloud.memos.core.orderItems
 import com.goreecloud.memos.core.plainNames
@@ -107,6 +109,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     var saved by remember { mutableStateOf<Boolean?>(if (session.target != null || session.generation > 0) true else null) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
     val finish = { focus.clearFocus(); model.finish(latest, state.draft(), state.pinned, shown = true) }
+    val spots = rememberSpots()
     val archived = session.target?.let { board.byId[it.id]?.status } == Status.Archived
 
     LaunchedEffect(state) { snapshotFlow { state.draft() }.drop(1).collect { saved = false; model.keep(latest, it) { done -> saved = done } } }
@@ -123,7 +126,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     Box(Modifier.fillMaxSize().background(colors.paper(state.color)).clickable(remember { MutableInteractionSource() }, null) {}) {
         Column(Modifier.fillMaxSize().statusBarsPadding().navigationBarsPadding().imePadding().align(Alignment.TopCenter).widthIn(max = 760.dp)) {
             if (state.finding != null) FindBar(state, places.size)
-            else Row(Modifier.fillMaxWidth().padding(start = 4.dp, end = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            else Row(Modifier.spot(spots, "top").fillMaxWidth().padding(start = 4.dp, end = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Symbols.ArrowLeft, "Save and go back", finish, size = 24, tint = colors.text)
                 Text(when (saved) { true -> "Saved"; false -> "Saving"; null -> "" }, Modifier.weight(1f).padding(start = 2.dp), style = Type.help, color = colors.soft)
                 RoundButton(Symbols.Search, "Find in this memo", { state.current = 0; state.finding = "" })
@@ -137,7 +140,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
                 Spacer(Modifier.height(10.dp))
                 if (!state.isList || state.body.text.isNotEmpty()) Field(
                     state, BODY, state.body, Type.writing, if (state.isList) "Text" else "Write something", query, at?.takeIf { it.first == BODY }?.second, MAX_BODY,
-                    Modifier.heightIn(min = if (state.isList) 0.dp else 140.dp),
+                    Modifier.heightIn(min = if (state.isList) 0.dp else 140.dp), words = Modifier.spot(spots, "words"),
                 )
                 if (state.isList) {
                     val open = if (choices.tickedLast) state.items.filter { !it.done } else state.items.toList()
@@ -155,9 +158,18 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
                 Box(Modifier.fillMaxWidth().height(120.dp).clickable(remember { MutableInteractionSource() }, null) { state.wanted = if (state.isList) state.items.lastOrNull { !it.done }?.id else BODY })
             }
             val linking = state.linking
-            if (linking != null) LinkPicker(suggestLinks(board.memos, linking.query, session.target?.id), board) { state.link(it) }
-            Tools(state, linking != null, onList = { if (!state.toggleList()) model.tell("This text is too long for a checklist. An item can hold 1,000 characters.") }, onSheet = { sheet = it })
+            if (linking != null) LinkPicker(suggestLinks(board.memos, linking.query, session.target?.id), board) { state.link(it); model.guide.done(Tip.Link) }
+            Tools(state, linking != null, spots, onList = { if (!state.toggleList()) model.tell("This text is too long for a checklist. An item can hold 1,000 characters.") else if (state.isList) model.guide.done(Tip.Checklist) }, onSheet = { sheet = it })
         }
+        val body = state.body.text
+        val calm = sheet == null && state.finding == null && state.linking == null && !state.isList && body.isNotBlank()
+        val tip = when {
+            !calm -> null
+            model.guide.open(Tip.Checklist, choices) && looksLikeList(body.toString()) -> Tip.Checklist
+            model.guide.open(Tip.Link, choices) && state.canLink && board.memos.count { it.status == Status.Active && it.id != session.target?.id } >= 2 -> Tip.Link
+            else -> null
+        }
+        TipNote(tip, model.guide, tip?.let { spots[it.name] }, listOfNotNull(spots["top"], spots["words"]))
     }
 
     when (sheet) {
@@ -190,7 +202,7 @@ private class Limit(private val most: Int, private val onEnter: (() -> Unit)?) :
 
 @Composable
 internal fun Field(
-    state: EditorState, id: String, text: TextFieldState, style: TextStyle, hint: String, query: String, match: Int?, most: Int, modifier: Modifier = Modifier, struck: Boolean = false, onEnter: (() -> Unit)? = null,
+    state: EditorState, id: String, text: TextFieldState, style: TextStyle, hint: String, query: String, match: Int?, most: Int, modifier: Modifier = Modifier, struck: Boolean = false, words: Modifier = Modifier, onEnter: (() -> Unit)? = null,
 ) {
     val focus = remember { FocusRequester() }
     val view = remember { BringIntoViewRequester() }
@@ -210,7 +222,7 @@ internal fun Field(
         text, modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus).onFocusChanged { if (it.isFocused) state.cursorIn = id else if (state.cursorIn == id) state.cursorIn = null }.semantics { contentDescription = hint },
         inputTransformation = limit, outputTransformation = paint, onTextLayout = { result -> layout = result }, keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         textStyle = style.copy(color = if (struck) look.soft else look.text, textDecoration = if (struck) TextDecoration.LineThrough else null), cursorBrush = SolidColor(look.mark),
-        decorator = { field -> Box { if (text.text.isEmpty()) Text(hint, style = style, color = look.soft.copy(alpha = .8f)); field() } },
+        decorator = { field -> Box { if (text.text.isEmpty()) Text(hint, style = style, color = look.soft.copy(alpha = .8f)); Box(words) { field() } } },
     )
 }
 
@@ -228,18 +240,18 @@ internal fun ItemRow(state: EditorState, item: EditItem, query: String = "", at:
 }
 
 @Composable
-private fun Tools(state: EditorState, linking: Boolean, onList: () -> Unit, onSheet: (String) -> Unit) = Row(
+private fun Tools(state: EditorState, linking: Boolean, spots: Spots, onList: () -> Unit, onSheet: (String) -> Unit) = Row(
     Modifier.padding(horizontal = 10.dp, vertical = 8.dp).fillMaxWidth().shadow(if (colors.dark) 0.dp else 6.dp, CircleShape, ambientColor = Color(0x4023200F), spotColor = Color(0x5023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape).padding(horizontal = 3.dp, vertical = 3.dp),
     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
 ) {
     // Eight tools share the width of any phone.
     val each = Modifier.weight(1f)
-    RoundButton(Symbols.Checklist, if (state.isList) "Turn the list into text" else "Turn the text into a list", onList, each, on = state.isList)
+    RoundButton(Symbols.Checklist, if (state.isList) "Turn the list into text" else "Turn the text into a list", onList, each.spot(spots, Tip.Checklist.name), on = state.isList)
     RoundButton(Symbols.Bold, "Bold", { state.wrap("**") }, each, enabled = state.canFormat)
     RoundButton(Symbols.Italic, "Italic", { state.wrap("*") }, each, enabled = state.canFormat)
     RoundButton(Symbols.Heading, "Heading", { state.prefix("# ") }, each, enabled = state.canFormat)
     RoundButton(Symbols.Bullets, "Bullets", { state.prefix("- ") }, each, enabled = state.canFormat)
-    RoundButton(Symbols.Link, "Link to a memo", { state.startLink() }, each, on = linking, enabled = state.canLink)
+    RoundButton(Symbols.Link, "Link to a memo", { state.startLink() }, each.spot(spots, Tip.Link.name), on = linking, enabled = state.canLink)
     RoundButton(Symbols.Palette, "Color", { onSheet("color") }, each)
     RoundButton(Symbols.Tag, "Labels", { onSheet("labels") }, each)
 }

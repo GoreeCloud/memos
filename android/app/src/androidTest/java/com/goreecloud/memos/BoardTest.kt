@@ -28,7 +28,6 @@ import androidx.test.platform.app.InstrumentationRegistry
 import com.goreecloud.memos.core.*
 import com.goreecloud.memos.data.Look
 import org.junit.Assert.assertEquals
-import org.junit.Assert.assertTrue
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -141,8 +140,8 @@ class BoardTest {
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         until { app.store.drafts().singleOrNull()?.draft?.body == "Half a sentence" }
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        tap("Save and go back"); wait("Half a sentence")
-        assertTrue(app.store.drafts().isEmpty())
+        tap("Save and go back"); wait("Memos"); wait("Half a sentence")
+        until { app.store.all().any { it.body == "Half a sentence" } && app.store.drafts().isEmpty() }
     }
 
     @Test fun anInterruptedMemoIsOfferedAndEarlierVersionsComeBack() {

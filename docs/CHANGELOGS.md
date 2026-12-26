@@ -9,6 +9,7 @@ Not signed and not released.
 - A small sheet for writing above the home screen, from the widget, a shortcut or the quick settings. Text and pages from other apps arrive in the same way.
 - Two movements of its own: a finished memo flies to its place and gets the red pin, and a pencil writes on the empty board. They stay still when the phone is set to remove animations.
 - The board keeps its place, its search and its label while a memo is open.
+- Setup in four steps, one of them for the widgets, and four tips that point at the real buttons. Settings brings both back.
 - It asks for no permission. The row of labels above the board is off by default.
 - Restoring a backup adds what is missing, brings older memos up to date, and keeps both when a memo changed in both places.
 

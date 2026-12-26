@@ -27,12 +27,12 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.isImeVisible
 import androidx.compose.foundation.layout.navigationBarsPadding
-import androidx.compose.foundation.layout.tappableElement
-import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
+import androidx.compose.foundation.layout.tappableElement
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.layout.windowInsetsBottomHeight
 import androidx.compose.foundation.lazy.staggeredgrid.LazyStaggeredGridScope
 import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
 import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
@@ -46,9 +46,10 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
+import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -64,6 +65,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.boundsInRoot
 import androidx.compose.ui.layout.onGloballyPositioned
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -80,8 +82,10 @@ import com.goreecloud.memos.MemosModel
 import com.goreecloud.memos.core.KeptDraft
 import com.goreecloud.memos.core.Memo
 import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.Tip
 import com.goreecloud.memos.core.find
 import com.goreecloud.memos.core.labelCounts
+import com.goreecloud.memos.core.usedTips
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Columns
 import com.goreecloud.memos.data.Look
@@ -110,6 +114,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     var selection by rememberSaveable(place) { mutableStateOf<List<String>?>(null) }
     var menu by remember { mutableStateOf<String?>(null) }
     val typing = WindowInsets.isImeVisible
+    val spots = rememberSpots()
     val chosen = selection?.mapNotNull { board.byId[it] }?.filter { it.status == place.status }
     val focus = LocalFocusManager.current
 
@@ -129,7 +134,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 chosen, place, onClose = { selection = null },
                 onAll = { selection = find(board.memos, query, place.status, label).map { it.id } },
                 onMove = { to -> model.move(chosen, to); selection = null },
-            ) else SearchBar(query, searching, dark, place, onQuery = { query = it }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
+            ) else SearchBar(query, searching, dark, place, Modifier.spot(spots, Tip.Search.name), onQuery = { query = it; if (it.isNotBlank()) model.guide.done(Tip.Search) }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
             BoxWithConstraints(Modifier.weight(1f)) {
                 val width = maxWidth
                 val columns = when (choices.columns) {
@@ -147,11 +152,21 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     TileActions(
                         open = { memo -> if (selection == null) model.edit(memo, query.trim()) else selection = selection!!.let { if (memo.id in it) it - memo.id else it + memo.id }.ifEmpty { null } },
                         menu = { memo -> if (selection == null) { focus.clearFocus(); menu = memo.id } },
-                        pin = model::pin, tick = model::tick, restore = { model.move(listOf(it), Status.Active) },
+                        pin = { memo -> if (!memo.pinned) model.guide.done(Tip.Pin); model.pin(memo) }, tick = model::tick, restore = { model.move(listOf(it), Status.Active) },
                         titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } },
                     )
                 }
-                val tile = @Composable { memo: Memo, modifier: Modifier -> MemoTile(memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions, if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier) }
+                // The tip about pins shows on the first memo that has room for it.
+                val pinTip = place == Place.Memos && !searching && label == null && model.guide.open(Tip.Pin, choices)
+                val example by remember(shown, pinTip) { derivedStateOf { if (!pinTip) null else shown.firstOrNull { memo -> !memo.pinned && grid.layoutInfo.visibleItemsInfo.any { it.key == memo.id && it.offset.y >= 0 && it.offset.y + it.size.width / 3 < grid.layoutInfo.viewportEndOffset - grid.layoutInfo.afterContentPadding } }?.id } }
+                LaunchedEffect(example) { if (example == null) { spots.remove(Tip.Pin.name); spots.remove("example") } }
+                val tile = @Composable { memo: Memo, modifier: Modifier ->
+                    val shownHere = memo.id == example
+                    MemoTile(
+                        memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions,
+                        (if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier).then(if (shownHere) Modifier.spot(spots, "example") else Modifier), if (shownHere) Modifier.spot(spots, Tip.Pin.name) else Modifier,
+                    )
+                }
 
                 LazyVerticalStaggeredGrid(
                     StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize().then(if (landing != null) Modifier.onGloballyPositioned { landing.window = it.boundsInRoot() } else Modifier), grid,
@@ -163,7 +178,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                             Column {
                                 Section("Labels")
                                 FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    for ((name, count) in labels) Chip(name, onClick = { label = name; leaveSearch() }, count = count)
+                                    for ((name, count) in labels) Chip(name, onClick = { label = name; model.guide.done(Tip.Search); leaveSearch() }, count = count)
                                 }
                             }
                         }
@@ -219,10 +234,23 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
         // Behind the three buttons of some phones, memos step back. With gestures there are none, and this has no height.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(colors.canvas.copy(alpha = .88f)))
         AnimatedVisibility(!typing && selection == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
-            BottomBar(place, onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); label = null } else onPlace(it) }, onNew = { model.write(label = label) })
+            BottomBar(place, Modifier.spot(spots, "bar"), onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); label = null } else onPlace(it) }, onNew = { model.write(label = label) })
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp)) { notice() }
+        val active = remember(board.memos) { board.memos.count { it.status == Status.Active } }
+        val calm = place == Place.Memos && board.ready && !typing && !searching && label == null && selection == null && menu == null && landing == null
+        val tip = when {
+            !calm -> null
+            // Without a pin in sight, the next tip has its turn.
+            model.guide.open(Tip.Pin, choices) && active >= 2 && Tip.Pin.name in spots -> Tip.Pin
+            model.guide.open(Tip.Search, choices) && active >= 10 -> Tip.Search
+            else -> null
+        }
+        TipNote(tip, model.guide, tip?.let { spots[it.name] }, listOfNotNull(spots["bar"], spots[Tip.Search.name].takeIf { tip == Tip.Pin }), spots["example"].takeIf { tip == Tip.Pin })
     }
+
+    // Somebody who already uses a feature does not need its tip.
+    LaunchedEffect(board.memos, choices.tipsAgain, choices.tipsDone) { if (board.ready && !choices.tipsAgain) (usedTips(board.memos) - choices.tipsDone).let { used -> if (used.isNotEmpty()) model.choose { it.copy(tipsDone = it.tipsDone + used) } } }
 
     menu?.let { id -> board.byId[id]?.let { memo -> MemoMenu(memo, model, board, onSelect = { selection = listOf(id) }, onClose = { menu = null }) } ?: run { menu = null } }
 }
@@ -233,11 +261,11 @@ private fun LazyStaggeredGridScope.full(key: String, content: @Composable () -> 
 private fun Section(text: String) = Text(text, Modifier.padding(start = 2.dp, top = 12.dp, bottom = 4.dp).semantics { heading() }, style = Type.section, color = colors.soft)
 
 @Composable
-private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: Place, onQuery: (String) -> Unit, onStart: () -> Unit, onLeave: () -> Unit, onLook: () -> Unit) {
+private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: Place, spot: Modifier, onQuery: (String) -> Unit, onStart: () -> Unit, onLeave: () -> Unit, onLook: () -> Unit) {
     val focus = remember { FocusRequester() }
     val hint = "Search " + place.label.lowercase()
     Row(
-        Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).fillMaxWidth().heightIn(min = 56.dp)
+        Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).then(spot).fillMaxWidth().heightIn(min = 56.dp)
             .shadow(if (dark) 0.dp else 4.dp, CircleShape, ambientColor = Color(0x4023200F), spotColor = Color(0x4023200F)).clip(CircleShape).background(colors.surface)
             .then(if (searching) Modifier.border(2.dp, colors.mark, CircleShape) else Modifier).padding(horizontal = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
@@ -269,12 +297,14 @@ private fun SelectionBar(chosen: List<Memo>, place: Place, onClose: () -> Unit, 
 }
 
 @Composable
-private fun BottomBar(place: Place, onPlace: (Place) -> Unit, onNew: () -> Unit) = Row(
-    Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).fillMaxWidth()
+private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, onNew: () -> Unit) = Row(
+    Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).then(spot).fillMaxWidth()
         .shadow(if (colors.dark) 0.dp else if (Build.VERSION.SDK_INT < 28) 5.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
         .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
     horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
 ) {
+    // Five places share the width. Their names grow with the letters of the phone only as far as every name still fits, as in the bars of Android itself.
+    val fit = LocalDensity.current.fontScale.let { if (it > 1.2f) 1.2f / it else 1f }
     for (one in Place.entries) {
         if (one == Place.Trash) Box(Modifier.padding(horizontal = 4.dp).size(58.dp, 54.dp).clip(RoundedCornerShape(21.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }, contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 28, colors.onBrand) }
         val on = one == place
@@ -283,7 +313,7 @@ private fun BottomBar(place: Place, onPlace: (Place) -> Unit, onNew: () -> Unit)
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Symbol(one.symbol, 23, if (on) colors.onChosen else colors.soft)
-            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f), color = if (on) colors.onChosen else colors.soft, maxLines = 1)
+            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f * fit), color = if (on) colors.onChosen else colors.soft, maxLines = 1, softWrap = false)
         }
     }
 }
