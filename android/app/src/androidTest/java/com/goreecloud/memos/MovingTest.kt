@@ -12,6 +12,9 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
+import androidx.core.view.ViewCompat
+import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
 import androidx.lifecycle.ViewModelProvider
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.goreecloud.memos.data.Look
@@ -31,6 +34,14 @@ class MovingTest {
 
     private fun there(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
 
+    /** The keyboard leaves in real time, whatever the clock of the test says. While it is there, the bar of the board is not. */
+    private fun closeKeyboard() {
+        val window = compose.activity.window
+        compose.runOnUiThread { WindowCompat.getInsetsController(window, window.decorView).hide(WindowInsetsCompat.Type.ime()) }
+        compose.waitUntil(15_000) { ViewCompat.getRootWindowInsets(window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true }
+        compose.waitForIdle()
+    }
+
     /** Goes on frame by frame, because the store works in real time and the screen in the time of the test. */
     private fun until(what: String, ready: () -> Boolean) {
         val end = System.currentTimeMillis() + 15_000
@@ -43,7 +54,7 @@ class MovingTest {
             compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = look)) }
             compose.onNodeWithContentDescription("New memo").performClick(); compose.waitUntil(10_000) { there("Write something") }
             compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Buy stamps, ${look.name}")
-            compose.waitForIdle()
+            closeKeyboard()
             compose.mainClock.autoAdvance = false
             compose.onNodeWithText("Done").performClick()
             until("the memo") { model.landing.value != null && there("Pinned") }
@@ -63,7 +74,7 @@ class MovingTest {
         compose.waitUntil(10_000) { there("Groceries") }
         compose.onNodeWithText("Call the dentist before Tuesday").performClick(); compose.waitUntil(10_000) { there("Saved") }
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Now ")
-        compose.waitForIdle(); compose.mainClock.autoAdvance = false
+        closeKeyboard(); compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Done").performClick(); until("the board") { model.landing.value != null && there("Pinned") }
         // The page has faded after 0.14 seconds, and the bar is back soon after. The memo is still moving then.
         compose.mainClock.advanceTimeBy(700); checkNotNull(model.landing.value)
