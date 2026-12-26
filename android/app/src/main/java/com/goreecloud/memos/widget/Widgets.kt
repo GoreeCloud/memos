@@ -219,7 +219,7 @@ object Widgets {
         private val row = maxOf(26f, context.dp(context.high("Ag", 14f, 1000, 1)))
         val height = 24 + context.dp(
             (if (memo.title.isEmpty()) 0 else context.high(memo.title, 15.5f, inside - context.px(18f).toInt(), 2, medium = true)) +
-                when { words.isEmpty() -> 0; thought -> context.high(words, 16.5f, inside - context.px(14f).toInt(), 4, medium = true); else -> context.high(words, 14f, inside, 5) + context.px(3f).toInt() } +
+                when { words.isEmpty() -> 0; thought -> context.high(words, 16.5f, inside - context.px(14f).toInt(), 4, medium = true); else -> context.high(words, 14f, inside, 5, apart = 1.12f) + context.px(3f).toInt() } +
                 (if (note == null) 0 else context.high(note, 12.5f, inside, 1) + context.px(3f).toInt()),
         ) + rows.size * row
 
@@ -286,12 +286,12 @@ object Widgets {
     private fun Context.dp(px: Int) = px / resources.displayMetrics.density
 
     /** How many pixels a text takes. */
-    private fun Context.high(text: CharSequence, size: Float, width: Int, lines: Int, medium: Boolean = false): Int {
+    private fun Context.high(text: CharSequence, size: Float, width: Int, lines: Int, medium: Boolean = false, apart: Float = 1f): Int {
         val paint = TextPaint(TextPaint.ANTI_ALIAS_FLAG).apply {
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
-            if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL).let { if (Build.VERSION.SDK_INT >= 28) Typeface.create(it, 600, false) else it }
         }
-        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1)).setMaxLines(lines).setEllipsize(TextUtils.TruncateAt.END).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).build().height
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1)).setMaxLines(lines).setLineSpacing(0f, apart).setEllipsize(TextUtils.TruncateAt.END).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).build().height
     }
 
     /** The beginning of a memo as it reads, with bold and italic words. */

@@ -1,6 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <FrameLayout
     xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
+    tools:ignore="UnusedAttribute"
     android:id="@+id/tile"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
@@ -26,6 +28,7 @@
             android:maxLines="2"
             android:textSize="15.5sp"
             android:fontFamily="sans-serif-medium"
+            android:textFontWeight="600"
             android:visibility="gone" />
         <TextView
             android:textColor="@color/text"
@@ -38,6 +41,7 @@
             android:maxLines="4"
             android:textSize="16.5sp"
             android:fontFamily="sans-serif-medium"
+            android:textFontWeight="600"
             android:visibility="gone" />
         <TextView
             android:textColor="@color/text"
@@ -48,6 +52,7 @@
             android:ellipsize="end"
             android:maxLines="5"
             android:textSize="14sp"
+            android:lineSpacingMultiplier="1.12"
             android:visibility="gone" />
         <LinearLayout
             android:id="@+id/rows"
