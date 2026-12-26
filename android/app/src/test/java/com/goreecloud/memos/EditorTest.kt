@@ -19,7 +19,7 @@ import java.util.Locale
 
 class EditorTest {
     private val titles = mapOf("p-1" to "Packing")
-    private fun editor(draft: Draft = Draft(), asList: Boolean = false) = EditorState(Writing("k", draft, null, asList = asList), LinkNames(titles::get) { name -> titles.filterValues { it == name }.keys.toList() }).also { it.field = BODY }
+    private fun editor(draft: Draft = Draft(), asList: Boolean = false) = EditorState(Writing("k", draft, null, asList = asList), LinkNames(titles::get) { name -> titles.filterValues { it == name }.keys.toList() }).also { it.cursorIn = BODY }
     private fun EditorState.text(text: String, from: Int, to: Int = from) { body = TextFieldValue(text, TextRange(from, to)) }
 
     @Test fun `bold is put on and taken off`() {
@@ -59,7 +59,7 @@ class EditorTest {
         assertEquals(listOf("Eggs", "Milk", "Rice", "Tea"), it.items.map { item -> item.value.text })
         it.type(it.items[1], TextFieldValue("Mi\nlk", TextRange(3)))
         assertEquals(listOf("Eggs", "Mi", "lk", "Rice", "Tea"), it.items.map { item -> item.value.text })
-        it.field = it.items[2].id; it.remove(it.items[2]); assertEquals(it.items[1].id, it.wanted)
+        it.cursorIn = it.items[2].id; it.remove(it.items[2]); assertEquals(it.items[1].id, it.wanted)
     }
 
     @Test fun `a link is picked by name and saved as a code`() {

@@ -41,7 +41,7 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     var pinned by mutableStateOf(writing.pinned)
 
     /** The field with the cursor: [TITLE], [BODY] or the id of an item. */
-    var field by mutableStateOf<String?>(null)
+    var cursorIn by mutableStateOf<String?>(null)
 
     /** The field that should get the cursor next. */
     var wanted by mutableStateOf<String?>(if (writing.target != null) null else if (writing.asList) null else BODY)
@@ -85,7 +85,7 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     fun remove(item: EditItem) {
         val at = items.indexOf(item)
         items.remove(item)
-        if (field == item.id) wanted = (items.getOrNull(at - 1) ?: items.firstOrNull { !it.done })?.id ?: BODY.takeIf { !isList }
+        if (cursorIn == item.id) wanted = (items.getOrNull(at - 1) ?: items.firstOrNull { !it.done })?.id ?: BODY.takeIf { !isList }
     }
 
     /** Text becomes a list and back. Nothing is lost on the way. */
@@ -106,10 +106,10 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     }
 
     private var focused: TextFieldValue?
-        get() = if (field == BODY) body else items.firstOrNull { it.id == field }?.value
-        set(value) { if (value != null) if (field == BODY) type(value) else items.firstOrNull { it.id == field }?.let { it.value = value } }
+        get() = if (cursorIn == BODY) body else items.firstOrNull { it.id == field }?.value
+        set(value) { if (value != null) if (cursorIn == BODY) type(value) else items.firstOrNull { it.id == field }?.let { it.value = value } }
 
-    val canFormat get() = field == BODY
+    val canFormat get() = cursorIn == BODY
     val canLink get() = focused != null
 
     /** Puts marks around the chosen words, or takes them away again. */

@@ -100,7 +100,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
 
     // Changes to memos on the board
 
-    private fun change(seen: List<Memo>, notice: String?, undo: ((Memo) -> Memo)? = null, how: (Memo) -> Memo) = work {
+    private fun change(seen: List<Memo>, notice: String?, undo: ((Memo) -> Memo)? = null, how: (Memo) -> Memo): Job = work {
         // Two quick taps are two changes, and the second one builds on the first.
         val current = seen.map { state.value.byId[it.id] ?: it }
         val before = current.associateBy { it.id }

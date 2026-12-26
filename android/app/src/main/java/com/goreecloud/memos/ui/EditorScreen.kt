@@ -183,7 +183,7 @@ private fun Field(
     val view = remember { BringIntoViewRequester() }
     var layout by remember { mutableStateOf<TextLayoutResult?>(null) }
     val look = colors
-    val here = state.field == id
+    val here = state.cursorIn == id
     val paint = remember(value.selection, here, query, match, look, bold) { Paint(if (here) value.selection else null, query, match, look) }
     LaunchedEffect(state.wanted) { if (state.wanted == id) { focus.requestFocus(); state.wanted = null } }
     LaunchedEffect(match, query, layout == null) {
@@ -192,7 +192,7 @@ private fun Field(
         view.bringIntoView(lines.getCursorRect(paint.filter(value.annotatedString).offsetMapping.originalToTransformed(range.first).coerceAtMost(lines.layoutInput.text.length)).inflate(80f))
     }
     BasicTextField(
-        value, onChange, modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus).onFocusChanged { if (it.isFocused) state.field = id else if (state.field == id) state.field = null }.semantics { contentDescription = hint },
+        value, onChange, modifier.fillMaxWidth().bringIntoViewRequester(view).focusRequester(focus).onFocusChanged { if (it.isFocused) state.cursorIn = id else if (state.cursorIn == id) state.cursorIn = null }.semantics { contentDescription = hint },
         textStyle = style.copy(color = if (struck) look.soft else look.text, textDecoration = if (struck) TextDecoration.LineThrough else null), cursorBrush = SolidColor(look.mark), visualTransformation = paint, onTextLayout = { layout = it },
         keyboardOptions = KeyboardOptions(KeyboardCapitalization.Sentences),
         decorationBox = { field -> Box { if (value.text.isEmpty()) Text(hint, style = style, color = look.soft.copy(alpha = .8f)); field() } },
@@ -208,7 +208,7 @@ private fun ItemRow(state: EditorState, item: EditItem, query: String, at: Pair<
             if (event.key == Key.Backspace && event.type == KeyEventType.KeyDown && item.value.text.isEmpty() && state.items.size > 1) { state.remove(item); true } else false
         },
     )
-    if (state.field == item.id) RoundButton(Symbols.Close, "Remove this item", { state.remove(item) }, size = 18)
+    if (state.cursorIn == item.id) RoundButton(Symbols.Close, "Remove this item", { state.remove(item) }, size = 18)
 }
 
 @Composable
