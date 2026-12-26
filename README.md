@@ -28,7 +28,7 @@ The full list, with evidence and limits, is in [implemented features](docs/IMPLE
 
 ## What it does not do yet
 
-There is no sync, server, sharing, attachments, reminders, AI, or phone and desktop app. Memos in the browser are not encrypted, and clearing browser data removes them. Keep a backup. See [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md).
+There is no sync, server, sharing, attachments, reminders, AI or desktop app. An [Android app](android/README.md) is in development and not released. Memos in the browser are not encrypted, and clearing browser data removes them. Keep a backup. See [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 
@@ -60,6 +60,7 @@ React and TypeScript on [GoreeCloud UI](https://github.com/GoreeCloud/gc-ui), wi
 
 - `core/` holds the rules: memos, masonry, Markdown, links, drafts, backups and imports. It has no interface code.
 - `apps/web/` holds the web app, with the service worker that keeps it available offline.
+- `android/` holds the native Android app, which follows the same rules and reads the same backup files.
 - `scripts/` holds the build step that lists and hashes the files for it.
 - `e2e/` holds the browser tests.
 
