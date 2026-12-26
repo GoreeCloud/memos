@@ -31,6 +31,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.TransformOrigin
 import androidx.compose.ui.graphics.drawscope.DrawScope
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.layout.onSizeChanged
@@ -49,7 +50,7 @@ import kotlin.math.roundToInt
 import kotlin.math.sin
 
 // The two movements that only Memos has, as in the approved previews. They are drawn beside the work and never hold it up:
-// the memo is saved before the first one begins, and every tap goes to the board behind it.
+// the memo is saved before the first one begins, and taps go to the board as soon as the page has faded, after 0.14 seconds.
 // When the phone is set to remove animations, Compose sends each clock to its end at once, and everything is simply there.
 
 private fun part(time: Float, from: Float, length: Float) = ((time - from) / length).coerceIn(0f, 1f)
@@ -122,6 +123,9 @@ val pinStem = Color(0xFF5A0F12)
 class LandingState(val landing: Landing) {
     /** Where its tile is. Null while the board has not laid it out, for example because it is further down. */
     var place by mutableStateOf<Rect?>(null)
+
+    /** The part of the screen where the board shows. A memo can end partly outside of it. */
+    var window by mutableStateOf<Rect?>(null)
     val clock = Animatable(0f)
     var over by mutableStateOf(false)
     val flying get() = !over && clock.value < Finish.FLIGHT
@@ -166,7 +170,13 @@ fun Flight(state: LandingState, onEnd: () -> Unit, tile: @Composable () -> Unit)
         state.over = true
         onEnd()
     }
-    Box(Modifier.fillMaxSize().onSizeChanged { screen = it.toSize() }.clearAndSetSemantics { }) {
+    Box(
+        Modifier.fillMaxSize().onSizeChanged { screen = it.toSize() }.clearAndSetSemantics { }.drawWithContent {
+            val window = state.window ?: Rect(Offset.Zero, size)
+            val way = Finish.way(state.clock.value)
+            clipRect(lerp(0f, window.left, way), lerp(0f, window.top, way), lerp(size.width, window.right, way), lerp(size.height, window.bottom, way)) { this@drawWithContent.drawContent() }
+        },
+    ) {
         val place = state.place
         if (!state.flying || place == null || screen == Size.Zero) return@Box
         val way = Finish.way(state.clock.value)

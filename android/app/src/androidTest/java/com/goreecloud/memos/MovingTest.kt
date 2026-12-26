@@ -61,10 +61,12 @@ class MovingTest {
 
     @Test fun nobodyHasToWaitForIt() {
         compose.waitUntil(10_000) { there("Groceries") }
-        compose.onNodeWithText("Tomatoes").performClick(); compose.waitUntil(10_000) { there("Saved") }
-        compose.onNode(hasSetTextAction() and hasContentDescription("Title")).performTextInput("New ")
+        compose.onNodeWithText("Call the dentist before Tuesday").performClick(); compose.waitUntil(10_000) { there("Saved") }
+        compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Now ")
         compose.waitForIdle(); compose.mainClock.autoAdvance = false
         compose.onNodeWithText("Done").performClick(); until("the board") { model.landing.value != null && there("Pinned") }
+        // The page has faded after 0.14 seconds, and the bar is back soon after. The memo is still moving then.
+        compose.mainClock.advanceTimeBy(700); checkNotNull(model.landing.value)
         compose.onNodeWithContentDescription("New memo").performClick(); until("the next memo") { model.writing.value != null }
         repeat(10) { compose.mainClock.advanceTimeByFrame() }
         until("nothing left of the first one") { model.landing.value == null }

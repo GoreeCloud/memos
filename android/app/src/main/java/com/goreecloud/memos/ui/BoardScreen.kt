@@ -62,6 +62,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -152,7 +154,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 val tile = @Composable { memo: Memo, modifier: Modifier -> MemoTile(memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions, if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier) }
 
                 LazyVerticalStaggeredGrid(
-                    StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), grid,
+                    StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize().then(if (landing != null) Modifier.onGloballyPositioned { landing.window = it.boundsInRoot() } else Modifier), grid,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 150.dp), verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val finding = searching && query.isBlank()
@@ -211,6 +213,8 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 }
             }
         }
+        // Below the bar, because that is where the memo ends.
+        if (landing != null) Flight(landing, model::landed) { MemoTile(board.byId[landing.landing.memo.id] ?: landing.landing.memo, "", choices, false, false, still(board), Modifier) }
         // The bar leaves while somebody types, so it never covers a memo.
         // Behind the three buttons of some phones, memos step back. With gestures there are none, and this has no height.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(colors.canvas.copy(alpha = .88f)))
@@ -218,7 +222,6 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
             BottomBar(place, onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); label = null } else onPlace(it) }, onNew = { model.write(label = label) })
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp)) { notice() }
-        if (landing != null) Flight(landing, model::landed) { MemoTile(board.byId[landing.landing.memo.id] ?: landing.landing.memo, "", choices, false, false, still(board), Modifier) }
     }
 
     menu?.let { id -> board.byId[id]?.let { memo -> MemoMenu(memo, model, board, onSelect = { selection = listOf(id) }, onClose = { menu = null }) } ?: run { menu = null } }
