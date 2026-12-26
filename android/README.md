@@ -5,11 +5,12 @@ A native app in Kotlin and Jetpack Compose. **In development.** Nothing is signe
 | Works | Follows |
 | --- | --- |
 | Board, pins, colors, labels, archive, trash, undo, several memos at once | Setup and tips |
-| Editor with live formatting, checklists, links by name, find, earlier versions, drafts | Animations of its own |
-| Search, light and dark, backup and restore, also encrypted | A signed version for real phones |
+| Editor with live formatting, checklists, links by name, find, earlier versions, drafts | A signed version for real phones |
+| Search, light and dark, backup and restore, also encrypted | |
 | Three widgets: quick capture, checklist and board | |
 | A small sheet for writing above the home screen, also from a shortcut or the quick settings | |
 | Sharing text and pages into Memos from other apps | |
+| Two movements of its own, still when the phone removes animations | |
 
 A widget shows no memo until somebody chooses which. Nothing that another app shares is saved before a tap on Save.
 

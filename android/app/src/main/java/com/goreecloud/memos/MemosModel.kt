@@ -47,6 +47,9 @@ data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft
 /** One writing session. [key] stays the same while it is open and is also the id of its draft. */
 data class Writing(val key: String, val start: Draft, val target: DraftTarget?, val pinned: Boolean = false, val asList: Boolean = false, val find: String = "", val generation: Long = 0, val adding: Boolean = false)
 
+/** A memo that was just finished in the editor. [fresh] says that something in it changed. */
+data class Landing(val memo: Memo, val fresh: Boolean)
+
 class Notice(val text: String, val undo: (() -> Unit)? = null)
 
 class MemosModel(app: Application) : AndroidViewModel(app) {
@@ -59,6 +62,9 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     val choices: StateFlow<Choices> = memos.choices.choices
     private val open = MutableStateFlow<Writing?>(null)
     val writing: StateFlow<Writing?> = open
+    private val finished = MutableStateFlow<Landing?>(null)
+    val landing: StateFlow<Landing?> = finished
+    fun landed() { finished.value = null }
     private val told = Channel<Notice>(Channel.BUFFERED)
     val notices = told.receiveAsFlow()
 
@@ -217,8 +223,8 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
-    /** Saves and closes. The editor stays open when that fails, so no word is lost. */
-    fun finish(session: Writing, draft: Draft, pinned: Boolean, then: (Memo?) -> Unit = {}) {
+    /** Saves and closes. The editor stays open when that fails, so no word is lost. With [shown], the board shows where the memo went. */
+    fun finish(session: Writing, draft: Draft, pinned: Boolean, shown: Boolean = false, then: (Memo?) -> Unit = {}) {
         keeping?.cancel()
         work {
             val current = open.value?.takeIf { it.key == session.key } ?: return@work
@@ -235,6 +241,8 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
             val memo = store.finish(clean, current.target, key, pinned)
             show(listOf(memo))
             drafts()
+            // First where it goes, then that the editor closes. The screen reads both when it changes.
+            finished.value = if (shown && memo.status == Status.Active) Landing(memo, memo.revision != current.target?.revision) else null
             open.value = null
             withContext(Dispatchers.Main) { then(memo) }
         }

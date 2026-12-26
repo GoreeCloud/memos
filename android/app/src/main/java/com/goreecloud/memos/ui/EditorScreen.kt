@@ -106,7 +106,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     val latest by rememberUpdatedState(session)
     var saved by remember { mutableStateOf<Boolean?>(if (session.target != null || session.generation > 0) true else null) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
-    val finish = { focus.clearFocus(); model.finish(latest, state.draft(), state.pinned) }
+    val finish = { focus.clearFocus(); model.finish(latest, state.draft(), state.pinned, shown = true) }
     val archived = session.target?.let { board.byId[it.id]?.status } == Status.Archived
 
     LaunchedEffect(state) { snapshotFlow { state.draft() }.drop(1).collect { saved = false; model.keep(latest, it) { done -> saved = done } } }

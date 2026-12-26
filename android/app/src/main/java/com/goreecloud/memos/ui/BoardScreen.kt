@@ -47,6 +47,8 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -60,6 +62,8 @@ import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.layout.boundsInRoot
+import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
@@ -90,9 +94,16 @@ enum class Place(val label: String, val symbol: ImageVector) {
 
 private const val PINNED = "Pinned"
 
+/** For a picture of a memo that nobody can tap. */
+private fun still(board: Board) = TileActions({}, {}, {}, { _, _ -> }, {}, { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, {})
+
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
 fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean, place: Place, onSettings: @Composable () -> Unit, onPlace: (Place) -> Unit, notice: @Composable () -> Unit) {
+    val landed by model.landing.collectAsState()
+    val landing = remember(landed) { landed?.let(::LandingState) }
+    // Whoever goes on at once is not followed by a memo that still swings.
+    DisposableEffect(landing) { onDispose { if (landing != null && model.landing.value === landing.landing) model.landed() } }
     var query by rememberSaveable(place) { mutableStateOf("") }
     var searching by rememberSaveable(place) { mutableStateOf(false) }
     var label by rememberSaveable(place) { mutableStateOf<String?>(null) }
@@ -127,7 +138,10 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     Columns.Wide -> maxOf(1, (width / 380.dp).toInt())
                 }
                 val grid = rememberLazyStaggeredGridState()
-                LaunchedEffect(query, label, searching) { grid.scrollToItem(0) }
+                // A new search begins at the top. Coming back from a memo, the board is where it was.
+                val asked = listOf(query, label, searching, place).toString()
+                var answered by rememberSaveable(place) { mutableStateOf(asked) }
+                LaunchedEffect(asked) { if (asked != answered) { grid.scrollToItem(0); answered = asked } }
                 val shown = remember(board.memos, query, place, label) { find(board.memos, query, place.status, label) }
                 val actions = remember(board, selection) {
                     TileActions(
@@ -137,10 +151,10 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                         titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } },
                     )
                 }
-                val tile = @Composable { memo: Memo, modifier: Modifier -> MemoTile(memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions, modifier) }
+                val tile = @Composable { memo: Memo, modifier: Modifier -> MemoTile(memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions, if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier) }
 
                 LazyVerticalStaggeredGrid(
-                    StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize(), grid,
+                    StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize().then(if (landing != null) Modifier.onGloballyPositioned { landing.window = it.boundsInRoot() } else Modifier), grid,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 150.dp), verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
                     val finding = searching && query.isBlank()
@@ -168,7 +182,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     }
                     if (!board.ready) return@LazyVerticalStaggeredGrid
                     if (board.broken) {
-                        full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again", model::read) }
+                        full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again") { model.read() } }
                         return@LazyVerticalStaggeredGrid
                     }
                     if (place == Place.Memos && !searching && label == null) items(board.drafts, key = { "draft-" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { Unfinished(it, model) }
@@ -193,12 +207,14 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                             query.isNotBlank() -> Empty("Nothing matches", "Try fewer letters. The search looks in titles, text, lists and labels${if (place == Place.Memos) ", not in the archive or the trash" else ""}.")
                             place == Place.Archive -> Empty("The archive is empty", "Memos that you want to keep but not see every day go here.")
                             place == Place.Trash -> Empty("The trash is empty", "Deleted memos wait here until you delete them for good.")
-                            else -> Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo") { model.write() }
+                            else -> Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo", writing = true) { model.write() }
                         }
                     }
                 }
             }
         }
+        // Below the bar, because that is where the memo ends.
+        if (landing != null) Flight(landing, model::landed) { MemoTile(board.byId[landing.landing.memo.id] ?: landing.landing.memo, "", choices, false, false, still(board), Modifier) }
         // The bar leaves while somebody types, so it never covers a memo.
         // Behind the three buttons of some phones, memos step back. With gestures there are none, and this has no height.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(colors.canvas.copy(alpha = .88f)))
@@ -230,7 +246,7 @@ private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: P
         if (searching) {
             RoundButton(Symbols.ArrowLeft, "Leave the search", onLeave)
             LineField(query, onQuery, hint, Modifier.weight(1f).padding(horizontal = 4.dp, vertical = 12.dp).focusRequester(focus), ImeAction.Search)
-            LaunchedEffect(Unit) { focus.requestFocus() }
+            LaunchedEffect(Unit) { if (query.isEmpty()) focus.requestFocus() }
         } else Row(Modifier.weight(1f).heightIn(min = 48.dp).clip(CircleShape).clickable(role = Role.Button, onClick = onStart), verticalAlignment = Alignment.CenterVertically) {
             Box(Modifier.size(48.dp), contentAlignment = Alignment.Center) { Symbol(Symbols.Search, 22, colors.soft) }
             Text(hint, Modifier.padding(horizontal = 4.dp), style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
@@ -300,8 +316,8 @@ private fun EmptyTrash(all: List<Memo>, onEmpty: () -> Unit) {
 }
 
 @Composable
-fun Empty(title: String, text: String, button: String? = null, onClick: () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = 56.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
-    EmptyArt()
+fun Empty(title: String, text: String, button: String? = null, writing: Boolean = false, onClick: () -> Unit = {}) = Column(Modifier.fillMaxWidth().padding(top = 56.dp, start = 16.dp, end = 16.dp), horizontalAlignment = Alignment.CenterHorizontally) {
+    EmptyArt(writing)
     Spacer(Modifier.height(18.dp))
     Text(title, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f, lineHeight = Type.thought.lineHeight * 1.2f), textAlign = TextAlign.Center)
     Text(text, Modifier.padding(top = 6.dp).widthIn(max = 320.dp), style = Type.help, color = colors.soft, textAlign = TextAlign.Center)
