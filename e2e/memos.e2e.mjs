@@ -134,7 +134,7 @@ test('the approved icon is found by browsers, phones and password managers',asyn
  const ico=await read('favicon.ico');assert.deepEqual([...ico.body.subarray(0,4)],[0,0,1,0]);assert.equal(ico.type,'image/x-icon');
  for(const link of await page.locator('link[rel~=icon],link[rel=apple-touch-icon],link[rel=manifest]').evaluateAll(all=>all.map(a=>a.href)))await read(link);
  assert.deepEqual(png((await read('apple-touch-icon.png')).body),[180,180]);
- const manifest=JSON.parse((await read('manifest.webmanifest')).body);assert.equal(manifest.name,'GoreeCloud Memos');for(const purpose of ['maskable','monochrome'])assert.ok(manifest.icons.some(icon=>icon.purpose===purpose),purpose);
+ const manifest=JSON.parse((await read('manifest.webmanifest')).body);assert.equal(manifest.name,'Memos');for(const purpose of ['maskable','monochrome'])assert.ok(manifest.icons.some(icon=>icon.purpose===purpose),purpose);
  for(const icon of manifest.icons)assert.equal(png((await read(icon.src)).body).join('x'),icon.sizes);
  if(isChrome){const session=await context.newCDPSession(page),seen=await session.send('Page.getAppManifest');assert.deepEqual(seen.errors,[]);assert.ok(seen.data,'the browser could not load the manifest');}
  await page.goto(origin+'#/settings');await page.locator('#settings-about>summary').click();
