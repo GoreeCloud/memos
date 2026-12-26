@@ -15,6 +15,14 @@ android {
         versionName = "0.1.0-dev"
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
     }
+    buildTypes {
+        release {
+            // Says which source it was made from. Android's own note does not find the repository, because it starts one folder above.
+            vcsInfo.include = false
+            manifestPlaceholders["source"] = providers.exec { commandLine("git", "rev-parse", "HEAD") }.standardOutput.asText.get().trim()
+        }
+        debug { manifestPlaceholders["source"] = "development" }
+    }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

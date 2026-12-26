@@ -15,4 +15,6 @@ adb install -r -t app/build/outputs/apk/androidTest/debug/app-debug-androidTest.
 adb shell am instrument -w -r ${TESTS:+-e class "$TESTS"} com.goreecloud.memos.test/androidx.test.runner.AndroidJUnitRunner | tee app/build/device-tests.txt | grep -E "^(OK|FAILURES|Tests run|INSTRUMENTATION_STATUS: (test|stack)=)" || true
 mkdir -p app/build/screens
 adb pull /sdcard/Android/data/com.goreecloud.memos/files/screens/. app/build/screens/ || true
+# The reason of a failure, not only its name.
+grep -E "^[0-9]+\) " -A 14 app/build/device-tests.txt || true
 grep -q "^OK (" app/build/device-tests.txt

@@ -11,6 +11,7 @@ import androidx.activity.enableEdgeToEdge
 import androidx.activity.viewModels
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.focusable
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -43,10 +44,13 @@ import androidx.compose.runtime.snapshotFlow
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
@@ -174,6 +178,10 @@ private val large = TextStyle(fontSize = 21.sp, lineHeight = 28.sp, fontWeight =
 @Composable
 private fun ColumnScope.Shared(model: QuickModel, state: EditorState, onCancel: () -> Unit, onSave: () -> Unit) = Column(Modifier.weight(1f, fill = false).padding(horizontal = 22.dp).padding(bottom = 14.dp)) {
     var labels by rememberSaveable { mutableStateOf(false) }
+    // Android 8 puts the cursor into the first field of a new window by itself. The keyboard would come and move every button away.
+    val nowhere = remember { FocusRequester() }
+    Box(Modifier.size(1.dp).focusRequester(nowhere).focusable().clearAndSetSemantics { })
+    LaunchedEffect(Unit) { nowhere.requestFocus() }
     Row(Modifier.padding(bottom = 16.dp), verticalAlignment = Alignment.CenterVertically) {
         Image(painterResource(R.drawable.logo), null, Modifier.size(34.dp))
         Text("New memo", Modifier.weight(1f).padding(start = 12.dp).semantics { heading() }, style = Type.row.copy(fontWeight = FontWeight.SemiBold))
