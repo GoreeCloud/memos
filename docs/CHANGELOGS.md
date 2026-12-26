@@ -44,7 +44,7 @@ Not released.
 
 **Decisions**
 - The screens and the icon in four versions are approved and recorded in [docs/design](design/README.md). The app color is Sunflower, the yellow of the icon. It replaced berry.
-- The roadmap puts the self-hosted service before Android. The service will be written in Codi, and no Use Memos engine will be imported.
+- The roadmap puts Android first, then the self-hosted service with sync, then Linux. The service will be written in Codi, and no Use Memos engine will be imported.
 
 ## Earlier development
 2026-12-15 — original development baseline source and domain tests, upstream audit initiated; no versioned release or deployment.
