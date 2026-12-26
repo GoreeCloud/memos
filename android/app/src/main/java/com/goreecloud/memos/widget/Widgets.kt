@@ -6,10 +6,10 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.graphics.Typeface
+import android.graphics.text.LineBreaker
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
-import android.text.Layout
 import android.text.SpannableString
 import android.text.SpannableStringBuilder
 import android.text.Spanned
@@ -291,7 +291,7 @@ object Widgets {
             textSize = TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, size, resources.displayMetrics)
             if (medium) typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL).let { if (Build.VERSION.SDK_INT >= 28) Typeface.create(it, 600, false) else it }
         }
-        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1)).setMaxLines(lines).setLineSpacing(0f, apart).setEllipsize(TextUtils.TruncateAt.END).setBreakStrategy(Layout.BREAK_STRATEGY_HIGH_QUALITY).build().height
+        return StaticLayout.Builder.obtain(text, 0, text.length, paint, width.coerceAtLeast(1)).setMaxLines(lines).setLineSpacing(0f, apart).setEllipsize(TextUtils.TruncateAt.END).setBreakStrategy(LineBreaker.BREAK_STRATEGY_HIGH_QUALITY).build().height
     }
 
     /** The beginning of a memo as it reads, with bold and italic words. */
