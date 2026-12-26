@@ -25,6 +25,7 @@ Not released.
 - Large boards are quick. With 50,000 memos a save took 2.7 seconds and now takes 50 ms, because only what a change touches is shown anew instead of reading every memo again.
 - Boards open sooner. With 50,000 memos the newest ones are there after about 0.2 seconds instead of 3, and the rest follows without moving anything. For this the browser keeps the ids of the first memos, never their words.
 - Memos below a large pinned group show at once. The space under "Everything else" stayed empty until the first scroll.
+- The button for light and dark shows the right picture at once. After the device changed to dark by itself, the first tap did nothing.
 - Another open tab shows a change by itself.
 - In Settings, the buttons to report a problem and suggest a feature fit on a phone. The second one ran past the edge.
 - On a touch screen, a tapped button keeps its color, and the words of a memo keep clear of its pin. Both were found on a real phone.
