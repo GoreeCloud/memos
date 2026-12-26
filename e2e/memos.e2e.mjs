@@ -191,39 +191,40 @@ test('a save during a slow full read is not hidden by the older read',async()=>{
  await openMemo('Memo 1');await page.getByRole('textbox',{name:'Memo'}).fill('second');await again();await page.getByRole('button',{name:'Done'}).click();await toast('Saved');await tile('Memo 1').getByText('second').waitFor();
  await page.waitForTimeout(1800);assert.equal(await tile('Memo 1').getByText('second').count(),1,'the save was hidden');
 });
-// The rest of the board arrives this much later than the first screen. Only reads of the whole board are slow.
-const slowRest=ms=>context.addInitScript(ms=>{
- const getAll=IDBObjectStore.prototype.getAll,transaction=IDBDatabase.prototype.transaction,whole=new WeakSet();
+// Holds back every read of the whole board until the test lets it in. Other reads go on.
+const holdRest=()=>context.addInitScript(()=>{
+ const getAll=IDBObjectStore.prototype.getAll,transaction=IDBDatabase.prototype.transaction,whole=new WeakSet(),held=[];let open=false;
+ window.letRestIn=()=>{open=true;for(const run of held.splice(0))run();};
  IDBObjectStore.prototype.getAll=function(...input){if(this.name==='memos')whole.add(this.transaction);return getAll.apply(this,input);};
- IDBDatabase.prototype.transaction=function(...input){const tx=transaction.apply(this,input);Object.defineProperty(tx,'oncomplete',{set(run){tx.addEventListener('complete',()=>whole.has(tx)?setTimeout(run,ms):run());}});return tx;};
-},ms);
+ IDBDatabase.prototype.transaction=function(...input){const tx=transaction.apply(this,input);Object.defineProperty(tx,'oncomplete',{set(run){tx.addEventListener('complete',()=>whole.has(tx)&&!open?held.push(run):run());}});return tx;};
+}),letRestIn=()=>page.evaluate(()=>window.letRestIn());
 const FIRST='goreecloud-memos-first',opening=()=>page.getByText('The rest is opening.'),slots=()=>page.locator('.slot').evaluateAll(all=>Object.fromEntries(all.map(slot=>[slot.dataset.tile,slot.style.transform])));
 test('the first screen is there before the rest of the board, and nothing on it moves, waits or lies',async()=>{
  const rows=Array.from({length:300},(_,i)=>memo(i,{title:'Memo '+i,body:i===2?'See [[memo:m-290]]':'Secret words '.repeat(1+i%6),labels:i%2?['Home']:['Work'],pinned:i%40===0,status:i%30===7?'archived':'active'}));
  await fill(rows);const ids=await page.evaluate(key=>localStorage.getItem(key),FIRST);
  assert.equal(JSON.parse(ids).length,120);assert.match(ids,/^\["m-0","m-40"/);assert.ok(!/Memo|Secret|Home/.test(ids),'more than ids was kept');assert.ok(!JSON.parse(ids).includes('m-7'));
- await slowRest(2_500);await page.reload();await opening().waitFor({state:'attached'});await tile('Memo 1').waitFor();
+ await holdRest();await page.reload();await opening().waitFor({state:'attached'});await tile('Memo 1').waitFor();
  // No count and no label page that would be wrong, and links have names already.
  assert.equal(await page.locator('.rail small').count(),0);assert.equal(await page.locator('.group small').count(),0);await tile('Memo 2').getByText('Memo 290').waitFor();
  const early=await slots();assert.ok(Object.keys(early).length>8);
- const search=page.getByRole('searchbox',{name:/^Search memos/i});await search.fill('Memo 299');await page.getByRole('status',{name:'Opening your memos'}).waitFor();assert.equal(await page.getByText('Nothing matches').count(),0,'it said that nothing matches before it looked at everything');
+ const search=page.getByRole('searchbox',{name:/^Search memos/i});await search.fill('Memo 299');await page.getByRole('status',{name:'Opening your memos'}).waitFor();assert.equal(await page.getByText('Nothing matches').count(),0,'it said that nothing matches before it looked at everything');await letRestIn();
  await tile('Memo 299').waitFor();await search.fill('');assert.equal(await opening().count(),0);await still();
  const late=await slots();for(const id in early)if(late[id])assert.equal(late[id],early[id],id+' moved when the rest arrived');
  assert.equal(await page.locator('.rail nav a').first().textContent(),'Memos290');assert.equal(await page.locator('.group small').first().textContent(),'8');
 });
 test('what is done on the first screen is still there when the rest has arrived',async()=>{
- await fill(Array.from({length:200},(_,i)=>memo(i,{items:i===3?[{id:'a',text:'Tick me',done:false}]:[]})));await slowRest(3_000);await page.reload();await opening().waitFor({state:'attached'});
+ await fill(Array.from({length:200},(_,i)=>memo(i,{items:i===3?[{id:'a',text:'Tick me',done:false}]:[]})));await holdRest();await page.reload();await opening().waitFor({state:'attached'});
  await page.getByRole('button',{name:'Pin: Memo 2',exact:true}).click();await toast('Pinned');await tile('Memo 3').getByRole('checkbox').click();await tile('Memo 3').getByText('1 of 1 done').waitFor();
  await tile('Memo 5').hover();await page.getByRole('button',{name:'Archive: Memo 5',exact:true}).click();await toast('Archived');
- await write('Written early','at once');await tile('Written early').waitFor();assert.equal(await opening().count(),1,'the rest came too early for this test');
- await opening().waitFor({state:'detached'});await still();
+ await write('Written early','at once');await tile('Written early').waitFor();assert.equal(await opening().count(),1);
+ await letRestIn();await opening().waitFor({state:'detached'});await still();
  const right=async when=>{assert.equal(await page.getByRole('button',{name:'Unpin: Memo 2',exact:true}).count(),1,when);assert.equal(await tile('Written early').count(),1,when);assert.equal(await tile('Memo 5').count(),0,when);await tile('Memo 3').getByText('1 of 1 done').waitFor();assert.equal(await page.locator('.rail nav a').first().textContent(),'Memos200',when);};
- await right('after the rest arrived');await page.reload();await opening().waitFor({state:'attached'});await opening().waitFor({state:'detached'});await still();await right('after a new start');
+ await right('after the rest arrived');await page.reload();await opening().waitFor({state:'attached'});await letRestIn();await opening().waitFor({state:'detached'});await still();await right('after a new start');
 });
 test('on a phone, labels that only old memos have do not come late and push the board down',async()=>{
- await open({viewport:{width:390,height:844}});await fill(Array.from({length:200},(_,i)=>memo(i,{labels:i===190?['Old']:[]})));await slowRest(2_000);await page.reload();await opening().waitFor({state:'attached'});await tile('Memo 1').waitFor();await still();
- const top=async()=>(await tile('Memo 1').boundingBox()).y,early=await top();await page.locator('.label-strip').getByText('Old').waitFor();assert.equal(await opening().count(),1,'the rest came too early for this test');
- await opening().waitFor({state:'detached'});await still();assert.equal(await top(),early,'the board moved');
+ await open({viewport:{width:390,height:844}});await fill(Array.from({length:200},(_,i)=>memo(i,{labels:i===190?['Old']:[]})));await holdRest();await page.reload();await opening().waitFor({state:'attached'});await tile('Memo 1').waitFor();await still();
+ const top=async()=>(await tile('Memo 1').boundingBox()).y,early=await top();await page.locator('.label-strip').getByText('Old').waitFor();assert.equal(await opening().count(),1);
+ await letRestIn();await opening().waitFor({state:'detached'});await still();assert.equal(await top(),early,'the board moved');
 });
 test('memos below many pinned ones are there without a scroll',async()=>{
  const below=()=>page.getByRole('list',{name:'Memos',exact:true}).locator('.slot').count();
@@ -244,7 +245,7 @@ test('an old or damaged list of first memos never shows anything wrong',async()=
   assert.deepEqual(await page.locator('.tile h3').allTextContents(),['Memo 1','Memo 2','Memo 5'],String(list));assert.equal(await page.evaluate(key=>localStorage.getItem(key),FIRST),'["m-1","m-2","m-5"]');
  }
  // A start on another page waits for everything, as before.
- await slowRest(900);await page.goto(origin+'#/archive');await page.reload();await page.getByRole('status',{name:'Opening your memos'}).waitFor();await tile('Memo 3').waitFor();assert.equal(await page.locator('.tile').count(),1);
+ await holdRest();await page.goto(origin+'#/archive');await page.reload();await page.getByRole('status',{name:'Opening your memos'}).waitFor();await letRestIn();await tile('Memo 3').waitFor();assert.equal(await page.locator('.tile').count(),1);
 });
 test('archive can be undone, and the trash deletes for good only after a question',async()=>{
  await fill([memo(1),memo(2)]);
