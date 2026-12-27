@@ -95,4 +95,46 @@ class StoreTest {
         android.util.Log.i("MemosSpeed", "5000 memos read in $spent ms")
         assertTrue("took $spent ms", spent < 8_000)
     }
+
+    @Test fun anUpdateFromTheFirstVersionKeepsEveryMemo() {
+        val memo = create(Draft("Rain boots", "Size 9", listOf("Home")), "boots", now())
+        val list = revise(memo, 1, now(), memo.draft.copy(items = listOf(Item("1", "Try them on", false))), pinned = true)
+        val kept = KeptDraft("d-1", now(), Draft(body = "half"), DraftTarget("boots", 2), 1)
+        store.close(); context.deleteDatabase("test.db")
+        // The tables exactly as Memos 0.1.0 made them.
+        android.database.sqlite.SQLiteDatabase.openOrCreateDatabase(context.getDatabasePath("test.db"), null).use { db ->
+            db.execSQL("CREATE TABLE memos (id TEXT PRIMARY KEY NOT NULL, revision INTEGER NOT NULL, record TEXT NOT NULL) WITHOUT ROWID")
+            db.execSQL("CREATE TABLE history (id TEXT NOT NULL REFERENCES memos(id) ON DELETE CASCADE, revision INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY (id, revision)) WITHOUT ROWID")
+            db.execSQL("CREATE TABLE drafts (id TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL) WITHOUT ROWID")
+            db.execSQL("INSERT INTO memos VALUES ('boots', 2, ?)", arrayOf(BackupFile.write(list).toString()))
+            for (one in listOf(memo, list)) db.execSQL("INSERT INTO history VALUES ('boots', ?, ?)", arrayOf(one.revision, BackupFile.write(one).toString()))
+            db.execSQL("INSERT INTO drafts VALUES ('d-1', ?)", arrayOf(BackupFile.write(kept).toString()))
+            db.version = 1
+        }
+        store = MemoStore(context, "test.db")
+        assertEquals(listOf(list), store.all()); assertEquals(listOf(list, memo), store.history("boots")); assertEquals(listOf(kept), store.drafts())
+        assertTrue(store.labelColors().isEmpty())
+        store.colorLabel("Home", Paper.Sand); again()
+        assertEquals(mapOf("Home" to Paper.Sand), store.labelColors()); assertEquals(listOf(list), store.all())
+    }
+
+    @Test fun aLabelIsRenamedEverywhereAndComesBack() {
+        val a = store.add(Draft("a", labels = listOf("Home", "Garden"))); val b = store.add(Draft("b", labels = listOf("Home")))
+        store.update(b) { revise(it, 1, now(), status = Status.Archived) }
+        store.keepDraft("d-1", a.draft.copy(title = "a longer"), DraftTarget(a.id, 1), 0)
+        store.colorLabel("Home", Paper.Sand); store.colorLabel("Garden", Paper.Moss)
+        val counted = ArrayList<Memo>(); store.heard = { _, after -> counted += after }
+        val undo = store.changeLabel("Home", "Garden")
+        assertEquals(listOf("Garden"), store.get(a.id)!!.labels); assertEquals(listOf("Garden"), store.get(b.id)!!.labels)
+        assertEquals("the label that was there keeps its color", mapOf("Garden" to Paper.Moss), store.labelColors())
+        store.drafts().single().let { assertEquals(listOf("Garden"), it.draft.labels); assertEquals("it still belongs to its memo", store.get(a.id)!!.revision, it.target!!.revision) }
+        store.undoLabel(undo)
+        assertEquals(listOf("Home", "Garden"), store.get(a.id)!!.labels); assertEquals(listOf("Home"), store.get(b.id)!!.labels); assertEquals(listOf("Home", "Garden"), store.drafts().single().draft.labels)
+        assertEquals(mapOf("Home" to Paper.Sand, "Garden" to Paper.Moss), store.labelColors())
+        val gone = store.changeLabel("Home", null); assertEquals(mapOf("Garden" to Paper.Moss), store.labelColors()); store.undoLabel(gone)
+        assertEquals(Paper.Sand, store.labelColors()["Home"])
+        // A change that fails leaves nothing behind to be counted later.
+        counted.clear(); assertThrows(MemoProblem::class.java) { store.updateAll(listOf(store.get(b.id)!!, a)) { revise(it, it.revision, now(), pinned = true) } }
+        store.add(Draft("c")); assertEquals(listOf("c"), counted.map { it.title })
+    }
 }

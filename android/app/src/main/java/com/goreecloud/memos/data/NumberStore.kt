@@ -81,5 +81,8 @@ class NumberStore(context: Context, name: String = "numbers", private val today:
         else if (consent.since != null && consent.since <= last) keep(consent.copy(since = last.plusDays(1)))
     }
 
+    /** Reads again what is on the disk. Only tests write there past this store. */
+    @androidx.annotation.VisibleForTesting fun again() { state.value = read() }
+
     private companion object { const val CONSENT = "consent"; const val DAY = "day-" }
 }

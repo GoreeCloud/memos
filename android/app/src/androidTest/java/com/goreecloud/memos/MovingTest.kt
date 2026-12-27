@@ -50,6 +50,7 @@ class MovingTest {
 
     @Test fun aFinishedMemoFliesToItsPlaceAndIsPinned() {
         compose.waitUntil(10_000) { there("Groceries") }
+        compose.onNodeWithText("Memos").performClick(); compose.waitUntil(10_000) { there("Search memos") && there("Pinned") }
         for (look in listOf(Look.Light, Look.Dark)) {
             compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = look)) }
             compose.onNodeWithContentDescription("New memo").performClick(); compose.waitUntil(10_000) { there("Write something") }
@@ -72,6 +73,7 @@ class MovingTest {
 
     @Test fun nobodyHasToWaitForIt() {
         compose.waitUntil(10_000) { there("Groceries") }
+        compose.onNodeWithText("Memos").performClick(); compose.waitUntil(10_000) { there("Search memos") && there("Pinned") }
         compose.onNodeWithText("Call the dentist before Tuesday").performClick(); compose.waitUntil(10_000) { there("Saved") }
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Now ")
         closeKeyboard(); compose.mainClock.autoAdvance = false
@@ -88,6 +90,7 @@ class MovingTest {
 
     @Test fun thePencilWritesOnAnEmptyBoard() {
         compose.waitUntil(10_000) { there("Groceries") }
+        compose.onNodeWithText("Memos").performClick(); compose.waitUntil(10_000) { there("Search memos") && there("Pinned") }
         compose.mainClock.autoAdvance = false
         app.store.writableDatabase.run { delete("history", null, null); delete("memos", null, null) }
         compose.runOnUiThread { model.read() }
@@ -109,6 +112,7 @@ class StillTest {
     @Test fun withoutAnimationsEverythingIsThereAtOnce() {
         fun there(text: String) = compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty()
         compose.waitUntil(10_000) { there("Groceries") }
+        compose.onNodeWithText("Memos").performClick(); compose.waitUntil(10_000) { there("Search memos") && there("Pinned") }
         compose.onNodeWithContentDescription("New memo").performClick(); compose.waitUntil(10_000) { there("Write something") }
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Quiet")
         compose.onNodeWithText("Done").performClick()
