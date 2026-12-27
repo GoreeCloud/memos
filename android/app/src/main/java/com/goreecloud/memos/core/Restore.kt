@@ -1,8 +1,8 @@
 package com.goreecloud.memos.core
 
 /** What a backup changes here, worked out before anything is written. */
-data class RestorePlan(val memos: List<Memo>, val history: List<Memo>, val drafts: List<KeptDraft>, val added: Int, val updated: Int, val same: Int, val copies: Int) {
-    val changesAnything get() = memos.isNotEmpty() || drafts.isNotEmpty()
+data class RestorePlan(val memos: List<Memo>, val history: List<Memo>, val drafts: List<KeptDraft>, val added: Int, val updated: Int, val same: Int, val copies: Int, val labels: List<LabelLook> = emptyList()) {
+    val changesAnything get() = memos.isNotEmpty() || drafts.isNotEmpty() || labels.isNotEmpty()
 }
 
 /**
@@ -10,8 +10,9 @@ data class RestorePlan(val memos: List<Memo>, val history: List<Memo>, val draft
  *
  * A memo that is not here is added. One that is here in an older version, which the backup also holds, is brought up to
  * date. When both sides changed, the memo here stays and the one from the backup is added as a memo of its own.
+ * A label that already has a color here keeps it.
  */
-fun planRestore(backup: Backup, here: Map<String, Memo>, draftsHere: Set<String>, historyHere: (String) -> List<Memo>): RestorePlan {
+fun planRestore(backup: Backup, here: Map<String, Memo>, draftsHere: Set<String>, labelsHere: Set<String> = emptySet(), historyHere: (String) -> List<Memo>): RestorePlan {
     val byMemo = backup.history.groupBy { it.id }
     val memos = ArrayList<Memo>()
     val history = ArrayList<Memo>()
@@ -32,5 +33,5 @@ fun planRestore(backup: Backup, here: Map<String, Memo>, draftsHere: Set<String>
             }
         }
     }
-    return RestorePlan(memos, history, backup.drafts.filter { it.id !in draftsHere }, added, updated, same, copies)
+    return RestorePlan(memos, history, backup.drafts.filter { it.id !in draftsHere }, added, updated, same, copies, backup.labels.filter { it.name !in labelsHere })
 }

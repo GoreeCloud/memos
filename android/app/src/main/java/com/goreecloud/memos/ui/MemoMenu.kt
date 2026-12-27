@@ -63,7 +63,7 @@ fun MemoMenu(memo: Memo, model: MemosModel, board: Board, onSelect: () -> Unit, 
     val context = LocalContext.current
     var labels by rememberSaveable { mutableStateOf(false) }
     val text = { plainText(memo.draft) { board.byId[it]?.name } }
-    if (labels) return LabelSheet(memo.labels, board, { model.label(memo, it) }, onClose)
+    if (labels) return LabelSheet(memo.labels, board, { model.label(memo, it) }, model::colorLabel, onClose)
     fun then(action: () -> Unit) = { onClose(); action() }
 
     Sheet(onClose) {
@@ -104,39 +104,6 @@ private fun Quick(symbol: ImageVector, label: String, onClick: () -> Unit) = Col
 ) {
     Box(Modifier.size(64.dp, 50.dp).background(colors.tonal, CircleShape), contentAlignment = Alignment.Center) { Symbol(symbol, 23) }
     Text(label, style = Type.small.copy(fontWeight = FontWeight.Medium, fontSize = Type.small.fontSize * 1.06f), maxLines = 1)
-}
-
-/** Which labels a memo has, and a line for a new one. A change counts at once. */
-@Composable
-fun LabelSheet(start: List<String>, board: Board, onChange: (List<String>) -> Unit, onClose: () -> Unit) {
-    var chosen by rememberSaveable { mutableStateOf(start) }
-    var typed by rememberSaveable { mutableStateOf("") }
-    val known = remember(board.memos, chosen) { (board.memos.flatMap { it.labels } + chosen).distinct().sortedBy { it.lowercase() } }
-    val name = cleanLabel(typed)
-    fun set(next: List<String>) { if (next.size <= MAX_LABELS) { chosen = next; onChange(next) } }
-    fun add() {
-        if (name.isEmpty()) return
-        // The same word in other letters is the label that already exists.
-        val label = known.firstOrNull { it.equals(name, ignoreCase = true) } ?: name
-        if (label !in chosen) set(chosen + label)
-        typed = ""
-    }
-    Sheet(onClose) {
-        Text("Labels", Modifier.padding(bottom = 12.dp).semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
-        Row(Modifier.fillMaxWidth().heightIn(min = 54.dp).background(colors.tonal, CircleShape).padding(start = 18.dp, end = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-            LineField(typed, { typed = it }, "New label", Modifier.weight(1f), capitals = true, onAction = ::add)
-            RoundButton(Symbols.Plus, "Add this label", ::add, enabled = name.isNotEmpty())
-        }
-        LazyColumn(Modifier.padding(top = 8.dp).heightIn(max = 380.dp)) {
-            items(known.filter { name.isEmpty() || it.contains(name, ignoreCase = true) }, key = { it }) { label ->
-                val on = label in chosen
-                Row(Modifier.fillMaxWidth().heightIn(min = 52.dp).clip(RoundedCornerShape(14.dp)).toggleable(on, role = Role.Checkbox) { set(if (it) chosen + label else chosen - label) }, verticalAlignment = Alignment.CenterVertically) {
-                    Tick(on, 22)
-                    Text(label, Modifier.padding(start = 14.dp), style = Type.row, maxLines = 1, overflow = TextOverflow.Ellipsis)
-                }
-            }
-        }
-    }
 }
 
 @Composable

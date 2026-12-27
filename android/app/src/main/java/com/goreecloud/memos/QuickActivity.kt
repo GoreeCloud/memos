@@ -32,6 +32,7 @@ import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -70,6 +71,7 @@ import com.goreecloud.memos.ui.EditorState
 import com.goreecloud.memos.ui.Field
 import com.goreecloud.memos.ui.ItemRow
 import com.goreecloud.memos.ui.LabelSheet
+import com.goreecloud.memos.ui.LocalLabelColors
 import com.goreecloud.memos.ui.MemosTheme
 import com.goreecloud.memos.ui.Papers
 import com.goreecloud.memos.ui.QuietButton
@@ -81,6 +83,7 @@ import com.goreecloud.memos.ui.Type
 import com.goreecloud.memos.ui.YellowButton
 import com.goreecloud.memos.ui.colors
 import com.goreecloud.memos.ui.isDark
+import com.goreecloud.memos.ui.labelTint
 import kotlinx.coroutines.flow.drop
 
 /** Writes one memo above the home screen, or takes in what another app shares. Nothing is saved before somebody taps Save. */
@@ -94,10 +97,10 @@ class QuickActivity : ComponentActivity() {
         model.begin(wish(intent))
         setContent {
             val choices by (application as MemosApp).choices.choices.collectAsState()
-            MemosTheme(isDark(choices.look)) {
+            MemosTheme(isDark(choices.look)) { CompositionLocalProvider(LocalLabelColors provides model.labelColors) {
                 val state = model.editor
                 if (state != null) key(state) { Quick(model, state, ::leave, ::open, ::done) }
-            }
+            } }
         }
     }
 
@@ -196,7 +199,7 @@ private fun ColumnScope.Shared(model: QuickModel, state: EditorState, onCancel: 
     Row(Modifier.padding(top = 16.dp, bottom = 16.dp).horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalAlignment = Alignment.CenterVertically) {
         for (label in often) {
             val on = label in state.labels
-            Chip(label, on, { if (on) state.labels -= label else if (state.labels.size < MAX_LABELS) state.labels += label }, symbol = if (on) Symbols.Check else null, background = colors.shade)
+            Chip(label, on, { if (on) state.labels -= label else if (state.labels.size < MAX_LABELS) state.labels += label }, background = labelTint(label, colors.shade), tinted = true)
         }
         Box(Modifier.clip(CircleShape).background(colors.shade)) { RoundButton(Symbols.Plus, "Choose or add a label", { labels = true }, size = 18, tint = colors.text) }
     }
@@ -207,7 +210,7 @@ private fun ColumnScope.Shared(model: QuickModel, state: EditorState, onCancel: 
         Spacer(Modifier.width(10.dp))
         YellowButton("Save", onSave, height = 50)
     }
-    if (labels) LabelSheet(state.labels, Board(model.known), { state.labels = it }) { labels = false }
+    if (labels) LabelSheet(state.labels, Board(model.known), { state.labels = it }, model::color) { labels = false }
 }
 
 private val shareTitle = TextStyle(fontSize = 23.sp, lineHeight = 29.sp, fontWeight = FontWeight.Bold)

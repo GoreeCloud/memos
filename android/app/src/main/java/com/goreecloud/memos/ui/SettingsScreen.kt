@@ -53,6 +53,8 @@ import com.goreecloud.memos.MemosModel
 import com.goreecloud.memos.R
 import com.goreecloud.memos.core.RestorePlan
 import com.goreecloud.memos.core.SealedBackup
+import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.allLabels
 import com.goreecloud.memos.count
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Columns
@@ -60,10 +62,10 @@ import com.goreecloud.memos.data.Look
 import com.goreecloud.memos.data.Preview
 import java.time.LocalDate
 
-private enum class Page(val title: String) { Main("Settings"), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), Help("Setup and tips"), About("About") }
+private enum class Page(val title: String) { Main("Settings"), Labels("Labels"), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), Help("Setup and tips"), About("About") }
 
 @Composable
-fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
+fun SettingsScreen(model: MemosModel, board: Board, choices: Choices, onPlace: (Place) -> Unit, onLabel: (String) -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Main) }
     var asking by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(page != Page.Main) { page = Page.Main }
@@ -72,6 +74,11 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
         Text(page.title, Modifier.padding(start = 2.dp, top = 8.dp, bottom = 10.dp).semantics { heading() }, style = Type.page)
         when (page) {
             Page.Main -> {
+                LinkRow("Archive", count(board.memos.count { it.status == Status.Archived }), Symbols.Archive) { onPlace(Place.Archive) }
+                LinkRow("Trash", count(board.memos.count { it.status == Status.Trashed }), Symbols.Trash) { onPlace(Place.Trash) }
+                Spacer(Modifier.height(16.dp))
+                val labels = remember(board.memos) { allLabels(board.memos).size }
+                LinkRow("Labels", if (labels == 0) "None yet" else if (labels == 1) "1 label, with its color" else "$labels labels, with colors", Symbols.Tag) { page = Page.Labels }
                 LinkRow("Appearance", choices.look.label, if (colors.dark) Symbols.Moon else Symbols.Sun) { page = Page.Look }
                 LinkRow("Board", "Memo size, how much shows, labels", Symbols.Memo) { page = Page.Board }
                 LinkRow("Backup and restore", "One file for this phone and the web app", Symbols.Shield) { page = Page.Backup }
@@ -79,6 +86,7 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
                 LinkRow("Setup and tips", "See them again at any time", Symbols.Help) { page = Page.Help }
                 LinkRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Info) { page = Page.About }
             }
+            Page.Labels -> LabelsPage(model, board, onLabel)
             Page.Look -> Answers(Look.entries, choices.look, { it.label }) { look -> model.choose { it.copy(look = look) } }
             Page.Board -> {
                 LinkRow("Memo size", choices.columns.label) { asking = "columns" }
@@ -89,6 +97,7 @@ fun SettingsScreen(model: MemosModel, board: Board, choices: Choices) {
             Page.Backup -> BackupPage(model, board)
             Page.Privacy -> {
                 Fact("On this phone only", "Memos has no internet permission. It cannot send anything anywhere by itself. There are no ads, no tracking and no account.")
+                Fact("Your numbers too", "Analytics counts only after you turn it on. The numbers stay on this phone and never hold a word that you wrote.")
                 Fact("Closed to other apps", "Android keeps your memos in a place that only Memos can open. They are not encrypted a second time, so someone who can unlock your phone can read them.")
                 Fact("Not in the cloud backup", "Android does not copy them to a cloud or a new phone. Save a backup file before you change phones or remove Memos.")
             }
@@ -147,6 +156,7 @@ fun Restoring(model: MemosModel, button: @Composable (open: () -> Unit) -> Unit)
                 if (plan.updated > 0) Text("${count(plan.updated)} brought up to date", style = Type.row)
                 if (plan.copies > 0) Text("${count(plan.copies)} had changed in both places, so you have both now", style = Type.row)
                 if (plan.drafts.isNotEmpty()) Text("${plan.drafts.size} unfinished", style = Type.row)
+                if (plan.labels.isNotEmpty()) Text(if (plan.labels.size == 1) "The color of 1 label" else "The colors of ${plan.labels.size} labels", style = Type.row)
                 if (plan.same > 0) Text("${count(plan.same)} were the same or newer here", style = Type.help, color = colors.soft)
             }
             YellowButton("Done", { result = null }, Modifier.align(Alignment.End))

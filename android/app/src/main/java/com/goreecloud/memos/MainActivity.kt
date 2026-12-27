@@ -2,6 +2,8 @@ package com.goreecloud.memos
 
 import android.content.Intent
 import android.os.Bundle
+import android.os.Process
+import android.os.SystemClock
 import androidx.activity.ComponentActivity
 import androidx.activity.SystemBarStyle
 import androidx.activity.compose.setContent
@@ -30,6 +32,7 @@ import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
@@ -39,12 +42,16 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.saveable.rememberSaveableStateHolder
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.core.isMemoId
+import com.goreecloud.memos.ui.AnalyticsScreen
 import com.goreecloud.memos.ui.BoardScreen
+import com.goreecloud.memos.ui.DashboardScreen
 import com.goreecloud.memos.ui.EditorScreen
+import com.goreecloud.memos.ui.LocalLabelColors
 import com.goreecloud.memos.ui.MemosTheme
 import com.goreecloud.memos.ui.Place
 import com.goreecloud.memos.ui.QuietButton
@@ -63,7 +70,7 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         super.onCreate(savedInstanceState)
         // After turning the phone, the same request is still there. It was already done.
-        if (savedInstanceState == null) follow(intent)
+        if (savedInstanceState == null) { model.begun = startOfThis(); follow(intent) }
         setContent { Memos(model) }
     }
 
@@ -71,6 +78,12 @@ class MainActivity : ComponentActivity() {
         super.onNewIntent(intent)
         setIntent(intent)
         follow(intent)
+    }
+
+    /** When the app itself was started for this page, waiting began with it. */
+    private fun startOfThis(): Long {
+        val now = SystemClock.elapsedRealtime()
+        return Process.getStartElapsedRealtime().takeIf { now - it < 3_000 } ?: now
     }
 
     /** Opened from a widget or the small sheet. Another app could ask for the same, so this only ever opens something. */
@@ -94,12 +107,16 @@ private fun ComponentActivity.Memos(model: MemosModel) {
     val choices by model.choices.collectAsState()
     val writing by model.writing.collectAsState()
     val dark = isDark(choices.look)
-    var place by rememberSaveable { mutableStateOf(Place.Memos) }
+    var place by rememberSaveable { mutableStateOf(Place.Dashboard) }
+    var label by rememberSaveable { mutableStateOf<String?>(null) }
+    fun go(to: Place, with: String? = null) { place = to; label = with }
     val told = remember { SnackbarHostState() }
     // Setup waits when somebody came to write something, for example from a widget.
     var step by rememberSaveable { mutableIntStateOf(0) }
     val setup = !choices.welcomed && writing == null
-    val clock = if (setup) lightClock(step, dark) else dark
+    // The clock is dark on the yellow of Analytics, also in the dark theme.
+    val clock = if (setup) lightClock(step, dark) else dark && !(place == Place.Analytics && writing == null)
+    LaunchedEffect(board.ready, setup) { if (board.ready && !setup) { withFrameNanos { }; model.opened() } }
     // The clock and the battery stay readable when Memos looks different from the phone.
     LaunchedEffect(dark, clock) {
         fun style(light: Boolean) = SystemBarStyle.auto(android.graphics.Color.TRANSPARENT, android.graphics.Color.TRANSPARENT) { light }
@@ -112,28 +129,34 @@ private fun ComponentActivity.Memos(model: MemosModel) {
             if (result == SnackbarResult.ActionPerformed) notice.undo?.invoke()
         }
     }
-    MemosTheme(dark) {
+    MemosTheme(dark) { CompositionLocalProvider(LocalLabelColors provides board.labelColors) {
         if (setup) {
-            WelcomeScreen(model, choices, step, board.ready && board.memos.isEmpty(), onStep = { step = it; place = Place.Memos })
+            WelcomeScreen(model, choices, step, board.ready && board.memos.isEmpty(), onStep = { step = it; go(Place.Dashboard) })
             Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
-            return@MemosTheme
+            return@CompositionLocalProvider
         }
         // The board keeps its place, its search and its label while a memo is open.
         val kept = rememberSaveableStateHolder()
         AnimatedContent(
             writing, contentKey = { it?.key }, label = "page",
             transitionSpec = {
-                if (targetState == null && model.landing.value != null) {
+                if (targetState == null && model.landing.value != null && place == Place.Memos) {
                     // The words of the page fade while its paper is already on the way to the board.
                     ContentTransform(EnterTransition.None, fadeOut(tween(140)), targetContentZIndex = -1f)
                 } else (fadeIn() + slideInVertically { it / 12 }) togetherWith (fadeOut() + slideOutVertically { it / 12 })
             },
         ) { session ->
             if (session != null) EditorScreen(model, session, board, choices)
-            else kept.SaveableStateProvider("board") { BoardScreen(model, board, choices, dark, place, onSettings = { SettingsScreen(model, board, choices) }, onPlace = { place = it }) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } } }
+            else kept.SaveableStateProvider("board") { BoardScreen(model, board, choices, dark, place, label, { label = it }, page = {
+                when (place) {
+                    Place.Dashboard -> DashboardScreen(model, board) { go(Place.Memos, it) }
+                    Place.Analytics -> AnalyticsScreen(model)
+                    else -> SettingsScreen(model, board, choices, ::go) { go(Place.Memos, it) }
+                }
+            }, onPlace = ::go) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } } }
         }
         if (writing != null) Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
-    }
+    } }
 }
 
 @Composable

@@ -12,6 +12,7 @@ import com.goreecloud.memos.core.Draft
 import com.goreecloud.memos.core.LinkNames
 import com.goreecloud.memos.core.Memo
 import com.goreecloud.memos.core.MemoProblem
+import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.newId
 import com.goreecloud.memos.ui.EditorState
 import kotlinx.coroutines.Job
@@ -40,6 +41,11 @@ class QuickModel(app: Application, private val kept: SavedStateHandle) : Android
     var known by mutableStateOf<List<Memo>>(emptyList())
         private set
 
+    var labelColors by mutableStateOf<Map<String, Paper>>(emptyMap())
+        private set
+
+    fun color(label: String, color: Paper) = viewModelScope.launch { withContext(lane) { quietly { store.colorLabel(label, color); store.labelColors() } }?.let { labelColors = it } }
+
     private var generation = 0L
     private var over = false
     private var keeping: Job? = null
@@ -62,7 +68,7 @@ class QuickModel(app: Application, private val kept: SavedStateHandle) : Android
         wish = next
         // Names of other memos stay as they are typed. The full editor makes links of them.
         editor = EditorState(Writing(key, draft, null, asList = next.asList || draft.items.isNotEmpty()), LinkNames({ null }, { emptyList() })).also { if (next.shared) it.wanted = null }
-        if (next.shared) viewModelScope.launch { known = withContext(lane) { quietly { store.all() } } ?: emptyList() }
+        if (next.shared) viewModelScope.launch { labelColors = withContext(lane) { quietly { store.labelColors() } } ?: emptyMap(); known = withContext(lane) { quietly { store.all() } } ?: emptyList() }
     }
 
     /** The sheet is asked for while it still holds something. Unfinished words stay in it, unless something else was shared. */

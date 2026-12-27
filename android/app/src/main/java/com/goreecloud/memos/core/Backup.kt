@@ -19,13 +19,14 @@ const val MAX_BACKUP_BYTES = 32 * 1024 * 1024
 const val MAX_BACKUP_MEMOS = 50_000
 const val MAX_HISTORY = 100_000
 const val MAX_DRAFTS = 50
+const val MAX_LOOKS = 10_000
 
 data class DraftTarget(val id: String, val revision: Long)
 
 /** Unfinished writing. An automatic one belongs to an open editor and counts up with every save. */
 data class KeptDraft(val id: String, val createdAt: String, val draft: Draft, val target: DraftTarget?, val generation: Long? = null)
 
-data class Backup(val memos: List<Memo>, val history: List<Memo>, val drafts: List<KeptDraft>)
+data class Backup(val memos: List<Memo>, val history: List<Memo>, val drafts: List<KeptDraft>, val labels: List<LabelLook> = emptyList())
 
 class BackupProblem(message: String) : Exception(message)
 
@@ -40,6 +41,8 @@ object BackupFile {
             put("memos", JsonArray(backup.memos.map(::write)))
             put("history", JsonArray(backup.history.map(::write)))
             put("drafts", JsonArray(backup.drafts.map(::write)))
+            // Only when there are some. An older Memos reads the same file and leaves them out.
+            if (backup.labels.isNotEmpty()) put("labels", JsonArray(backup.labels.map(::write)))
         }
         val bytes = root.toString().toByteArray()
         if (bytes.size > MAX_BACKUP_BYTES || backup.memos.size > MAX_BACKUP_MEMOS || backup.history.size > MAX_HISTORY) fail("Your memos do not fit into one backup file of 32 MB.")
@@ -80,7 +83,9 @@ object BackupFile {
         if (version == 1L) return if (root["drafts"] == null) Backup(memos, history, emptyList()) else fail(DAMAGED)
         val drafts = root["drafts"] as? JsonArray ?: fail(DAMAGED)
         if (drafts.size > MAX_DRAFTS) fail(DAMAGED)
-        return Backup(memos, history, drafts.map(::draft).also { all -> if (all.distinctBy { it.id }.size != all.size) fail(DAMAGED) })
+        val labels = if (root["labels"] == null) emptyList() else (root["labels"] as? JsonArray ?: fail(DAMAGED)).also { if (it.size > MAX_LOOKS) fail(DAMAGED) }.map(::label)
+        if (labels.distinctBy { it.name }.size != labels.size) fail(DAMAGED)
+        return Backup(memos, history, drafts.map(::draft).also { all -> if (all.distinctBy { it.id }.size != all.size) fail(DAMAGED) }, labels)
     }
 
     private fun readMemos(value: JsonElement?): List<Memo> {
@@ -108,6 +113,16 @@ object BackupFile {
         },
         color = Paper.of((row["color"] as? JsonPrimitive)?.takeIf { it.isString }?.content) ?: fail(DAMAGED),
     )
+
+    fun label(value: JsonElement): LabelLook {
+        val row = value as? JsonObject ?: fail(DAMAGED)
+        val name = row.text("name", MAX_LABEL)
+        val updatedAt = row.text("updatedAt", 40)
+        if (name.isBlank() || name != name.trim() || !isTimestamp(updatedAt)) fail(DAMAGED)
+        return LabelLook(name, Paper.of(row.text("color", 20)) ?: fail(DAMAGED), updatedAt)
+    }
+
+    fun write(look: LabelLook): JsonElement = JsonObject(linkedMapOf("name" to JsonPrimitive(look.name), "color" to JsonPrimitive(look.color.id), "updatedAt" to JsonPrimitive(look.updatedAt)))
 
     fun memo(value: JsonElement): Memo {
         val row = value as? JsonObject ?: fail(DAMAGED)

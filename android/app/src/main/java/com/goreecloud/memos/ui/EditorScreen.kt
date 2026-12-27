@@ -152,7 +152,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
                     if (choices.tickedLast) for (item in state.items.filter { it.done }) key(item.id) { ItemRow(state, item, query, at) }
                 }
                 if (state.labels.isNotEmpty()) FlowRow(Modifier.padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    for (label in state.labels) Chip(label, onClick = { sheet = "labels" }, background = colors.shade)
+                    for (label in state.labels) Chip(label, onClick = { sheet = "labels" }, background = labelTint(label, colors.shade))
                 }
                 // The rest of the page takes a tap as well.
                 Box(Modifier.fillMaxWidth().height(120.dp).clickable(remember { MutableInteractionSource() }, null) { state.wanted = if (state.isList) state.items.lastOrNull { !it.done }?.id else BODY })
@@ -174,7 +174,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
 
     when (sheet) {
         "color" -> PaperSheet(state.color, { state.color = it }) { sheet = null }
-        "labels" -> LabelSheet(state.labels, board, { state.labels = it }) { sheet = null }
+        "labels" -> LabelSheet(state.labels, board, { state.labels = it }, model::colorLabel) { sheet = null }
         "history" -> session.target?.let { target -> History(model, target.id, board, onRestore = { version -> sheet = null; model.finish(latest, state.draft(), state.pinned) { memo -> if (memo != null) model.goBackTo(memo, version) } }) { sheet = null } }
         "more" -> Sheet({ sheet = null }) {
             val text = { plainText(state.draft()) { board.byId[it]?.name } }
