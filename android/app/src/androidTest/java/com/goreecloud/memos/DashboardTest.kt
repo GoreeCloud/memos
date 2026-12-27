@@ -18,10 +18,12 @@ import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import com.goreecloud.memos.core.*
 import com.goreecloud.memos.data.Look
@@ -62,7 +64,9 @@ class DashboardTest {
     }
 
     @Test fun everythingOnItLeadsSomewhere() {
-        compose.onNodeWithText("Travel").performScrollTo().performClick(); wait("Show all"); wait("Cabin weekend"); compose.onAllNodesWithText("Tomatoes").assertCountEquals(0)
+        // The bar floats above the end of the page, so the page is moved up as a finger would do it.
+        repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = height * .7f, endY = height * .2f) } }; compose.waitForIdle()
+        compose.onNodeWithText("Travel").performClick(); wait("Show all"); wait("Cabin weekend"); compose.onAllNodesWithText("Tomatoes").assertCountEquals(0)
         // The whole board is back, and it begins at its top.
         back(); wait("Groceries"); compose.onNodeWithText("Groceries").assertIsDisplayed(); compose.onAllNodesWithText("Show all").assertCountEquals(0)
         back(); wait("Still to do")
