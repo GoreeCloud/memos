@@ -22,7 +22,6 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsTopHeight
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
@@ -45,6 +44,7 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -186,9 +186,10 @@ private fun Numbers(model: MemosModel) {
                 Box(Modifier.padding(top = 5.dp).fillMaxWidth().height(7.dp).background(colors.tonal, CircleShape)) { if (used > 0) Box(Modifier.fillMaxWidth(maxOf(.02f, used.toFloat() / most)).fillMaxHeight().background(colors.mark, CircleShape)) }
             }
             Head("How Memos is doing")
-            FlowRow(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                for ((name, speed) in listOf("Opening" to Speed.Opening, "Saving" to Speed.Saving, "Searching" to Speed.Searching)) says(all.typical[speed], speed == Speed.Opening).let { (value, unit) -> Value(name, value, unit) }
-                Value("Problems", number(all.troubles.values.sum()), "")
+            val values = listOf("Opening" to Speed.Opening, "Saving" to Speed.Saving, "Searching" to Speed.Searching).map { (name, speed) -> says(all.typical[speed], speed == Speed.Opening).let { (value, unit) -> Triple(name, value, unit) } } + Triple("Problems", number(all.troubles.values.sum()), "")
+            // Four in a row, or two and two with large letters.
+            Column(verticalArrangement = Arrangement.spacedBy(14.dp)) {
+                for (some in values.chunked(if (LocalDensity.current.fontScale > 1.2f) 2 else 4)) Row(Modifier.fillMaxWidth()) { for ((name, value, unit) in some) Value(name, value, unit, Modifier.weight(1f)) }
             }
             if (all.troubles.isNotEmpty()) Text("Problems: " + all.troubles.entries.joinToString(", ") { "${number(it.value)} ${troubles[it.key]}" } + ".", Modifier.padding(top = 10.dp), style = Type.help, color = colors.soft)
             Text("Typical times: half were quicker, half were slower.", Modifier.padding(top = 10.dp), style = Type.help, color = colors.soft)
@@ -218,7 +219,7 @@ private fun Numbers(model: MemosModel) {
 private fun Head(text: String) = Text(text, Modifier.padding(top = 22.dp, bottom = 14.dp).semantics { heading() }, style = Type.thought)
 
 @Composable
-private fun Value(name: String, value: String, unit: String) = Column(Modifier.widthIn(min = 64.dp).semantics(mergeDescendants = true) { }) {
+private fun Value(name: String, value: String, unit: String, modifier: Modifier) = Column(modifier.semantics(mergeDescendants = true) { }) {
     Text(name, style = Type.help.copy(fontSize = 13.5.sp), color = colors.soft)
     Row(verticalAlignment = Alignment.Bottom, horizontalArrangement = Arrangement.spacedBy(3.dp)) {
         Text(value, Modifier.alignByBaseline(), style = Type.thought.copy(fontSize = 23.sp, lineHeight = 28.sp), maxLines = 1)

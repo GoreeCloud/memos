@@ -85,14 +85,15 @@ fun DashboardScreen(model: MemosModel, board: Board, onBoard: (label: String?) -
         if (active.isEmpty() && board.drafts.isEmpty()) return@Column Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo", writing = true) { model.write() }
 
         // Four in a row. With large letters two and two, so that no word breaks.
+        val large = LocalDensity.current.fontScale > 1.2f
         val numbers = listOf<@Composable RowScope.() -> Unit>(
             { Number(active.size, if (active.size == 1) "memo" else "memos", "Show all memos", Modifier.weight(1f)) { onBoard(null) } },
             { Number(active.count { it.pinned }, "pinned", "Show pinned memos", Modifier.weight(1f)) { model.choose { it.copy(pinsFolded = false) }; onBoard(null) } },
-            { Number(left, if (left == 1) "thing to do" else "things to do", "Show everything to do", Modifier.weight(1.24f)) { all = true } },
-            { Number(board.drafts.size, "unfinished", "Show unfinished memos", Modifier.weight(1.1f)) { onBoard(null) } },
+            { Number(left, if (left == 1) "thing to do" else "things to do", "Show everything to do", Modifier.weight(if (large) 1f else 1.24f)) { all = true } },
+            { Number(board.drafts.size, "unfinished", "Show unfinished memos", Modifier.weight(if (large) 1f else 1.1f)) { onBoard(null) } },
         )
         Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(colors.brand).padding(horizontal = 6.dp, vertical = 5.dp)) {
-            for (some in numbers.chunked(if (LocalDensity.current.fontScale > 1.2f) 2 else 4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { for (one in some) one() }
+            for (some in numbers.chunked(if (large) 2 else 4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { for (one in some) one() }
         }
 
         if (open.isNotEmpty()) {
