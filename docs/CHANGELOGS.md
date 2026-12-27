@@ -1,8 +1,20 @@
 # Changelogs
 
+## Android 0.2.0-dev, development
+
+Signed for the founder's own phone. Not released.
+
+- Memos opens on Dashboard: what is still to do, with ticks right there, unfinished and recent memos, and all labels.
+- The bar has Dashboard, Memos, the plus, Analytics and Settings. Archive and Trash are the first two rows of Settings.
+- Labels have the six colors of memos, a little stronger. Their color can be changed while labeling a memo or in Settings, where labels can also be renamed, joined and removed, with undo.
+- Analytics, off until somebody turns it on. The same numbers and rules as in the web app, kept on the phone for one year and never sent.
+- No title above the board.
+- The database is version 2 and keeps the colors of labels. An update from 0.1.0 keeps every memo, but 0.1.0 cannot be installed over it again.
+- Backups carry the colors of labels. Other versions read the same file and leave them out.
+
 ## Android 0.1.0-dev, development
 
-Not signed and not released.
+Signed for the founder's own phone on December 26, 2026. Not released.
 
 - The first part of the native Android app: board, editor, search, labels, archive, trash, earlier versions, backup and restore, and settings.
 - Three widgets: quick capture, a checklist to tick on the home screen, and a board. A widget shows no memo until somebody chooses which.

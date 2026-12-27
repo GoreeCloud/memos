@@ -8,4 +8,6 @@ On the same day he approved with “Yes to all”: 8. [choosing what a widget sh
 
 Later that day, at 11:31, also with “Yes to all”: setup in four steps ([1 and 2](setup-1.png), [3 and 4](setup-2.png)) and the four tips ([list and search](tips-1.png), [pin and links](tips-2.png)).
 
+On December 27, 2026, with “Yes to all”: [the board without a title and Settings](board-and-settings.png), [labels in color](label-colors.png), [Dashboard](dashboard.png), [Analytics](analytics.png), and for the time with a server [all devices](all-devices.png) and [no connection or two changes at once](connection.png). A minute later: “Dashboard should be the first button and the default screen when the app opens”. The drawings show that order. The bar in the older drawings is replaced by this one.
+
 `draw.mjs` and `parts.mjs` draw them with Playwright, and `move.mjs` films the two movements. Their paths fit the workspace they were made in and need a change elsewhere. All names and memos are made up.
