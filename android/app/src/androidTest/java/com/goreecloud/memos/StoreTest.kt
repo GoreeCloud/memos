@@ -107,7 +107,7 @@ class StoreTest {
             db.execSQL("CREATE TABLE history (id TEXT NOT NULL REFERENCES memos(id) ON DELETE CASCADE, revision INTEGER NOT NULL, record TEXT NOT NULL, PRIMARY KEY (id, revision)) WITHOUT ROWID")
             db.execSQL("CREATE TABLE drafts (id TEXT PRIMARY KEY NOT NULL, record TEXT NOT NULL) WITHOUT ROWID")
             db.execSQL("INSERT INTO memos VALUES ('boots', 2, ?)", arrayOf(BackupFile.write(list).toString()))
-            for (one in listOf(memo, list)) db.execSQL("INSERT INTO history VALUES ('boots', ?, ?)", arrayOf(one.revision, BackupFile.write(one).toString()))
+            for (one in listOf(memo, list)) db.execSQL("INSERT INTO history VALUES ('boots', ?, ?)", arrayOf<Any>(one.revision, BackupFile.write(one).toString()))
             db.execSQL("INSERT INTO drafts VALUES ('d-1', ?)", arrayOf(BackupFile.write(kept).toString()))
             db.version = 1
         }
