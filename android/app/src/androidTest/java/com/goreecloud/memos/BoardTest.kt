@@ -39,7 +39,7 @@ class BoardTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(Drawn()).around(compose)
 
-    @Before fun board() { wait("Groceries") }
+    @Before fun board() { wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("Search memos"); wait("Groceries") }
 
     private fun wait(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
@@ -78,7 +78,7 @@ class BoardTest {
         picture("memo-menu")
         compose.onNodeWithText("Move to trash").performClick(); gone("Cabin weekend")
         assertEquals(Status.Trashed, stored("cabin").status)
-        compose.onNodeWithText("Trash").performClick(); wait("Gone"); wait("Cabin weekend")
+        compose.onNodeWithText("Settings").performClick(); wait("Appearance"); compose.onNodeWithText("Trash").performClick(); wait("Gone"); wait("Cabin weekend")
         picture("trash")
         tap("Restore: Cabin weekend"); gone("Cabin weekend"); until { stored("cabin").status == Status.Active }
         compose.onNodeWithText("Empty trash").performClick(); compose.onNodeWithText("Delete for good").performClick(); wait("The trash is empty")
@@ -95,11 +95,10 @@ class BoardTest {
         compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
         back(); wait("Groceries")
         compose.onNodeWithText("Settings").performClick(); wait("Appearance")
-        picture("settings")
         compose.onNodeWithText("Memo size, how much shows, labels").performClick(); wait("Labels above the board")
         val switch = compose.onNode(isToggleable() and hasText("Labels above the board"))
         switch.assertIsOff(); picture("settings-board"); switch.performClick(); switch.assertIsOn()
-        back(); back(); wait("All")
+        back(); back(); wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("All")
         compose.onNodeWithText("All").assertIsSelected()
         compose.onAllNodesWithText("Garden").onFirst().performClick(); gone("Groceries"); compose.onNodeWithText("All").assertIsNotSelected()
     }
@@ -140,7 +139,7 @@ class BoardTest {
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         until { app.store.drafts().singleOrNull()?.draft?.body == "Half a sentence" }
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        tap("Save and go back"); wait("Memos"); wait("Half a sentence")
+        tap("Save and go back"); wait("Search memos"); wait("Half a sentence")
         until { app.store.all().any { it.body == "Half a sentence" } && app.store.drafts().isEmpty() }
     }
 

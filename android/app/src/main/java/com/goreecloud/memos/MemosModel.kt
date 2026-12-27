@@ -2,12 +2,14 @@ package com.goreecloud.memos
 
 import android.app.Application
 import android.net.Uri
+import android.os.SystemClock
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import com.goreecloud.memos.core.BackupFile
 import com.goreecloud.memos.core.BackupProblem
 import com.goreecloud.memos.core.Draft
 import com.goreecloud.memos.core.DraftTarget
+import com.goreecloud.memos.core.Feature
 import com.goreecloud.memos.core.KeptDraft
 import com.goreecloud.memos.core.LinkNames
 import com.goreecloud.memos.core.MAX_BACKUP_BYTES
@@ -16,13 +18,17 @@ import com.goreecloud.memos.core.MemoProblem
 import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.RestorePlan
 import com.goreecloud.memos.core.SealedBackup
+import com.goreecloud.memos.core.Speed
 import com.goreecloud.memos.core.Status
+import com.goreecloud.memos.core.Trouble
 import com.goreecloud.memos.core.boardOrder
 import com.goreecloud.memos.core.linkName
 import com.goreecloud.memos.core.newId
 import com.goreecloud.memos.core.now
 import com.goreecloud.memos.core.revise
+import com.goreecloud.memos.core.toTable
 import com.goreecloud.memos.data.Choices
+import com.goreecloud.memos.data.Numbers
 import com.goreecloud.memos.ui.EditorState
 import com.goreecloud.memos.ui.Guide
 import java.io.IOException
@@ -41,7 +47,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 /** All memos in the order of the board. [ready] is false until they have been read. */
-data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft> = emptyList(), val ready: Boolean = false, val broken: Boolean = false) {
+data class Board(val memos: List<Memo> = emptyList(), val drafts: List<KeptDraft> = emptyList(), val ready: Boolean = false, val broken: Boolean = false, val labelColors: Map<String, Paper> = emptyMap()) {
     val byId: Map<String, Memo> by lazy { memos.associateBy { it.id } }
 }
 
@@ -62,6 +68,8 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     val board: StateFlow<Board> = state
     val guide = Guide(viewModelScope, { choices.value }, ::choose)
     val choices: StateFlow<Choices> = memos.choices.choices
+    val counting = memos.numbers
+    val numbers: StateFlow<Numbers> = counting.numbers
     private val open = MutableStateFlow<Writing?>(null)
     val writing: StateFlow<Writing?> = open
     private val finished = MutableStateFlow<Landing?>(null)
@@ -98,6 +106,10 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** When Memos was opened, in the clock of the phone. It counts once. */
+    var begun = 0L
+    fun opened() { if (begun > 0) counting.timed(Speed.Opening, (SystemClock.elapsedRealtime() - begun).toDouble()); begun = 0 }
+
     fun tell(text: String) { told.trySend(Notice(text)) }
     fun choose(change: (Choices) -> Choices) = memos.choices.change(change(choices.value))
 
@@ -105,9 +117,10 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         try {
             known = stamp()
             val all = store.all().sortedWith(boardOrder)
-            state.value = Board(all, store.drafts(), ready = true)
+            state.value = Board(all, store.drafts(), ready = true, labelColors = store.labelColors())
         } catch (problem: Exception) {
             state.update { it.copy(ready = true, broken = true) }
+            counting.failed(Trouble.Opening)
             if (problem is RuntimeException && problem !is android.database.SQLException) throw problem
         }
     }
@@ -122,12 +135,13 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         } catch (problem: BackupProblem) {
             told.send(Notice(problem.message!!))
         } catch (_: android.database.SQLException) {
+            counting.failed(Trouble.Saving)
             told.send(Notice("That could not be saved. Is there free space on the phone?"))
             refresh()
         }
     }
 
-    private fun refresh() { known = stamp(); runCatching { state.value = Board(store.all().sortedWith(boardOrder), store.drafts(), ready = true) } }
+    private fun refresh() { known = stamp(); runCatching { state.value = Board(store.all().sortedWith(boardOrder), store.drafts(), ready = true, labelColors = store.labelColors()) } }
 
     private fun show(changed: List<Memo>, removed: Set<String> = emptySet()) = state.update { board ->
         known = stamp()
@@ -135,15 +149,19 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         board.copy(memos = (board.memos.filter { it.id !in ids } + changed).sortedWith(boardOrder))
     }
 
+    private fun saved(start: Long) = counting.timed(Speed.Saving, (System.nanoTime() - start) / 1e6)
+
     // Changes to memos on the board
 
-    private fun change(seen: List<Memo>, notice: String?, undo: ((Memo) -> Memo)? = null, how: (Memo) -> Memo): Job = work {
+    private fun change(seen: List<Memo>, notice: String?, undo: ((Memo) -> Memo)? = null, counts: Boolean = true, how: (Memo) -> Memo): Job = work {
+        val start = System.nanoTime()
         // Two quick taps are two changes, and the second one builds on the first.
         val current = seen.map { state.value.byId[it.id] ?: it }
         val before = current.associateBy { it.id }
-        val after = store.updateAll(current, how)
+        val after = store.updateAll(current, counts, how)
         show(after)
-        if (notice != null) told.send(Notice(notice, undo?.let { back -> { change(after, null) { now -> back(before.getValue(now.id)).let { old -> revise(now, now.revision, now(), old.draft, old.pinned, old.status) } } } }))
+        saved(start)
+        if (notice != null) told.send(Notice(notice, undo?.let { back -> { change(after, null, counts = false) { now -> back(before.getValue(now.id)).let { old -> revise(now, now.revision, now(), old.draft, old.pinned, old.status) } } } }))
     }
 
     fun pin(memo: Memo) = change(listOf(memo), if (memo.pinned) "Unpinned" else "Pinned", { it }) { revise(it, it.revision, now(), pinned = !memo.pinned) }
@@ -161,6 +179,18 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
         store.purge(seen)
         show(emptyList(), seen.mapTo(HashSet()) { it.id })
         told.send(Notice(if (seen.size == 1) "Deleted for good" else "${seen.size} memos deleted for good"))
+    }
+
+    // Labels
+
+    fun colorLabel(name: String, color: Paper) = work { store.colorLabel(name, color); refresh() }
+
+    /** Another name for a label, or none. [then] hears it when that is done. */
+    fun changeLabel(from: String, to: String?, merges: Boolean = false, then: () -> Unit = {}) = work {
+        val undo = store.changeLabel(from, to)
+        refresh()
+        withContext(Dispatchers.Main) { then() }
+        told.send(Notice(if (to == null) "“$from” removed" else if (merges) "“$from” is now part of “$to”" else "“$from” is now “$to”") { work { store.undoLabel(undo); refresh() } })
     }
 
     suspend fun history(id: String): List<Memo> = withContext(lane) { store.history(id) }
@@ -229,6 +259,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     fun finish(session: Writing, draft: Draft, pinned: Boolean, shown: Boolean = false, then: (Memo?) -> Unit = {}) {
         keeping?.cancel()
         work {
+            val start = System.nanoTime()
             val current = open.value?.takeIf { it.key == session.key } ?: return@work
             val clean = draft.copy(items = draft.items.filter { it.text.isNotBlank() })
             val key = session.key.takeIf { current.generation > 0 }
@@ -244,6 +275,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
             show(listOf(memo))
             drafts()
             // First where it goes, then that the editor closes. The screen reads both when it changes.
+            saved(start)
             finished.value = if (shown && memo.status == Status.Active) Landing(memo, memo.revision != current.target?.revision) else null
             open.value = null
             withContext(Dispatchers.Main) { then(memo) }
@@ -282,7 +314,17 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
             resolver.openOutputStream(to, "wt")?.use { it.write(bytes); true } ?: false
         } catch (_: IOException) { false } catch (_: SecurityException) { false }
         val read = if (!written) null else try { resolver.openInputStream(to)?.use { it.readBytes() } } catch (_: IOException) { null }
+        if (read?.contentEquals(bytes) == true) counting.counted(Feature.Files) else counting.failed(Trouble.Files)
         told.send(Notice(if (read?.contentEquals(bytes) == true) "Backup saved and checked: ${count(backup.memos.size)}" else "The backup was not saved. Choose another place and try again."))
+    }
+
+    /** The numbers as a table that every spreadsheet opens. */
+    fun saveNumbers(to: Uri) = work {
+        val text = toTable(numbers.value.days).toByteArray()
+        val written = try {
+            getApplication<Application>().contentResolver.openOutputStream(to, "wt")?.use { it.write(text); true } ?: false
+        } catch (_: IOException) { false } catch (_: SecurityException) { false }
+        told.send(Notice(if (written) "Numbers saved to a file" else "The file was not saved. Choose another place and try again."))
     }
 
     /** [locked] is called when the file needs a passphrase. */

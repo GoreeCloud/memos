@@ -17,6 +17,7 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.TextAutoSize
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import com.goreecloud.memos.core.Memo
 import com.goreecloud.memos.core.Status
 import com.goreecloud.memos.core.orderItems
@@ -113,11 +115,11 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
                 if (items.size > most) Text("${items.size - most} more", Modifier.padding(start = 28.dp, top = 2.dp), style = Type.small, color = colors.soft)
             }
             if (memo.labels.isNotEmpty()) FlowRow(horizontalArrangement = Arrangement.spacedBy(6.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                for (label in memo.labels) Text(marked(AnnotatedString(label), query, colors), Modifier.background(colors.shade, CircleShape).padding(horizontal = 10.dp, vertical = 3.dp), style = Type.small.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                for (label in memo.labels) Text(marked(AnnotatedString(label), query, colors), Modifier.background(labelTint(label, colors.shade), CircleShape).padding(horizontal = 10.dp, vertical = 3.dp), style = Type.small.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
             Row(Modifier.fillMaxWidth().heightIn(min = 40.dp), verticalAlignment = Alignment.CenterVertically) {
                 val date = shortDate(memo.updatedAt, DateFormat.is24HourFormat(LocalContext.current))
-                Text(if (memo.items.isEmpty()) date else "${memo.done} of ${memo.items.size} done", Modifier.weight(1f), style = Type.small, color = colors.soft)
+                Text(if (memo.items.isEmpty()) date else "${memo.done} of ${memo.items.size} done", Modifier.weight(1f), style = Type.small, color = colors.soft, maxLines = 1, softWrap = false, autoSize = TextAutoSize.StepBased(11.sp, Type.small.fontSize))
                 if (!selecting) {
                     if (!active) RoundButton(Symbols.Restore, "Restore: ${memo.name}", { actions.restore(memo) }, Modifier.offset(x = 8.dp), size = 19)
                     RoundButton(Symbols.More, "More actions: ${memo.name}", { actions.menu(memo) }, Modifier.offset(x = 14.dp), size = 20)

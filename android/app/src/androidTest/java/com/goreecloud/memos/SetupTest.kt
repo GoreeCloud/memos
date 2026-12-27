@@ -37,6 +37,7 @@ class SetupTest {
     private fun gone(text: String) = compose.waitUntil(15_000) { !there(text) }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     private fun picture(name: String) { compose.waitForIdle(); photograph(name) }
+    private fun board() { tap("Memos"); wait("Search memos") }
     private fun set(next: Choices) = compose.runOnUiThread { app.choices.change(next) }
 
     /** Only these memos, as somebody has them who just began. */
@@ -91,7 +92,7 @@ class SetupTest {
     @Test fun theTipForAPinLeavesWithATapOnThePin() {
         wait("Groceries")
         only(create(Draft(body = "Ask Ana about the garden key", color = Paper.Rose), "ana", now()), create(Draft("Groceries", color = Paper.Moss, items = listOf(Item("1", "Eggs", false), Item("2", "Lemons", false), Item("3", "Rice", true))), "list", "2026-12-01T10:00:00.000Z"))
-        set(Choices(look = Look.Light, welcomed = true)); wait("Keep it on top"); picture("tip-pin")
+        set(Choices(look = Look.Light, welcomed = true)); board(); wait("Keep it on top"); picture("tip-pin")
         // A list is there already, so its tip is not needed.
         compose.waitUntil(15_000) { Tip.Checklist in choices.tipsDone }
         compose.onNodeWithContentDescription("Pin: Ask Ana about the garden key").performClick(); gone("Keep it on top")
@@ -112,7 +113,7 @@ class SetupTest {
     @Test fun theTipForTheSearchComesWithTenMemosAndLeavesWithLater() {
         wait("Groceries")
         app.store.add(Draft("Ferns", "Water them on Sunday")); app.store.add(Draft("Paint", "White"))
-        set(Choices(look = Look.Dark, welcomed = true)); wait("Find anything"); picture("tip-search")
+        set(Choices(look = Look.Dark, welcomed = true)); board(); wait("Find anything"); picture("tip-search")
         tap("Later"); gone("Find anything")
         assertFalse(choices.tipsOff); assertFalse(Tip.Search in choices.tipsDone)
         // Asking for them brings them back at once, also for what is done already.

@@ -16,9 +16,10 @@ val app get() = ApplicationProvider.getApplicationContext<MemosApp>()
 /** Every test begins with the memos of the approved drawings. */
 class Drawn : ExternalResource() {
     override fun before() {
+        app.numbers.turn(false); app.numbers.delete()
         app.choices.change(Choices(look = Look.Light, welcomed = true, tipsOff = true))
         val db = app.store.writableDatabase
-        for (table in listOf("history", "memos", "drafts")) db.delete(table, null, null)
+        for (table in listOf("history", "memos", "drafts", "labels")) db.delete(table, null, null)
         fun ago(hours: Long) = Instant.now().minus(hours, ChronoUnit.HOURS).truncatedTo(ChronoUnit.MILLIS).toString()
         fun one(id: String, draft: Draft, hours: Long, pinned: Boolean = false, status: Status = Status.Active) = create(draft, id, ago(hours)).copy(pinned = pinned, status = status)
         val memos = listOf(

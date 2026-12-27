@@ -87,20 +87,21 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = null, symbol: ImageVector? = null, background: Color = colors.tonal) {
-    val ink = if (on) colors.onBrand else colors.text
+fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = null, symbol: ImageVector? = null, background: Color = colors.tonal, countColor: Color = colors.soft, tinted: Boolean = false) {
+    // A label keeps its color when it is chosen. A line around it and a tick say so.
+    val ink = if (on && !tinted) colors.onBrand else colors.text
     Row(
-        Modifier.heightIn(min = 42.dp).clip(CircleShape).background(if (on) colors.brand else background).selectable(on, role = Role.Button, onClick = onClick).padding(horizontal = 17.dp, vertical = 8.dp),
+        Modifier.heightIn(min = 42.dp).clip(CircleShape).background(if (on && !tinted) colors.brand else background).then(if (on && tinted) Modifier.border(2.dp, colors.mark, CircleShape) else Modifier).selectable(on, role = Role.Button, onClick = onClick).padding(horizontal = 17.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        if (symbol != null) Symbol(symbol, 17, ink)
+        if (symbol != null) Symbol(symbol, 17, ink) else if (on && tinted) Symbol(Symbols.Check, 17, ink)
         Text(text, style = Type.section, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
-        if (count != null) Text("$count", style = Type.section.copy(fontWeight = FontWeight.Medium), color = if (on) ink else colors.soft)
+        if (count != null) Text("$count", style = Type.section.copy(fontWeight = FontWeight.Medium), color = if (on) ink else countColor)
     }
 }
 
 @Composable
-fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46, together: Boolean = false) {
+fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46, together: Boolean = false, labels: Boolean = false) {
     Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (paper in Paper.entries) {
             val on = paper == chosen
@@ -109,7 +110,7 @@ fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifi
                 (if (together) Modifier.weight(1f).height(48.dp) else Modifier.size(maxOf(48, size).dp)).clip(CircleShape).selectable(on, role = Role.RadioButton) { onChoose(paper) }.semantics { contentDescription = paper.label },
                 contentAlignment = Alignment.Center,
             ) {
-                Box(Modifier.size(size.dp).background(colors.paper(paper), CircleShape).border(if (on) 2.5.dp else 1.5.dp, if (on) colors.mark else colors.outline, CircleShape), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(size.dp).background(if (labels) colors.tint(paper) else colors.paper(paper), CircleShape).border(if (on) 2.5.dp else 1.5.dp, if (on) colors.mark else colors.outline, CircleShape), contentAlignment = Alignment.Center) {
                     if (on) Symbol(Symbols.Check, 20, colors.mark)
                 }
             }
@@ -140,11 +141,15 @@ fun SheetRow(symbol: ImageVector, text: String, onClick: () -> Unit, more: Strin
 
 /** One line of Settings, with a thin line below it. */
 @Composable
-fun SettingRow(title: String, help: String?, modifier: Modifier = Modifier, symbol: ImageVector? = null, end: @Composable RowScope.() -> Unit = {}) {
+fun SettingRow(title: String, help: String?, modifier: Modifier = Modifier, symbol: ImageVector? = null, lead: (@Composable () -> Unit)? = null, end: @Composable RowScope.() -> Unit = {}) {
     Column(modifier.fillMaxWidth()) {
         Row(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalAlignment = Alignment.CenterVertically) {
             if (symbol != null) {
                 Symbol(symbol, 22, colors.soft)
+                Spacer(Modifier.width(18.dp))
+            }
+            if (lead != null) {
+                lead()
                 Spacer(Modifier.width(18.dp))
             }
             Column(Modifier.weight(1f)) {

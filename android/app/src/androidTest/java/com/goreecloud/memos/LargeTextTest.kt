@@ -10,9 +10,12 @@ import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
+import androidx.compose.ui.test.onRoot
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
+import androidx.compose.ui.test.performTouchInput
+import androidx.compose.ui.test.swipeUp
 import androidx.compose.ui.unit.dp
 import androidx.test.ext.junit.runners.AndroidJUnit4
 import androidx.test.platform.app.InstrumentationRegistry
@@ -42,8 +45,9 @@ class LargeTextTest {
 
     @Test fun everythingCanStillBeReadAndReached() {
         assertTrue(compose.activity.resources.configuration.fontScale > 1.7f)
-        wait("Groceries"); picture("large-board")
-        for (name in listOf("Archive", "Trash", "Settings")) compose.onAllNodesWithText(name).onFirst().assertIsDisplayed()
+        wait("Still to do"); picture("large-dashboard")
+        for (name in listOf("Memos", "Analytics", "Settings")) compose.onAllNodesWithText(name).onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Memos").performClick(); wait("Search memos"); wait("Groceries"); picture("large-board")
         compose.onNodeWithContentDescription("New memo").performClick(); wait("Done")
         compose.onNodeWithText("Done").assertIsDisplayed().assertHeightIsAtLeast(44.dp)
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Eggs\nLemons\nOlive oil"); picture("large-editor")
@@ -53,6 +57,7 @@ class LargeTextTest {
         compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Settings").assertIsDisplayed() }.isSuccess }
         compose.waitForIdle(); Thread.sleep(600)
         compose.onNodeWithText("Settings").performClick(); wait("Appearance"); picture("large-settings")
+        compose.onNodeWithText("Analytics").performClick(); wait("Start counting"); picture("large-analytics"); repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = height * .7f, endY = height * .2f) } }; compose.waitForIdle(); compose.onNodeWithText("Start counting").assertIsDisplayed().performClick(); wait("What you use"); picture("large-numbers")
     }
 
     @Test fun setupFitsAndTheTipsDoToo() {
@@ -64,7 +69,8 @@ class LargeTextTest {
             if (step == 3) compose.onNodeWithText("Bring in a backup").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(if (step == 3) "Start writing" else "Next").assertIsDisplayed().performClick()
         }
-        compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(tipsAgain = true, pinsFolded = true)) }
+        wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("Search memos")
+        compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(tipsAgain = true, tipsDone = emptySet(), pinsFolded = true)) }
         wait("Keep it on top"); picture("large-tip")
         compose.onNodeWithText("No more tips").assertIsDisplayed()
     }
