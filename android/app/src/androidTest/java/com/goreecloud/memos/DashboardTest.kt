@@ -63,7 +63,8 @@ class DashboardTest {
 
     @Test fun everythingOnItLeadsSomewhere() {
         compose.onNodeWithText("Travel").performScrollTo().performClick(); wait("Show all"); wait("Cabin weekend"); compose.onAllNodesWithText("Tomatoes").assertCountEquals(0)
-        back(); wait("Groceries"); compose.onAllNodesWithText("Show all").assertCountEquals(0)
+        // The whole board is back, and it begins at its top.
+        back(); wait("Groceries"); compose.onNodeWithText("Groceries").assertIsDisplayed(); compose.onAllNodesWithText("Show all").assertCountEquals(0)
         back(); wait("Still to do")
         compose.onNodeWithContentDescription("9 memos").performClick(); wait("Search memos")
         // No title under the search bar.

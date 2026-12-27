@@ -187,6 +187,8 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize().then(if (landing != null) Modifier.onGloballyPositioned { landing.window = it.boundsInRoot() } else Modifier), grid,
                     contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 150.dp), verticalItemSpacing = 10.dp, horizontalArrangement = Arrangement.spacedBy(10.dp),
                 ) {
+                    // The board holds on to its first row. Without this one, what arrives above the first memo would stay out of sight.
+                    full("top") { Spacer(Modifier.height(1.dp)) }
                     val finding = searching && query.isBlank()
                     if (finding && place == Place.Memos) {
                         if (labels.isNotEmpty()) full("labels") {
