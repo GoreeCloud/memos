@@ -173,7 +173,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     /** Several at once. Only memos that really change get a new version, and one Undo takes all of them back. */
     fun pin(seen: List<Memo>, on: Boolean) {
         val some = seen.filter { it.pinned != on }
-        if (some.isNotEmpty()) change(some, "${count(some)} ${if (on) "pinned" else "unpinned"}", { it }) { revise(it, it.revision, now(), pinned = on) }
+        if (some.isNotEmpty()) change(some, if (some.size == 1) (if (on) "Pinned" else "Unpinned") else "${count(some.size)} ${if (on) "pinned" else "unpinned"}", { it }) { revise(it, it.revision, now(), pinned = on) }
     }
 
     fun label(seen: List<Memo>, label: String, on: Boolean) {

@@ -67,7 +67,7 @@ fun shortDate(value: String, clock24: Boolean, zone: ZoneId = ZoneId.systemDefau
 }
 
 class TileActions(
-    val open: (Memo) -> Unit, val menu: (Memo) -> Unit, val pin: (Memo) -> Unit, val tick: (Memo, String) -> Unit, val restore: (Memo) -> Unit,
+    val open: (Memo) -> Unit, val hold: (Memo) -> Unit, val menu: (Memo) -> Unit, val pin: (Memo) -> Unit, val tick: (Memo, String) -> Unit, val restore: (Memo) -> Unit,
     val titleOf: (String) -> String?, val openById: (String) -> Unit,
 )
 
@@ -85,7 +85,7 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
             .shadow(if (colors.dark) 0.dp else 3.dp, shape, ambientColor = Color(0x5023200F), spotColor = Color(0x5023200F))
             .clip(shape).background(colors.paper(memo.color))
             .then(if (chosen) Modifier.border(3.dp, colors.mark, shape) else Modifier)
-            .combinedClickable(onLongClickLabel = "More actions", onLongClick = { actions.menu(memo) }) { actions.open(memo) }
+            .combinedClickable(onLongClickLabel = if (chosen) "Leave out" else "Select", onLongClick = { actions.hold(memo) }) { actions.open(memo) }
             .semantics { if (selecting) selected = chosen },
     ) {
         Column(Modifier.padding(start = 14.dp, end = 14.dp, top = 14.dp, bottom = 4.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -100,7 +100,7 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
                         Modifier.fillMaxWidth().clip(RoundedCornerShape(8.dp))
                             // Holding works on the whole memo, also on a line of its list.
                             .then(
-                                if (active && !selecting) Modifier.combinedClickable(role = Role.Checkbox, onLongClickLabel = "More actions", onLongClick = { actions.menu(memo) }) { actions.tick(memo, item.id) }
+                                if (active && !selecting) Modifier.combinedClickable(role = Role.Checkbox, onLongClickLabel = "Select", onLongClick = { actions.hold(memo) }) { actions.tick(memo, item.id) }
                                     .semantics { toggleableState = ToggleableState(item.done) } else Modifier,
                             )
                             .padding(vertical = 4.5.dp),
@@ -132,9 +132,10 @@ fun MemoTile(memo: Memo, query: String, choices: Choices, selecting: Boolean, ch
 }
 
 @Composable
-fun Tick(done: Boolean, size: Int) {
+fun Tick(done: Boolean, size: Int, some: Boolean = false) {
     val shape = RoundedCornerShape((size / 3.4f).dp)
-    Box(Modifier.padding(top = 1.dp).size(size.dp).then(if (done) Modifier.background(colors.mark, shape) else Modifier.border(1.8.dp, colors.soft, shape)), contentAlignment = Alignment.Center) {
+    Box(Modifier.padding(top = 1.dp).size(size.dp).then(if (done || some) Modifier.background(colors.mark, shape) else Modifier.border(1.8.dp, colors.soft, shape)), contentAlignment = Alignment.Center) {
         if (done) Symbol(Symbols.Check, size * 3 / 4, colors.onMark)
+        else if (some) Box(Modifier.size((size / 2).dp, 2.5.dp).background(colors.onMark, CircleShape))
     }
 }
