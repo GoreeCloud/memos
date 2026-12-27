@@ -27,6 +27,7 @@ import com.goreecloud.memos.core.newId
 import com.goreecloud.memos.core.now
 import com.goreecloud.memos.core.revise
 import com.goreecloud.memos.core.toTable
+import com.goreecloud.memos.core.withLabel
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Numbers
 import com.goreecloud.memos.ui.EditorState
@@ -168,6 +169,17 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     fun paint(memo: Memo, paper: Paper) = change(listOf(memo), null) { revise(it, it.revision, now(), it.draft.copy(color = paper)) }
     fun label(memo: Memo, labels: List<String>) = change(listOf(memo), null) { revise(it, it.revision, now(), it.draft.copy(labels = labels)) }
     fun tick(memo: Memo, item: String) = change(listOf(memo), null) { now -> revise(now, now.revision, now(), now.draft.copy(items = now.items.map { if (it.id == item) it.copy(done = !it.done) else it })) }
+
+    /** Several at once. Only memos that really change get a new version, and one Undo takes all of them back. */
+    fun pin(seen: List<Memo>, on: Boolean) {
+        val some = seen.filter { it.pinned != on }
+        if (some.isNotEmpty()) change(some, "${count(some)} ${if (on) "pinned" else "unpinned"}", { it }) { revise(it, it.revision, now(), pinned = on) }
+    }
+
+    fun label(seen: List<Memo>, label: String, on: Boolean) {
+        val some = seen.filter { withLabel(it.labels, label, on) != it.labels }
+        if (some.isNotEmpty()) change(some, null) { revise(it, it.revision, now(), it.draft.copy(labels = withLabel(it.labels, label, on))) }
+    }
 
     fun move(seen: List<Memo>, to: Status) {
         if (seen.isEmpty()) return

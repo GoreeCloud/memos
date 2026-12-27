@@ -27,6 +27,15 @@ class OverviewTest {
         assertEquals(listOf("Garden" to 1, "garden shed" to 1, "Home" to 2), allLabels(memos + memo("d", "Gone", status = Status.Trashed)))
     }
 
+    @Test fun `several memos get a label together`() {
+        val memos = listOf(memo("a", "Home"), memo("b", "Home", "Garden"), memo("c"))
+        assertEquals(mapOf("Home" to 2, "Garden" to 1), sharedLabels(memos))
+        assertEquals(listOf(listOf("Home"), listOf("Home", "Garden"), listOf("Home")), memos.map { withLabel(it.labels, "Home", true) })
+        assertEquals(listOf(emptyList(), listOf("Garden"), emptyList()), memos.map { withLabel(it.labels, "Home", false) })
+        val full = List(MAX_LABELS) { "l$it" }
+        assertEquals("a full memo stays as it is", full, withLabel(full, "one more", true))
+    }
+
     @Test fun `a long list does not hide the others`() {
         val memos = listOf(memo("a", items = "....x"), memo("b", items = "x.."), memo("c", items = "..", status = Status.Archived))
         val open = openItems(memos)

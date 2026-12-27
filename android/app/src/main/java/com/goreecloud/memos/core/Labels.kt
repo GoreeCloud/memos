@@ -26,3 +26,13 @@ fun allLabels(memos: List<Memo>): List<Pair<String, Int>> =
 
 /** What a label change did, so that it can be taken back. */
 class LabelUndo(val labels: Map<String, Pair<List<String>, List<String>>>, val looks: List<LabelLook>, val gone: List<String>)
+
+/** How many of several memos have a label. */
+fun sharedLabels(memos: List<Memo>): Map<String, Int> = memos.flatMap { it.labels }.groupingBy { it }.eachCount()
+
+/** Gives a label to a memo or takes it away. A memo that is full stays as it is. */
+fun withLabel(labels: List<String>, label: String, on: Boolean): List<String> = when {
+    !on -> labels - label
+    label in labels || labels.size >= MAX_LABELS -> labels
+    else -> labels + label
+}
