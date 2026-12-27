@@ -10,6 +10,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.IntrinsicSize
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -38,6 +39,7 @@ import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.heading
@@ -82,11 +84,15 @@ fun DashboardScreen(model: MemosModel, board: Board, onBoard: (label: String?) -
         if (board.broken) return@Column Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again") { model.read() }
         if (active.isEmpty() && board.drafts.isEmpty()) return@Column Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo", writing = true) { model.write() }
 
-        Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min).clip(RoundedCornerShape(26.dp)).background(colors.brand).padding(horizontal = 6.dp, vertical = 5.dp)) {
-            Number(active.size, if (active.size == 1) "memo" else "memos", "Show all memos", Modifier.weight(1f)) { onBoard(null) }
-            Number(active.count { it.pinned }, "pinned", "Show pinned memos", Modifier.weight(1f)) { model.choose { it.copy(pinsFolded = false) }; onBoard(null) }
-            Number(left, if (left == 1) "thing to do" else "things to do", "Show everything to do", Modifier.weight(1.24f)) { all = true }
-            Number(board.drafts.size, "unfinished", "Show unfinished memos", Modifier.weight(1.1f)) { onBoard(null) }
+        // Four in a row. With large letters two and two, so that no word breaks.
+        val numbers = listOf<@Composable RowScope.() -> Unit>(
+            { Number(active.size, if (active.size == 1) "memo" else "memos", "Show all memos", Modifier.weight(1f)) { onBoard(null) } },
+            { Number(active.count { it.pinned }, "pinned", "Show pinned memos", Modifier.weight(1f)) { model.choose { it.copy(pinsFolded = false) }; onBoard(null) } },
+            { Number(left, if (left == 1) "thing to do" else "things to do", "Show everything to do", Modifier.weight(1.24f)) { all = true } },
+            { Number(board.drafts.size, "unfinished", "Show unfinished memos", Modifier.weight(1.1f)) { onBoard(null) } },
+        )
+        Column(Modifier.fillMaxWidth().clip(RoundedCornerShape(26.dp)).background(colors.brand).padding(horizontal = 6.dp, vertical = 5.dp)) {
+            for (some in numbers.chunked(if (LocalDensity.current.fontScale > 1.2f) 2 else 4)) Row(Modifier.fillMaxWidth().height(IntrinsicSize.Min)) { for (one in some) one() }
         }
 
         if (open.isNotEmpty()) {
