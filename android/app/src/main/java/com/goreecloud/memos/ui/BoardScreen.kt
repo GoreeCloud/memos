@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.fillMaxSize
@@ -71,7 +72,9 @@ import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.LiveRegionMode
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
@@ -82,6 +85,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
 import com.goreecloud.memos.MemosModel
+import com.goreecloud.memos.count
 import com.goreecloud.memos.core.Feature
 import com.goreecloud.memos.core.KeptDraft
 import com.goreecloud.memos.core.Memo
@@ -108,7 +112,7 @@ enum class Place(val label: String, val symbol: ImageVector) {
 private const val PINNED = "Pinned"
 
 /** For a picture of a memo that nobody can tap. */
-private fun still(board: Board) = TileActions({}, {}, {}, { _, _ -> }, {}, { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, {})
+private fun still(board: Board) = TileActions({}, {}, {}, {}, { _, _ -> }, {}, { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, {})
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -123,13 +127,18 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     var searching by rememberSaveable(place) { mutableStateOf(false) }
     var selection by rememberSaveable(place) { mutableStateOf<List<String>?>(null) }
     var menu by remember { mutableStateOf<String?>(null) }
+    var labeling by rememberSaveable(place) { mutableStateOf(false) }
+    var purging by rememberSaveable(place) { mutableStateOf(false) }
     var typedAt by remember { mutableLongStateOf(0L) }
     var counted by rememberSaveable(place) { mutableStateOf(false) }
     val typing = WindowInsets.isImeVisible
     val spots = rememberSpots()
     val chosen = selection?.mapNotNull { board.byId[it] }?.filter { it.status == place.status }
+    // Memos can leave while they are selected, for example through a widget.
+    LaunchedEffect(board.ready, chosen?.isEmpty()) { if (board.ready && chosen?.isEmpty() == true) selection = null }
     val focus = LocalFocusManager.current
 
+    fun choose(memo: Memo) { selection = (selection ?: emptyList()).let { if (memo.id in it) it - memo.id else it + memo.id }.ifEmpty { null } }
     fun leaveSearch() { searching = false; query = ""; focus.clearFocus() }
     BackHandler(place != Place.Dashboard) { onPlace(if (place.inBar != place) place.inBar else Place.Dashboard) }
     BackHandler(label != null) { onLabel(null) }
@@ -143,9 +152,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     Box(Modifier.fillMaxSize().background(colors.canvas)) {
         if (!place.holdsMemos) page() else Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (chosen != null) SelectionBar(
-                chosen, place, onClose = { selection = null },
-                onAll = { selection = find(board.memos, query, place.status, label).map { it.id } },
-                onMove = { to -> model.move(chosen, to); selection = null },
+                chosen.size, onClose = { selection = null }, onAll = { selection = find(board.memos, query, place.status, label).map { it.id } },
             ) else SearchBar(query, searching, dark, place, Modifier.spot(spots, Tip.Search.name), onQuery = { query = it; typedAt = System.nanoTime(); if (it.isNotBlank()) model.guide.done(Tip.Search) else counted = false }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
             BoxWithConstraints(Modifier.weight(1f)) {
                 val width = maxWidth
@@ -165,7 +172,9 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 LaunchedEffect(query.isBlank()) { if (query.isNotBlank() && !counted) { delay(1_000); counted = true; model.counting.counted(Feature.Searches) } }
                 val actions = remember(board, selection) {
                     TileActions(
-                        open = { memo -> if (selection == null) model.edit(memo, query.trim()) else selection = selection!!.let { if (memo.id in it) it - memo.id else it + memo.id }.ifEmpty { null } },
+                        open = { memo -> if (selection == null) model.edit(memo, query.trim()) else choose(memo) },
+                        // Holding a memo selects it right away.
+                        hold = { memo -> focus.clearFocus(); choose(memo) },
                         menu = { memo -> if (selection == null) { focus.clearFocus(); menu = memo.id } },
                         pin = { memo -> if (!memo.pinned) model.guide.done(Tip.Pin); model.pin(memo) }, tick = model::tick, restore = { model.move(listOf(it), Status.Active) },
                         titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } },
@@ -255,6 +264,18 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
         AnimatedVisibility(!typing && selection == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
             BottomBar(place.inBar, Modifier.spot(spots, "bar"), onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); onLabel(null) } else onPlace(it) }, onNew = { model.write(label = label) })
         }
+        AnimatedVisibility(!typing && selection != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+            // While the bar leaves, it still says what it said.
+            val pinned = remember { mutableStateOf(false) }.also { if (!chosen.isNullOrEmpty()) it.value = chosen.all(Memo::pinned) }.value
+            fun done(action: (List<Memo>) -> Unit) = { if (!chosen.isNullOrEmpty()) { action(chosen); selection = null } }
+            Floating {
+                if (place == Place.Memos) Act(if (pinned) Symbols.Pinned else Symbols.Pin, if (pinned) "Unpin" else "Pin", done { model.pin(it, !pinned) })
+                else Act(Symbols.Restore, "Restore", done { model.move(it, Status.Active) })
+                if (place != Place.Trash) Act(Symbols.Tag, "Label", { labeling = true })
+                if (place == Place.Memos) Act(Symbols.Archive, "Archive", done { model.move(it, Status.Archived) })
+                Act(Symbols.Trash, "Delete", if (place == Place.Trash) ({ purging = true }) else done { model.move(it, Status.Trashed) }, danger = true)
+            }
+        }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp)) { notice() }
         val active = remember(board.memos) { board.memos.count { it.status == Status.Active } }
         val calm = place == Place.Memos && board.ready && !typing && !searching && label == null && selection == null && menu == null && landing == null
@@ -271,6 +292,15 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     // Somebody who already uses a feature does not need its tip.
     LaunchedEffect(board.memos, choices.tipsAgain, choices.tipsDone) { if (board.ready && !choices.tipsAgain) (usedTips(board.memos) - choices.tipsDone).let { used -> if (used.isNotEmpty()) model.choose { it.copy(tipsDone = it.tipsDone + used) } } }
 
+    if (labeling && !chosen.isNullOrEmpty()) LabelsForMany(chosen, board, { name, on -> model.label(chosen, name, on) }, model::colorLabel) { labeling = false; selection = null }
+    if (purging && !chosen.isNullOrEmpty()) Sheet({ purging = false }) {
+        Text("Delete ${count(chosen.size)} for good?", Modifier.semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
+        Text("Their earlier versions go too. This cannot be undone.", Modifier.padding(top = 8.dp, bottom = 18.dp), style = Type.help, color = colors.soft)
+        Row(Modifier.align(Alignment.End)) {
+            QuietButton(if (chosen.size == 1) "Keep it" else "Keep them", { purging = false })
+            QuietButton("Delete for good", { purging = false; model.deleteForGood(chosen); selection = null }, color = colors.danger)
+        }
+    }
     menu?.let { id -> board.byId[id]?.let { memo -> MemoMenu(memo, model, board, onSelect = { selection = listOf(id) }, onClose = { menu = null }) } ?: run { menu = null } }
 }
 
@@ -304,26 +334,37 @@ private fun SearchBar(query: String, searching: Boolean, dark: Boolean, place: P
 }
 
 @Composable
-private fun SelectionBar(chosen: List<Memo>, place: Place, onClose: () -> Unit, onAll: () -> Unit, onMove: (Status) -> Unit) = Row(
+private fun SelectionBar(chosen: Int, onClose: () -> Unit, onAll: () -> Unit) = Row(
     Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).fillMaxWidth().heightIn(min = 56.dp).clip(CircleShape).background(colors.chosen).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     RoundButton(Symbols.Close, "Stop selecting", onClose, tint = colors.onChosen)
-    Text("${chosen.size} selected", Modifier.weight(1f).padding(start = 4.dp), style = Type.row, color = colors.onChosen)
-    RoundButton(Symbols.Select, "Select all", onAll, tint = colors.onChosen)
-    if (place != Place.Memos) RoundButton(Symbols.Restore, "Restore", { onMove(Status.Active) }, tint = colors.onChosen)
-    if (place == Place.Memos) RoundButton(Symbols.Archive, "Archive", { onMove(Status.Archived) }, tint = colors.onChosen)
-    if (place != Place.Trash) RoundButton(Symbols.Trash, "Move to the trash", { onMove(Status.Trashed) }, tint = colors.onChosen)
+    Text("$chosen selected", Modifier.weight(1f).padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.row, color = colors.onChosen)
+    QuietButton("All", onAll, Modifier.semantics { contentDescription = "Select all" }, color = colors.onChosen)
+}
+
+/** The bar that floats above the end of a page. */
+@Composable
+private fun Floating(spot: Modifier = Modifier, content: @Composable RowScope.() -> Unit) = Row(
+    Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).then(spot).fillMaxWidth()
+        .shadow(if (colors.dark) 0.dp else if (Build.VERSION.SDK_INT < 28) 5.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
+        .padding(horizontal = 6.dp, vertical = 6.dp),
+    horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically, content = content,
+)
+
+/** Names in the bar grow with the letters of the phone only as far as every name still fits, as in the bars of Android itself. */
+@Composable
+private fun barLetters() = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f * LocalDensity.current.fontScale.let { if (it > 1.2f) 1.2f / it else 1f })
+
+@Composable
+private fun RowScope.Act(symbol: ImageVector, name: String, onClick: () -> Unit, danger: Boolean = false) = Column(
+    Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).clickable(role = Role.Button, onClick = onClick).padding(vertical = 7.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+) {
+    Symbol(symbol, 23, if (danger) colors.danger else colors.text)
+    Text(name, style = barLetters(), color = if (danger) colors.danger else colors.text, maxLines = 1, softWrap = false)
 }
 
 @Composable
-private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, onNew: () -> Unit) = Row(
-    Modifier.navigationBarsPadding().padding(start = 14.dp, end = 14.dp, bottom = 12.dp).widthIn(max = 440.dp).then(spot).fillMaxWidth()
-        .shadow(if (colors.dark) 0.dp else if (Build.VERSION.SDK_INT < 28) 5.dp else 12.dp, CircleShape, ambientColor = Color(0x5023200F), spotColor = Color(0x7023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape)
-        .padding(horizontal = 6.dp, vertical = 6.dp).selectableGroup(),
-    horizontalArrangement = Arrangement.SpaceAround, verticalAlignment = Alignment.CenterVertically,
-) {
-    // Five places share the width. Their names grow with the letters of the phone only as far as every name still fits, as in the bars of Android itself.
-    val fit = LocalDensity.current.fontScale.let { if (it > 1.2f) 1.2f / it else 1f }
+private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, onNew: () -> Unit) = Floating(spot.selectableGroup()) {
     for (one in Place.entries.filter { it.inBar == it }) {
         if (one == Place.Analytics) Box(Modifier.padding(horizontal = 4.dp).size(58.dp, 54.dp).clip(RoundedCornerShape(21.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }, contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 28, colors.onBrand) }
         val on = one == place
@@ -332,7 +373,7 @@ private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, on
             horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
             Symbol(one.symbol, 23, if (on) colors.onChosen else colors.soft)
-            Text(one.label, style = Type.small.copy(fontWeight = FontWeight.SemiBold, fontSize = Type.small.fontSize * .96f * fit), color = if (on) colors.onChosen else colors.soft, maxLines = 1, softWrap = false)
+            Text(one.label, style = barLetters(), color = if (on) colors.onChosen else colors.soft, maxLines = 1, softWrap = false)
         }
     }
 }

@@ -1,5 +1,13 @@
 # Changelogs
 
+## Android 0.3.0-dev, development
+
+Not released.
+
+- Several memos at once: hold a memo and it is selected. A bar below pins, labels, archives or deletes all that are selected, each with one Undo. In the archive and the trash it restores them, and the trash asks before it deletes for good.
+- One sheet labels all of them. It shows which labels only some of them have.
+- The menu of a single memo opens from its three dots.
+
 ## Android 0.2.0-dev, development
 
 Signed for the founder's own phone. Not released.

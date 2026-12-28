@@ -13,7 +13,6 @@ import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
-import androidx.compose.ui.test.longClick
 import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onNodeWithContentDescription
@@ -104,7 +103,7 @@ class DashboardTest {
     @Test fun aColorIsChosenWhileLabelingAMemo() {
         for ((name, color) in listOf("Travel" to Paper.Sky, "Garden" to Paper.Moss, "Reading" to Paper.Iris)) app.store.colorLabel(name, color)
         tap("Memos"); wait("Search memos"); wait("Cabin weekend")
-        compose.onNodeWithText("Groceries").performTouchInput { longClick() }; wait("Move to trash"); tap("Labels"); wait("Find or add a label")
+        compose.onNodeWithContentDescription("More actions: Groceries").performClick(); wait("Move to trash"); tap("Labels"); wait("Find or add a label")
         compose.onNodeWithContentDescription("Color of Home").performClick(); named("Sand"); compose.onNodeWithContentDescription("Sand").performClick(); until { app.store.labelColors()["Home"] == Paper.Sand }
         picture("label-colors")
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("label-colors-dark")

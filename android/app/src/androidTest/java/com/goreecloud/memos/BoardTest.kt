@@ -74,7 +74,7 @@ class BoardTest {
         tap("Unpin: Groceries"); until { !stored("groceries").pinned }
         compose.onNodeWithText("Undo").performClick(); until { stored("groceries").pinned }
         assertEquals("a tick is not a new date", app.store.history("groceries").last().updatedAt, stored("groceries").updatedAt)
-        compose.onNodeWithText("Cabin weekend").performTouchInput { longClick() }; wait("Move to trash")
+        tap("More actions: Cabin weekend"); wait("Move to trash")
         picture("memo-menu")
         compose.onNodeWithText("Move to trash").performClick(); gone("Cabin weekend")
         assertEquals(Status.Trashed, stored("cabin").status)
@@ -169,11 +169,46 @@ class BoardTest {
         wait("1 memo found"); compose.onAllNodesWithText("Groceries").assertCountEquals(0)
     }
 
-    @Test fun manyMemosAreMovedTogether() {
-        compose.onNodeWithText("Groceries").performTouchInput { longClick() }; wait("Select")
-        compose.onNodeWithText("Select").performClick(); wait("1 selected")
-        compose.onNodeWithText("Cabin weekend").performClick(); wait("2 selected"); picture("selecting")
-        tap("Archive"); until { stored("cabin").status == Status.Archived && stored("groceries").status == Status.Archived }
+    private fun hold(text: String) = compose.onNodeWithText(text).performTouchInput { longClick() }
+
+    @Test fun manyMemosArePinnedArchivedAndDeletedTogether() {
+        // Holding a memo is enough to begin.
+        hold("Tomatoes"); wait("1 selected"); compose.onAllNodesWithText("Dashboard").assertCountEquals(0)
+        compose.onNodeWithText("Books").performClick(); wait("2 selected"); picture("selecting")
+        compose.onNodeWithText("Pin").performClick(); until { stored("tomatoes").pinned && stored("books").pinned }; wait("2 memos pinned"); wait("Dashboard")
+        compose.onNodeWithText("Undo").performClick(); until { !stored("tomatoes").pinned && !stored("books").pinned }
+        // One that is pinned already stays pinned, and gets no new version.
+        val before = stored("groceries").revision
+        hold("Groceries"); compose.onNodeWithText("Tomatoes").performClick(); wait("2 selected"); compose.onNodeWithText("Pin").performClick(); until { stored("tomatoes").pinned }
+        assertEquals(before, stored("groceries").revision)
+        hold("Groceries"); compose.onNodeWithText("Cabin weekend").performClick(); wait("2 selected"); wait("Unpin")
+        compose.onNodeWithText("Archive").performClick(); until { stored("cabin").status == Status.Archived && stored("groceries").status == Status.Archived }
         compose.onNodeWithText("Undo").performClick(); until { stored("cabin").pinned && stored("groceries").pinned }
+        wait("Groceries"); hold("Groceries"); tap("Select all"); wait("9 selected"); compose.onNodeWithText("Delete").performClick(); until { app.store.all().none { it.status == Status.Active } }
+        compose.onNodeWithText("Undo").performClick(); until { app.store.all().count { it.status == Status.Active } == 9 }
+        // A second tap leaves a memo out, and the last one ends it.
+        wait("Groceries"); hold("Groceries"); wait("1 selected"); compose.onNodeWithText("Groceries").performClick(); gone("1 selected"); wait("Search memos")
+    }
+
+    @Test fun manyMemosAreLabeledTogether() {
+        app.store.colorLabel("Travel", Paper.Sky)
+        hold("Cabin weekend"); compose.onNodeWithText("Groceries").performClick(); wait("2 selected"); compose.onNodeWithText("Label").performClick(); wait("Labels for 2 memos")
+        val travel = compose.onNode(isToggleable() and hasText("Travel")); val garden = compose.onNode(isToggleable() and hasText("Garden"))
+        compose.onNode(isToggleable() and hasText("Travel") and hasText("1 of 2 memos")).assertExists(); garden.assertIsOff(); picture("labels-many")
+        // A tap gives it to all, the next one takes it from all.
+        travel.performClick(); wait("All 2 memos"); travel.assertIsOn(); until { "Travel" in stored("groceries").labels && "Travel" in stored("cabin").labels }
+        travel.performClick(); until { "Travel" !in stored("groceries").labels && "Travel" !in stored("cabin").labels }; travel.assertIsOff()
+        garden.performClick(); until { "Garden" in stored("groceries").labels && "Garden" in stored("cabin").labels }
+        assertEquals("other labels stay", listOf("Home", "Garden"), stored("groceries").labels)
+        compose.onNode(hasSetTextAction() and hasContentDescription("Find or add a label")).performTextInput("Soon"); tap("Add this label")
+        until { "Soon" in stored("groceries").labels && "Soon" in stored("cabin").labels }
+        compose.onNodeWithText("Done").performClick(); wait("Search memos"); gone("Labels for 2 memos")
+    }
+
+    @Test fun manyMemosAreDeletedForGoodOnlyAfterAYes() {
+        compose.onNodeWithText("Settings").performClick(); wait("Appearance"); compose.onNodeWithText("Trash").performClick(); wait("Gone")
+        hold("Gone"); wait("1 selected"); compose.onAllNodesWithText("Label").assertCountEquals(0)
+        compose.onNodeWithText("Delete").performClick(); wait("Delete 1 memo for good?"); picture("delete-for-good"); compose.onNodeWithText("Keep it").performClick(); wait("1 selected"); assertEquals("gone", stored("gone").id)
+        compose.onNodeWithText("Delete").performClick(); wait("Delete 1 memo for good?"); compose.onNodeWithText("Delete for good").performClick(); until { app.store.get("gone") == null }
     }
 }

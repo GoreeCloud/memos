@@ -10,4 +10,6 @@ Later that day, at 11:31, also with “Yes to all”: setup in four steps ([1 an
 
 On December 27, 2026, with “Yes to all”: [the board without a title and Settings](board-and-settings.png), [labels in color](label-colors.png), [Dashboard](dashboard.png), [Analytics](analytics.png), and for the time with a server [all devices](all-devices.png) and [no connection or two changes at once](connection.png). A minute later: “Dashboard should be the first button and the default screen when the app opens”. The drawings show that order. The bar in the older drawings is replaced by this one.
 
+The same morning, at 09:44, also with “Yes to all”: [several memos at once](several-at-once.png). Holding a memo selects it since then, and its menu opens from the three dots.
+
 `draw.mjs` and `parts.mjs` draw them with Playwright, and `move.mjs` films the two movements. Their paths fit the workspace they were made in and need a change elsewhere. All names and memos are made up.
