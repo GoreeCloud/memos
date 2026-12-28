@@ -86,3 +86,15 @@ export function world(seed:number,restores:boolean,devices=[newDevice(),newDevic
  for(const device of devices)assert.equal([...device.entries.values()].filter(entry=>entry.waiting).length,0,`world ${seed}: nothing waits`);
  const all=words(first);for(const [token] of written)if(!dropped.has(token))assert.ok(all.includes(token),`world ${seed}: ${token} is gone`);
 }
+
+/** The server comes back from a backup. A device changes a memo and takes that back, before it could send anything. */
+export function undoneAfterRestore([phone,laptop]:Device[]):Server{
+ const server=new Server();write(phone,'memo:a',memo({title:'First'}));talk(phone,server,never);
+ const rows=structuredClone([...server.rows]),last=server.last;
+ write(phone,'memo:a',memo({title:'Second'}));talk(phone,server,never);
+ server.rows=new Map(rows);server.last=last;server.epoch='e2';
+ // It hears of the restore, and then the connection breaks.
+ let step=0;talk(phone,server,()=>++step===2?'before':null);
+ write(phone,'memo:a',memo({title:'Third'}));write(phone,'memo:a',memo({title:'Second'}));
+ talk(phone,server,never);talk(laptop,server,never);return server;
+}

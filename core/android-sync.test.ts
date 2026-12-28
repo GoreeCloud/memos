@@ -3,7 +3,7 @@ import {readFileSync,writeFileSync} from 'node:fs';
 import {test} from 'node:test';
 import {mergeEntries,mergeMemo,mergeText,readWords,type Words} from './merge.ts';
 import {newDevice} from './sync.ts';
-import {diaries,memo,startIds,world,type Diary} from './sync-world.ts';
+import {diaries,memo,startIds,undoneAfterRestore,world,type Diary} from './sync-world.ts';
 
 // The Android app has the same rules in Kotlin. Both answer these examples, so they cannot drift apart.
 // After a change on purpose: UPDATE_EXAMPLES=1 node --test core/android-sync.test.ts
@@ -27,17 +27,17 @@ function examples(texts:number,memos:number,worlds:readonly number[],turns:numbe
  const few=()=>Object.fromEntries(['look','row','size','text'].filter(()=>chance()<.6).map(key=>[key,pick(['light','dark',true,false,null,{deep:[1,'a']}])]));
  const entries=Array.from({length:60},()=>{const [base,mine,theirs]=[chance()<.15?null:few(),few(),few()];return [base,mine,theirs,mergeEntries(base,mine,theirs)];});
  const read=([{},{title:' Cabin '},{color:'berry'},{status:'gone'},{pinned:1},{pinned:true,status:'trashed'},{labels:['a','a',' ']},{labels:[1]},{items:[{id:'1',text:'x'}]},{items:[{id:'1',text:'x',done:false,extra:1}]},{items:[{id:'1',text:'x',done:false},{id:'1',text:'y',done:false}]},{updatedAt:'2026-02-30T08:00:00Z'},{updatedAt:'2026-12-20'},{updatedAt:1},{body:null},{title:'x'.repeat(241)},{title:'',body:' ',items:[]},{extra:1}] as object[]).map(patch=>{const value={...memo(),...patch};return [value,readWords(value)];});
- const devices=worlds.flatMap(seed=>{
-  startIds();const three=[newDevice(),newDevice(),newDevice()];for(const device of three)diaries.set(device,{calls:[],ids:[]});
-  world(seed,seed%2===1,three,turns);
-  return three.map(device=>{const {calls,ids}=diaries.get(device) as Diary;diaries.delete(device);return {ids,calls,end:{epoch:device.epoch,last:device.last,entries:[...device.entries].map(([key,{here,server,waiting}])=>({key,here,position:server?.position??null,trail:server?.content.trail??null,waiting}))}};});
+ const devices=[0,...worlds].flatMap(seed=>{
+  startIds();const group=seed?[newDevice(),newDevice(),newDevice()]:[newDevice(),newDevice()];for(const device of group)diaries.set(device,{calls:[],ids:[]});
+  if(seed)world(seed,seed%2===1,group,turns);else undoneAfterRestore(group);
+  return group.map(device=>{const {calls,ids}=diaries.get(device) as Diary;diaries.delete(device);return {ids,calls,end:{epoch:device.epoch,last:device.last,entries:[...device.entries].map(([key,{here,server,waiting}])=>({key,here,position:server?.position??null,trail:server?.content.trail??null,waiting}))}};});
  });
  return {text,merge,entries,read,devices};
 }
 const file=process.env.EXAMPLES_FILE??new URL('../android/app/src/test/resources/sync-examples.json',import.meta.url);
 
 test('the examples for the Android app show what the web app does today',()=>{
- const many=process.env.EXAMPLES_FILE,now=many?examples(20_000,40_000,Array.from({length:1200},(_,i)=>i+1),60):examples(120,140,[51,139,180,219,287,311,342,377,2249],34);
+ const many=process.env.EXAMPLES_FILE,now=many?examples(20_000,40_000,Array.from({length:1200},(_,i)=>i+1),60):examples(120,140,[51,139,180,219,287,311,342,377],34);
  if(many||process.env.UPDATE_EXAMPLES)writeFileSync(file,`{\n${Object.entries(now).map(([name,rows])=>`${JSON.stringify(name)}:[\n${rows.map(row=>JSON.stringify(row)).join(',\n')}\n]`).join(',\n')}\n}\n`);
  assert.deepEqual(JSON.parse(readFileSync(file,'utf8')),JSON.parse(JSON.stringify(now)));
  // They have to contain what matters: clashes, deletions, refusals and a server that went back in time.

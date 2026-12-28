@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mergeEntries,mergeMemo,mergeText,type Words} from './merge.ts';
 import {incoming,isKey,newDevice,outgoing,write,type Content} from './sync.ts';
-import {memo,never,Server,shown,talk,tools,world} from './sync-world.ts';
+import {memo,never,Server,shown,talk,tools,undoneAfterRestore,world} from './sync-world.ts';
 
 
 test('changes to separate parts are combined',()=>{
@@ -102,6 +102,12 @@ test('after a restore the devices bring back what the backup did not have',()=>{
  // Another device was away the whole time and knows only the old state.
  talk(laptop,server,never);talk(phone,server,never);talk(laptop,server,never);
  assert.deepEqual(shown(phone),before);assert.deepEqual(shown(laptop),before);assert.equal(server.rows.get('memo:b')!.content.value,null);
+});
+
+test('after a restore, a change that was taken back does not hide that the server is behind',()=>{
+ const devices=[newDevice(),newDevice()],server=undoneAfterRestore(devices);
+ assert.equal((server.rows.get('memo:a')!.content.value as {title:string}).title,'Second');
+ for(const device of devices)assert.deepEqual(shown(device),{'memo:a':memo({title:'Second'})});
 });
 
 test('what cannot be read is neither shown nor sent back',()=>{
