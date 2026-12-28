@@ -3,6 +3,8 @@
 ## Sync rules, development
 
 - The rules for the same memos on every device, as tested code and as an [agreement](SYNC.md) for the service and the apps. No service exists yet, and no app uses them.
+- The same rules for the Android app, kept equal by shared examples.
+- Fixed in the rules: a memo that both devices put in the trash stays there, also when one of them changed its color. A date that does not exist is refused, as on the phone.
 
 ## Android 0.3.0-dev, development
 

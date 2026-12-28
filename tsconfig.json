@@ -21,6 +21,7 @@
   ],
   "exclude": [
     "core/*.test.ts",
-    "core/benchmark.ts"
+    "core/benchmark.ts",
+    "core/sync-world.ts"
   ]
 }

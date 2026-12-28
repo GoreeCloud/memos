@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
 import {mergeEntries,mergeMemo,mergeText,type Words} from './merge.ts';
-import {answered,incoming,isKey,meet,newDevice,outgoing,write,type Change,type Content,type Device,type Result,type Row} from './sync.ts';
+import {incoming,isKey,newDevice,outgoing,write,type Content} from './sync.ts';
+import {memo,never,Server,shown,talk,tools,world} from './sync-world.ts';
 
-const memo=(patch:Partial<Words>={}):Words=>({title:'Cabin',body:'Leave Friday by 2 pm.\nKeys are in the lockbox.',labels:['Travel'],items:[{id:'1',text:'Rain shell',done:false},{id:'2',text:'Boots',done:false}],color:'sky',pinned:false,status:'active',updatedAt:'2026-12-20T08:00:00.000Z',...patch});
 
 test('changes to separate parts are combined',()=>{
  const base=memo(),{memo:both,clash}=mergeMemo(base,memo({color:'rose',labels:['Travel','Family'],items:[{id:'1',text:'Rain shell',done:true},{id:'2',text:'Boots',done:false}]}),memo({title:'Cabin weekend',labels:[],pinned:true,items:[{id:'2',text:'Boots',done:false},{id:'1',text:'Rain shell',done:false},{id:'3',text:'Map',done:false}]}));
@@ -35,6 +35,7 @@ test('writing brings a memo back from the trash of another device, arranging doe
  assert.equal(mergeMemo(memo(),memo({body:'New words'}),gone).memo.status,'active');
  assert.equal(mergeMemo(memo(),memo({color:'rose'}),gone).memo.status,'trashed');
  assert.equal(mergeMemo(memo(),gone,memo({title:'New name'})).memo.status,'active');
+ assert.equal(mergeMemo(memo(),gone,memo({status:'trashed',color:'rose'})).memo.status,'trashed','both put it in the trash');
 });
 
 test('settings and label colors are combined one by one',()=>{
@@ -42,35 +43,6 @@ test('settings and label colors are combined one by one',()=>{
  assert.deepEqual(mergeEntries({a:1,b:1},{b:1},{a:1,b:2}),{b:2},'a color that was taken away stays away');
  assert.deepEqual(mergeEntries(null,{look:'dark',own:1},{look:'light'}),{look:'light',own:1},'on the first meeting the account comes first');
 });
-
-// A server in memory, with the promises of the database: one number after the other, a named base, and repeats that do no harm.
-class Server{
- rows=new Map<string,Row>();last=0;epoch='e1';
- apply(list:readonly Change[]):Result[]{
-  return list.map(({key,expect,content})=>{
-   const old=this.rows.get(key);
-   if((old?.position??null)!==expect)return {key,ok:false,reason:'changed'} as const;
-   if(old&&old.content.value===null&&content.value!==null)return {key,ok:false,reason:'refused'} as const;
-   this.rows.set(key,{key,position:++this.last,content:structuredClone(content)});
-   return {key,ok:true,position:this.last} as const;
-  });
- }
- since(last:number,limit:number){return structuredClone([...this.rows.values()].filter(row=>row.position>last).sort((a,b)=>a.position-b.position).slice(0,limit));}
-}
-let ids=0;const tools={newId:()=>`n${++ids}`};
-// `lost` decides at every step whether the connection breaks: before the server hears it, or before its answer arrives.
-function talk(device:Device,server:Server,lost:()=>'before'|'after'|null,between:()=>void=()=>{},limit=3):boolean{
- if(lost())return false;meet(device,server.epoch);
- for(let round=0;round<200;round++){
-  for(;;){if(lost())return false;const rows=server.since(device.last,limit);incoming(device,rows,tools);if(rows.length<limit)break;}
-  const list=outgoing(device,tools,limit);if(!list.length)return true;
-  const sent=structuredClone(list),when=lost();if(when==='before')return false;
-  const results=server.apply(sent);between();if(when==='after')return false;
-  answered(device,list,results);
- }
- throw Error('It never comes to rest');
-}
-const never=()=>null,shown=(device:Device)=>Object.fromEntries([...device.entries].filter(([,entry])=>entry.here!==null).map(([key,entry])=>[key,entry.here]).sort(([a],[b])=>(a as string)<(b as string)?-1:1));
 
 test('two devices write without a connection, and both sentences are there afterwards',()=>{
  const server=new Server(),phone=newDevice(),laptop=newDevice();
@@ -139,37 +111,5 @@ test('what cannot be read is neither shown nor sent back',()=>{
  for(const key of ['memo:','memo','labels:x','constructor','memo:a b'])assert.equal(isKey(key),false,key);
 });
 
-// Many small worlds with chance: three devices, broken connections, a server that goes back in time.
-function world(seed:number,restores:boolean){
- let state=seed*2654435761>>>0||1;const chance=()=>{state^=state<<13;state>>>=0;state^=state>>>17;state^=state<<5;state>>>=0;return state/4294967296;},pick=<T>(list:readonly T[])=>list[Math.floor(chance()*list.length)];
- const server=new Server(),devices=[newDevice(),newDevice(),newDevice()],written=new Map<string,string>(),dropped=new Set<string>();let word=0,saved={rows:[] as [string,Row][],last:0};
- const words=(value:unknown):string=>JSON.stringify(value);
- const act=(device:Device)=>{
-  const keys=[...device.entries].filter(([key,entry])=>key.startsWith('memo:')&&entry.here!==null).map(([key])=>key),what=chance(),token=`w${++word}.`;
-  if(!keys.length||what<.15){const key=`memo:m${word}`;write(device,key,memo({title:'New',body:token,items:[]}));written.set(token,key);return;}
-  const key=pick(keys),now=structuredClone(device.entries.get(key)!.here) as Words;
-  if(what<.5){const lines=now.body.split('\n');lines.splice(Math.floor(chance()*(lines.length+1)),0,token);now.body=lines.join('\n');written.set(token,key);}
-  else if(what<.65){now.items.splice(Math.floor(chance()*(now.items.length+1)),0,{id:`i${word}`,text:token,done:false});written.set(token,key);}
-  else if(what<.75){const i=Math.floor(chance()*now.body.split('\n').length),lines=now.body.split('\n');lines[i]+=token;now.body=lines.join('\n');written.set(token,key);}
-  else if(what<.8)now.color=pick(['moss','rose','sky'] as const);
-  else if(what<.85&&now.items.length)pick(now.items).done=true;
-  else if(what<.9)now.status=pick(['active','archived','trashed'] as const);
-  else if(what<.95)now.labels=pick([[],['A'],['A','B'],['B']]);
-  else{for(const [token] of written)if(words(now).includes(token))dropped.add(token);write(device,key,null);return;}
-  now.pinned&&=now.status==='active';write(device,key,now);
- };
- const lost=()=>chance()<.12?pick(['before','after'] as const):null;
- for(let turn=0;turn<60;turn++){
-  const device=pick(devices);
-  if(chance()<.6)act(device);else talk(device,server,lost,()=>{if(chance()<.2)act(device);},1+Math.floor(chance()*4));
-  if(restores&&chance()<.03)saved={rows:structuredClone([...server.rows]),last:server.last};
-  if(restores&&chance()<.02){server.rows=new Map(structuredClone(saved.rows));server.last=saved.last;server.epoch=`e${turn+2}`;}
- }
- for(let round=0;round<4;round++)for(const device of devices)talk(device,server,never);
- const [first,...others]=devices.map(shown);
- for(const other of others)assert.deepEqual(other,first,`world ${seed}: every device shows the same`);
- for(const device of devices)assert.equal([...device.entries.values()].filter(entry=>entry.waiting).length,0,`world ${seed}: nothing waits`);
- const all=words(first);for(const [token] of written)if(!dropped.has(token))assert.ok(all.includes(token),`world ${seed}: ${token} is gone`);
-}
 test('three devices, broken connections and chance: they end the same, and no word is lost',()=>{for(let seed=1;seed<=1500;seed++)world(seed,false);});
 test('the same with a server that comes back from backups',()=>{for(let seed=1;seed<=1500;seed++)world(seed,true);});
