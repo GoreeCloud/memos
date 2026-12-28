@@ -46,9 +46,8 @@ Analytics are kept apart from the memos, so no backup can carry them: one entry 
 
 A self-hosted service with its own versioned API, PostgreSQL, and sign-in through GoreeCloud Identity. The device copy stays complete, and the network only carries changes.
 
-- Each change names the revision it was based on. The server numbers accepted changes, and a device asks for everything after the last number it saw.
-- Changes to separate parts of a memo are combined. If two devices changed the same words, both versions are kept and shown.
-- Deleting forever leaves a marker without content, so an old device cannot bring a memo back.
+The rules for keeping devices the same are written and tested in `core/merge.ts` and `core/sync.ts`, and explained in [SYNC](docs/SYNC.md). No app uses them yet.
+
 - The Memos service owns memos and their sync. Open Sync carries only settings.
 
 The service will be written in Codi, which already runs web services, databases and Identity sign-in in its own tests. No Use Memos engine will be imported. Its archive format will be read with our own code. The earlier review stays in [IMPORTS](IMPORTS.md).
