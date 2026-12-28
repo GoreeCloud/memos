@@ -1,0 +1,62 @@
+# The same memos on every device
+
+This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
+
+**State: the rules are written and tested. No service exists yet, and no app uses them.** `core/merge.ts` and `core/sync.ts` hold the rules. Nothing in them needs a network, a clock or a disk.
+
+## What travels
+
+| Key | Content |
+| --- | --- |
+| `memo:ID` | A memo without its revision, which counts on one device only |
+| `clash:ID` | The version that lost its place when two devices changed the same words. `memo` names the memo, `words` holds the version |
+| `draft:ID` | Something unfinished |
+| `labels` | The colors of labels, one entry for each label |
+| `settings` | Choices that are the same everywhere |
+
+Widgets and the number of columns stay on each device. Earlier versions of memos and the numbers of Analytics are not in this first agreement. They follow once the memos themselves work.
+
+Every content has a **trail**: random names of the last changes that led to it, newest first, at most 24. A trail shows who knew what. It holds no time, no device and no person.
+
+## Rules
+
+1. **The copy on the device is complete.** Writing never waits for a connection.
+2. **Every change names the version that it was based on,** as the number of that version on the server. The service accepts it only when that is still the newest one.
+3. **The service gives every accepted change of a person the next number.** A device asks for everything after the last number that it saw, and sends its own changes after that, up to 200 in one list.
+4. **When the server went on in the meantime,** the device combines both on its own and then sends the result. The service never reads or combines memos.
+5. **Sending something twice has the effect of sending it once.** The trail tells a device that its change arrived although the answer got lost.
+6. **Deleting for good leaves the key and the trail, without content.** So an old device cannot bring a memo back, and everybody can see which words were deleted.
+7. **What cannot be read is neither shown nor sent back.** A newer app may know more than an older one.
+
+## Combining
+
+| Part | When both sides changed it |
+| --- | --- |
+| Text | Different lines are combined. New lines in the same place both stay. The same line is a clash |
+| Checklist | Each item by itself: words, tick, place. The same item with different words is a clash |
+| Labels | What was added is added, what was taken away goes |
+| Color, pin | The server stays |
+| Archive, trash | Who wrote in a memo keeps it where they wrote. Otherwise the board comes first |
+| Title | The same title changed twice is a clash |
+| Settings, label colors | Each entry by itself. The server stays when both changed the same one |
+
+**A clash is never decided by a clock.** The memo keeps the words of the server, and the other version is kept beside it as `clash:ID` on every device, until the person chooses one or keeps both.
+
+**Deleted on one device and written in on another:** the words stay, as a memo of their own when the deletion arrived first. When only its color or its place changed, it stays deleted.
+
+## After a restore
+
+The service has an **epoch**, a random value that changes after every restore from a backup. A device that sees a new one reads everything again and offers everything it has. The trails show which side is newer. So the devices bring back what the backup did not have, and a deleted memo stays deleted.
+
+When both sides went on from a version that nobody has any more, different words are kept twice.
+
+## What the service promises
+
+- It knows the person from GoreeCloud Identity, in every call. A key means something only together with that person, so nobody can ask for, guess or block the key of somebody else.
+- Numbers of one person have no gaps that fill up later: whoever saw 8 has everything up to 8.
+- It limits size, count and rate, and says when to try again.
+- It writes no content, title, label or key of a memo into its logs.
+
+## How it is tested
+
+`core/sync.test.ts` checks each rule. It also builds 3,000 small worlds by chance on every run: three devices write, tick, move, label and delete, the connection breaks before or after a request arrives, and in half of them the server comes back from old backups. In the end every device must show the same, nothing may wait, and every word that nobody deleted must still be somewhere. On December 27, 2026, 120,000 such worlds passed. Leaving out one of five central rules on purpose made the tests fail each time.

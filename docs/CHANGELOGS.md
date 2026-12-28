@@ -1,5 +1,9 @@
 # Changelogs
 
+## Sync rules, development
+
+- The rules for the same memos on every device, as tested code and as an [agreement](SYNC.md) for the service and the apps. No service exists yet, and no app uses them.
+
 ## Android 0.3.0-dev, development
 
 Not released.
