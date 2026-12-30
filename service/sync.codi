@@ -1,0 +1,238 @@
+// Storage and protocol core. The trusted caller supplies the subject separately.
+use std.sqlite
+use std.json
+
+const MAX_POSITION = 9007199254740991
+fn field(j: json.Json, name: Text) -> json.Json! = j.get(name).or_fail("invalid")
+fn string(j: json.Json) -> Text! {
+    match j { Text(t) => return t, _ => fail "invalid" }
+}
+fn number(j: json.Json) -> Int! {
+    match j {
+        Number(n) => {
+            if n < 0 or n > MAX_POSITION { fail "invalid" }
+            return n
+        }
+        _ => fail "invalid"
+    }
+}
+fn list(j: json.Json) -> List[json.Json]! {
+    match j { List(items) => return items, _ => fail "invalid" }
+}
+fn shape(j: json.Json, names: List[Text]) -> ! {
+    match j {
+        Object(fields) => {
+            if fields.len != names.len { fail "invalid" }
+            for f in fields { if not names.contains(f.name) { fail "invalid" } }
+        }
+        _ => fail "invalid"
+    }
+}
+fn id_ok(id: Text) -> Bool {
+    if id.len < 1 or id.len > 80 or id.starts_with("-") { return false }
+    for c in id.chars() {
+        if not "abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-".contains(c) { return false }
+    }
+    return true
+}
+fn key_ok(key: Text) -> Bool {
+    if key == "labels" { return true }
+    for prefix in ["memo:", "clash:", "draft:"] {
+        if key.starts_with(prefix) { return id_ok(key.slice(prefix.len, key.len)) }
+    }
+    return false
+}
+fn state(epoch: Text) -> json.Json = json.Json.Object([json.field("epoch", json.Json.Text(epoch))])
+
+pub fn prepare(db: sqlite.Database) -> ! {
+    let steps = try db.upgrade([
+        "create table sync_state (id integer primary key check(id=1), epoch text not null) strict; insert into sync_state values (1,lower(hex(randomblob(16))))",
+        "create table items (owner text not null, key text not null, position integer not null check(position>0), deleted integer not null, content text not null, primary key(owner,key), unique(owner,position)) strict"
+    ])
+}
+fn read_page(db: sqlite.Database, owner: Text, epoch: Text, body: json.Json) -> json.Json! {
+    try shape(body, ["epoch", "after", "limit"])
+    let after = try number(try field(body, "after"))
+    let limit = try number(try field(body, "limit"))
+    if limit < 1 or limit > 200 { fail "invalid" }
+    var rows: List[json.Json] = []
+    var cursor = after
+    var size = 128
+    var more = false
+    // Fetch one row at a time so a page of large memos cannot allocate 200 full bodies.
+    while true {
+        let found = try db.first("select key,position,content from items where owner={owner} and position>{cursor} order by position limit 1")
+        match found {
+            None => break
+            Some(row) => {
+                let content = try row.text("content")
+                size += content.len + 180
+                if rows.len == limit or size > 4194304 { more = true; break }
+                cursor = try row.int("position")
+                rows.push(json.Json.Object([json.field("key", json.Json.Text(try row.text("key"))), json.field("position", json.Json.Number(cursor)), json.field("content", try json.parse(content))]))
+            }
+        }
+    }
+    return json.Json.Object([json.field("epoch", json.Json.Text(epoch)), json.field("rows", json.Json.List(rows)), json.field("more", json.Json.Bool(more))])
+}
+
+fn no(key: Text, reason: Text) -> json.Json = json.Json.Object([json.field("key", json.Json.Text(key)), json.field("ok", json.Json.Bool(false)), json.field("reason", json.Json.Text(reason))])
+
+fn change(db: sqlite.Database, owner: Text, key: Text, item: json.Json) -> json.Json! {
+    let base = try field(item, "expect")
+    var expected = 0
+    if base != json.Json.Null {
+        expected = try number(base)
+        if expected == 0 { fail "invalid" }
+    }
+    let content = try field(item, "content")
+    try shape(content, ["trail", "value"])
+    let trail = try list(try field(content, "trail"))
+    if trail.len < 1 or trail.len > 24 { fail "invalid" }
+    for name in trail {
+        let t = try string(name)
+        if t.len < 1 or units(t) > 80 { fail "invalid" }
+    }
+    let value = try field(content, "value")
+    let deleted = value == json.Json.Null
+    if not deleted { try validate(key, value) }
+    let data = json.write(content, 0)
+    if data.len > 900000 { fail "large" }
+    let old = try db.first("select position,deleted from items where owner={owner} and key={key}")
+    match old {
+        None => { if expected != 0 { return no(key, "changed") } }
+        Some(row) => {
+            if (try row.int("position")) != expected { return no(key, "changed") }
+            if (try row.bool("deleted")) and not deleted { return no(key, "refused") }
+        }
+    }
+    // Markers remain in the same table, so the last position never falls after deletion.
+    let high = try (try db.first("select coalesce(max(position),0) as n from items where owner={owner}")).or_fail("storage")
+    let next = (try high.int("n")) + 1
+    if next > MAX_POSITION { fail "storage" }
+    let saved = try db.run("insert into items(owner,key,position,deleted,content) values({owner},{key},{next},{deleted},{data}) on conflict(owner,key) do update set position=excluded.position, deleted=excluded.deleted, content=excluded.content")
+    return json.Json.Object([json.field("key", json.Json.Text(key)), json.field("ok", json.Json.Bool(true)), json.field("position", json.Json.Number(next))])
+}
+fn write_batch(db: sqlite.Database, owner: Text, epoch: Text, body: json.Json) -> json.Json! {
+    try shape(body, ["epoch", "changes"])
+    let items = try list(try field(body, "changes"))
+    if items.len == 0 or items.len > 200 { fail "invalid" }
+    var keys: List[Text] = []
+    var results: List[json.Json] = []
+    for item in items {
+        try shape(item, ["key", "expect", "content"])
+        let key = try string(try field(item, "key"))
+        if not key_ok(key) or keys.contains(key) { fail "invalid" }
+        keys.push(key)
+        results.push(try change(db, owner, key, item))
+    }
+    return json.Json.Object([json.field("epoch", json.Json.Text(epoch)), json.field("results", json.Json.List(results))])
+}
+
+pub fn handle(db: sqlite.Database, owner: Text, path: Text, raw: Text) -> Text! {
+    if owner.len == 0 { fail "denied" }
+    if raw.len > 1048576 { fail "large" }
+    let body = json.parse(raw) catch why { fail "invalid" }
+    let reply = try db.change(fn(t) -> json.Json! {
+        let row = try (try t.first("select epoch from sync_state where id=1")).or_fail("storage")
+        let epoch = try row.text("epoch")
+        if path == "/v1/sync/state" {
+            try shape(body, [])
+            return state(epoch)
+        }
+        if (try string(try field(body, "epoch"))) != epoch { fail "stale" }
+        if path == "/v1/sync/read" { return try read_page(t, owner, epoch, body) }
+        if path == "/v1/sync/write" { return try write_batch(t, owner, epoch, body) }
+        fail "invalid"
+    })
+    return json.write(reply, 0)
+}
+
+// Count UTF-16 units to match the limits in the web and Android models.
+fn units(t: Text) -> Int {
+    var n = 0
+    for i in 0..t.len {
+        let b = t.byte(i)
+        if b < 128 or b >= 192 { n += 1 }
+        if b >= 240 { n += 1 }
+    }
+    return n
+}
+fn digits(t: Text) -> Int! {
+    for i in 0..t.len { if t.byte(i) < 48 or t.byte(i) > 57 { fail "invalid" } }
+    return t.parse_int() catch why { fail "invalid" }
+}
+fn timestamp(t: Text) -> ! {
+    if t.len < 20 or t.len > 24 or not t.ends_with("Z") { fail "invalid" }
+    if t.byte(4) != 45 or t.byte(7) != 45 or t.byte(10) != 84 or t.byte(13) != 58 or t.byte(16) != 58 { fail "invalid" }
+    if t.len > 20 {
+        if t.byte(19) != 46 or t.len == 21 { fail "invalid" }
+        let fraction = try digits(t.slice(20, t.len - 1))
+    }
+    let y = try digits(t.slice(0, 4))
+    let m = try digits(t.slice(5, 7))
+    let d = try digits(t.slice(8, 10))
+    let leap = y % 4 == 0 and (y % 100 != 0 or y % 400 == 0)
+    let days = [31, if leap { 29 } else { 28 }, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31]
+    if m < 1 or m > 12 or d < 1 or d > days[m - 1] { fail "invalid" }
+    if (try digits(t.slice(11, 13))) > 23 or (try digits(t.slice(14, 16))) > 59 or (try digits(t.slice(17, 19))) > 59 { fail "invalid" }
+}
+fn boolean(j: json.Json) -> Bool! {
+    match j { Bool(b) => return b, _ => fail "invalid" }
+}
+// Match the client trim set, including nonbreaking and ideographic spaces.
+const SPACE = " \t\n\r\u{b}\u{c}\u{a0}\u{1680}\u{2000}\u{2001}\u{2002}\u{2003}\u{2004}\u{2005}\u{2006}\u{2007}\u{2008}\u{2009}\u{200a}\u{2028}\u{2029}\u{202f}\u{205f}\u{3000}\u{feff}"
+fn padded(t: Text) -> Bool {
+    if t == "" { return false }
+    let chars = t.chars()
+    return SPACE.contains(chars[0]) or SPACE.contains(chars[chars.len - 1])
+}
+fn has_words(t: Text) -> Bool {
+    for c in t.chars() { if not SPACE.contains(c) { return true } }
+    return false
+}
+fn words(j: json.Json) -> ! {
+    try shape(j, ["title", "body", "labels", "items", "color", "status", "pinned", "updatedAt"])
+    let title = try string(try field(j, "title"))
+    let body = try string(try field(j, "body"))
+    if padded(title) or units(title) > 240 or units(body) > 100000 { fail "invalid" }
+    let status = try string(try field(j, "status"))
+    let pinned = try boolean(try field(j, "pinned"))
+    if not ["active", "archived", "trashed"].contains(status) or (pinned and status != "active") { fail "invalid" }
+    if not ["neutral", "iris", "moss", "sand", "sky", "rose"].contains(try string(try field(j, "color"))) { fail "invalid" }
+    try timestamp(try string(try field(j, "updatedAt")))
+    let labels = try list(try field(j, "labels"))
+    let items = try list(try field(j, "items"))
+    if labels.len > 32 or items.len > 300 { fail "invalid" }
+    var names: List[Text] = []
+    for label in labels {
+        let name = try string(label)
+        if name == "" or padded(name) or units(name) > 80 or names.contains(name) { fail "invalid" }
+        names.push(name)
+    }
+    var ids: List[Text] = []
+    var filled = title != "" or has_words(body)
+    for item in items {
+        try shape(item, ["id", "text", "done"])
+        let id = try string(try field(item, "id"))
+        let line = try string(try field(item, "text"))
+        let done = try boolean(try field(item, "done"))
+        if id == "" or units(id) > 80 or ids.contains(id) or units(line) > 1000 { fail "invalid" }
+        ids.push(id)
+        if has_words(line) { filled = true }
+    }
+    if not filled { fail "invalid" }
+}
+fn validate(key: Text, value: json.Json) -> ! {
+    if key.starts_with("memo:") { try words(value); return }
+    if key.starts_with("clash:") {
+        try shape(value, ["memo", "words"])
+        if not id_ok(try string(try field(value, "memo"))) { fail "invalid" }
+        try words(try field(value, "words"))
+        return
+    }
+    match value {
+        Object(fields) => { if fields.len > 10000 { fail "invalid" } }
+        _ => fail "invalid"
+    }
+}

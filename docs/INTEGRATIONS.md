@@ -1,8 +1,8 @@
 # Integrations
 
-Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:43:36+00:00
+Internal revision rev.2 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
 
-The [proposed Memos sync API](sync.openapi.json) has a [client tested in memory](SYNC.md#one-round-of-sync). Identity, a network adapter, the Codi service and durable storage are still pending.
+The [proposed Memos sync API](sync.openapi.json) has a [client tested in memory](SYNC.md#one-round-of-sync). It also runs against the [Codi core and SQLite](../service/README.md) through a test process. Identity, the network adapter and hosted storage are pending.
 
 | Platform system | For Memos | Status |
 | --- | --- | --- |

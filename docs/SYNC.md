@@ -1,10 +1,10 @@
 # The same memos on every device
 
-Internal revision rev.2 · External edition unassigned · Last edited 2026-12-30T16:43:36+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
 
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
-**State: the rules are written and tested, for the web app and for the Android app. No service exists yet, and no app uses them.** `core/merge.ts` and `core/sync.ts` hold the rules, and `Merge.kt` and `Sync.kt` are the same rules in the Android app. Nothing in them needs a network, a clock or a disk.
+**State: the rules are written and tested, for the web app and for the Android app. A local storage core exists. No app is connected.** `core/merge.ts` and `core/sync.ts` hold the rules, and `Merge.kt` and `Sync.kt` are the same rules in the Android app. Nothing in them needs a network, a clock or a disk.
 
 ## What travels
 
@@ -63,7 +63,7 @@ When both sides went on from a version that nobody has any more, different words
 
 ## One round of sync
 
-The [draft OpenAPI contract](sync.openapi.json) describes three calls. The client in `core/sync-api.ts` takes an exchange function. Tests supply it in memory. No app has network access through this code.
+The [draft OpenAPI contract](sync.openapi.json) describes three calls. The client in `core/sync-api.ts` takes an exchange function. Tests supply it in memory or through the [Codi fixture](../service/README.md). No app has network access through this code.
 
 1. Read `GET /v1/sync/state`. Compare the epoch with the account’s saved epoch. A new epoch starts the read at zero.
 2. Send `POST /v1/sync/read` with the epoch, cursor and page limit. Apply a complete, validated page in increasing order. If more rows remain, read again before writing.

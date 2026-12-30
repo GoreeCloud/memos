@@ -1,8 +1,10 @@
 # Changelogs
 
-Internal revision rev.2 · External edition unassigned · Last edited 2026-12-30T16:43:36+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
 
 ## Sync rules, development
+
+- 2026-12-30 — Added a Codi storage core and SQLite integration tests for merging two offline collections, isolating owners, handling races and recovering after a restore. No live service.
 
 - 2026-12-30 — Added a draft sync contract and a client that checks a page or batch before applying it. Tests run against a server in memory. No app connects to a service.
 
