@@ -102,8 +102,23 @@ class WidgetTest {
         for ((look, dark) in listOf(light to false, night to true)) {
             same("canvas", R.color.canvas, look.canvas, dark); same("text", R.color.text, look.text, dark); same("soft", R.color.soft, look.soft, dark); same("mark", R.color.mark, look.mark, dark)
             same("on mark", R.color.on_mark, look.onMark, dark); same("shade", R.color.shade, look.shade, dark); same("tonal", R.color.tonal, look.tonal, dark); same("brand", R.color.sunflower, look.brand, dark); same("on brand", R.color.on_brand, look.onBrand, dark)
-            val papers = listOf(R.color.paper_neutral, R.color.paper_iris, R.color.paper_moss, R.color.paper_sand, R.color.paper_sky, R.color.paper_rose)
-            for (paper in Paper.entries) same(paper.id, papers[paper.ordinal], look.paper(paper), dark)
+            // Match by name rather than ordinal. A future Paper must add its own resource here
+            // before this test compiles, and every paper is compared in both appearances.
+            for (paper in Paper.entries) {
+                val resource = when (paper) {
+                    Paper.Neutral -> R.color.paper_neutral
+                    Paper.Iris -> R.color.paper_iris
+                    Paper.Moss -> R.color.paper_moss
+                    Paper.Sand -> R.color.paper_sand
+                    Paper.Sky -> R.color.paper_sky
+                    Paper.Rose -> R.color.paper_rose
+                    Paper.Peach -> R.color.paper_peach
+                    Paper.Teal -> R.color.paper_teal
+                    Paper.Lilac -> R.color.paper_lilac
+                    Paper.Slate -> R.color.paper_slate
+                }
+                same(paper.id, resource, look.paper(paper), dark)
+            }
         }
     }
 
