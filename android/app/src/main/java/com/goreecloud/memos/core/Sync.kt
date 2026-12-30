@@ -96,7 +96,8 @@ class SyncDevice(private val newId: () -> String = ::newId) {
             val server = Known(row.position, readContent(row.key, row.content) ?: continue)
             val entry = all[row.key]
             when {
-                entry == null -> if (server.content.value != JsonNull) all[row.key] = Entry(server.content.value, server, waiting = false)
+                // A new device may be the only one left that saw a deletion before a restore.
+                entry == null -> all[row.key] = Entry(server.content.value, server, waiting = false)
                 (entry.server?.position ?: 0) >= row.position -> Unit
                 !entry.waiting -> settle(row.key, server.content.value, server)
                 else -> settle(row.key, combine(row.key, entry, server.content), server)

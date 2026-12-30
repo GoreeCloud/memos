@@ -119,3 +119,28 @@ test('what cannot be read is neither shown nor sent back',()=>{
 
 test('three devices, broken connections and chance: they end the same, and no word is lost',()=>{for(let seed=1;seed<=1500;seed++)world(seed,false);});
 test('the same with a server that comes back from backups',()=>{for(let seed=1;seed<=1500;seed++)world(seed,true);});
+
+test('a device that only saw the deletion protects it after a restore',()=>{
+ const server=new Server(),writer=newDevice(),reader=newDevice();
+ write(writer,'memo:a',memo());talk(writer,server,never);
+ const backup=structuredClone(server.rows);
+ write(writer,'memo:a',null);talk(writer,server,never);
+ talk(reader,server,never);
+ assert.deepEqual(outgoing(reader,tools),[]);
+ server.epoch='e2';server.rows=backup;server.last=1;
+ assert.ok(talk(reader,server,never));
+ assert.equal(server.rows.get('memo:a')!.content.value,null);
+ assert.equal(reader.entries.get('memo:a')!.here,null);
+ assert.deepEqual(outgoing(reader,tools),[]);
+});
+
+test('a deletion does not cover an unrelated edit after a restore',()=>{
+ const reader=newDevice(),server=new Server();
+ server.rows.set('memo:a',{key:'memo:a',position:2,content:{value:null,trail:['gone','old']}});
+ server.last=2;talk(reader,server,never);
+ server.epoch='e2';server.last=1;
+ server.rows.set('memo:a',{key:'memo:a',position:1,content:{value:memo({title:'New words'}),trail:['edit','old']}});
+ assert.ok(talk(reader,server,never));
+ assert.deepEqual(shown(reader),{'memo:a':memo({title:'New words'})});
+ assert.equal(server.last,1);
+});

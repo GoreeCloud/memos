@@ -87,4 +87,20 @@ class SyncTest {
         assertNull(mergeText(base, List(3_000) { "mine $it" }.joinToString("\n"), List(3_000) { "theirs $it" }.joinToString("\n")))
         assertEquals("first\n$base\nlast", mergeText(base, "first\n$base", "$base\nlast"))
     }
+
+    @Test fun `a device that only saw the deletion protects it after a restore`() {
+        val device = SyncDevice { "again" }
+        device.meet("first")
+        device.incoming(listOf(Row("memo:a", 2, Content(JsonNull, listOf("gone", "old")).json())))
+        assertTrue(device.outgoing().isEmpty())
+        device.meet("restored")
+        val old = Words(Draft(title = "Cabin"), false, Status.Active, "2026-12-20T08:00:00.000Z")
+        device.incoming(listOf(Row("memo:a", 1, Content(old.json(), listOf("old")).json())))
+        assertEquals(JsonNull, device.entries.getValue("memo:a").here)
+        val change = device.outgoing().single()
+        assertEquals(1L, change.expect)
+        assertEquals(JsonNull, change.content.value)
+        device.answered(listOf(change), listOf(Answer.Accepted("memo:a", 2)))
+        assertTrue(device.outgoing().isEmpty())
+    }
 }

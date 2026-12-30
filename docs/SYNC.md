@@ -1,5 +1,7 @@
 # The same memos on every device
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:19:35+00:00
+
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
 **State: the rules are written and tested, for the web app and for the Android app. No service exists yet, and no app uses them.** `core/merge.ts` and `core/sync.ts` hold the rules, and `Merge.kt` and `Sync.kt` are the same rules in the Android app. Nothing in them needs a network, a clock or a disk.
@@ -47,6 +49,8 @@ Every content has a **trail**: random names of the last changes that led to it, 
 ## After a restore
 
 The service has an **epoch**, a random value that changes after every restore from a backup. A device that sees a new one reads everything again and offers everything it has. The trails show which side is newer. So the devices bring back what the backup did not have, and a deleted memo stays deleted.
+
+A device that first sees a deletion keeps the key, position and trail without any memo text. It sends nothing on receipt. After a restore it reapplies the deletion only if the restored change is in that trail. An unfamiliar edit survives.
 
 When both sides went on from a version that nobody has any more, different words are kept twice.
 
