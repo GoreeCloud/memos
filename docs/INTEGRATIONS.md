@@ -1,5 +1,9 @@
 # Integrations
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:43:36+00:00
+
+The [proposed Memos sync API](sync.openapi.json) has a [client tested in memory](SYNC.md#one-round-of-sync). Identity, a network adapter, the Codi service and durable storage are still pending.
+
 | Platform system | For Memos | Status |
 | --- | --- | --- |
 | GoreeCloud UI | Tokens and glyphs from release 1.3.0, pinned by hash. Memos adds its own colors and sixteen glyphs on the same grid | In use |

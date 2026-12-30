@@ -1,0 +1,460 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "Memos sync",
+    "version": "1.0.0-draft",
+    "description": "Proposed protocol. Authenticate every request and scope reads and writes to the current subject. Require HTTPS. No user selector, public registration, memo keys in URLs or body logging. Enforce 1 MiB requests and 4 MiB responses before parsing. Reject unknown fields, duplicate keys and invalid values. Never cache responses.",
+    "x-internal-revision": 1,
+    "x-last-edited": "2026-12-30T16:40:23+00:00"
+  },
+  "security": [
+    {
+      "session": []
+    },
+    {
+      "accessToken": []
+    }
+  ],
+  "paths": {
+    "/v1/sync/state": {
+      "get": {
+        "operationId": "stateSync",
+        "description": "Read the current restore epoch.",
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/State"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input"
+          },
+          "401": {
+            "description": "Missing, expired or revoked session"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/v1/sync/read": {
+      "post": {
+        "operationId": "readSync",
+        "description": "Return unique keys in increasing position order after the cursor. Limit by count and bytes. More requires at least one row.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Read"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Page"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input"
+          },
+          "401": {
+            "description": "Missing, expired or revoked session"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Restore epoch changed. Discard the request and restart with state."
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    },
+    "/v1/sync/write": {
+      "post": {
+        "operationId": "writeSync",
+        "description": "Compare the epoch and each base at commit. Null expect creates only. Return one result per key in request order. Accepted positions increase. A changed result requires a new read. Never overwrite a deletion with live text.",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/Write"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success",
+            "headers": {
+              "Cache-Control": {
+                "required": true,
+                "schema": {
+                  "const": "no-store"
+                }
+              }
+            },
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Answers"
+                }
+              }
+            }
+          },
+          "400": {
+            "description": "Malformed input"
+          },
+          "401": {
+            "description": "Missing, expired or revoked session"
+          },
+          "403": {
+            "description": "Access denied"
+          },
+          "409": {
+            "description": "Restore epoch changed. Discard the request and restart with state."
+          },
+          "413": {
+            "description": "Payload too large"
+          },
+          "429": {
+            "description": "Rate limited",
+            "headers": {
+              "Retry-After": {
+                "required": true,
+                "schema": {
+                  "type": "integer",
+                  "minimum": 1,
+                  "maximum": 9007199254740991
+                }
+              }
+            }
+          },
+          "503": {
+            "description": "Temporarily unavailable"
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "securitySchemes": {
+      "session": {
+        "type": "apiKey",
+        "in": "cookie",
+        "name": "__Host-memos",
+        "description": "Secure, HttpOnly, SameSite=Strict. Check Origin on POST."
+      },
+      "accessToken": {
+        "type": "http",
+        "scheme": "bearer",
+        "description": "Scoped Identity access token for the signed-in user."
+      }
+    },
+    "schemas": {
+      "Epoch": {
+        "type": "string",
+        "pattern": "^[A-Za-z0-9_-]{1,128}$"
+      },
+      "Position": {
+        "type": "integer",
+        "minimum": 1,
+        "maximum": 9007199254740991
+      },
+      "Key": {
+        "type": "string",
+        "pattern": "^(labels|(memo|draft|clash):[A-Za-z0-9][A-Za-z0-9-]{0,79})$"
+      },
+      "Content": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "value",
+          "trail"
+        ],
+        "properties": {
+          "value": {
+            "type": [
+              "object",
+              "null"
+            ],
+            "maxProperties": 10000
+          },
+          "trail": {
+            "type": "array",
+            "items": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 80
+            },
+            "minItems": 1,
+            "maxItems": 24
+          }
+        },
+        "description": "At most 900000 UTF-8 bytes. Validate value by key against the sync rules. A deletion carries null and the change trail only."
+      },
+      "State": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch"
+        ],
+        "properties": {
+          "epoch": {
+            "$ref": "#/components/schemas/Epoch"
+          }
+        }
+      },
+      "Read": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch",
+          "after",
+          "limit"
+        ],
+        "properties": {
+          "epoch": {
+            "$ref": "#/components/schemas/Epoch"
+          },
+          "after": {
+            "type": "integer",
+            "minimum": 0,
+            "maximum": 9007199254740991
+          },
+          "limit": {
+            "type": "integer",
+            "minimum": 1,
+            "maximum": 200
+          }
+        }
+      },
+      "Row": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "position",
+          "content"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "position": {
+            "$ref": "#/components/schemas/Position"
+          },
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          }
+        }
+      },
+      "Page": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch",
+          "rows",
+          "more"
+        ],
+        "properties": {
+          "epoch": {
+            "$ref": "#/components/schemas/Epoch"
+          },
+          "rows": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Row"
+            },
+            "minItems": 0,
+            "maxItems": 200
+          },
+          "more": {
+            "type": "boolean"
+          }
+        }
+      },
+      "Change": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "key",
+          "expect",
+          "content"
+        ],
+        "properties": {
+          "key": {
+            "$ref": "#/components/schemas/Key"
+          },
+          "expect": {
+            "oneOf": [
+              {
+                "$ref": "#/components/schemas/Position"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "content": {
+            "$ref": "#/components/schemas/Content"
+          }
+        }
+      },
+      "Write": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch",
+          "changes"
+        ],
+        "properties": {
+          "epoch": {
+            "$ref": "#/components/schemas/Epoch"
+          },
+          "changes": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Change"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        }
+      },
+      "Result": {
+        "oneOf": [
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "ok",
+              "position"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "ok": {
+                "const": true
+              },
+              "position": {
+                "$ref": "#/components/schemas/Position"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "additionalProperties": false,
+            "required": [
+              "key",
+              "ok",
+              "reason"
+            ],
+            "properties": {
+              "key": {
+                "$ref": "#/components/schemas/Key"
+              },
+              "ok": {
+                "const": false
+              },
+              "reason": {
+                "enum": [
+                  "changed",
+                  "refused"
+                ]
+              }
+            }
+          }
+        ]
+      },
+      "Answers": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": [
+          "epoch",
+          "results"
+        ],
+        "properties": {
+          "epoch": {
+            "$ref": "#/components/schemas/Epoch"
+          },
+          "results": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Result"
+            },
+            "minItems": 1,
+            "maxItems": 200
+          }
+        }
+      }
+    }
+  }
+}

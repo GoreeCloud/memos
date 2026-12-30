@@ -50,14 +50,16 @@ export function write(device:Device,key:Key,value:unknown):void{
 }
 
 /** What is waiting, at most one list. Each change names the version that it was based on. */
-export function outgoing(device:Device,tools:Tools,most=LIST):Change[]{
+export function outgoing(device:Device,tools:Tools,most=LIST,fits?:(change:Change,index:number)=>boolean):Change[]{
  const list:Change[]=[];
  for(const [key,entry] of device.entries){
   if(!entry.waiting)continue;if(list.length>=most)break;
   // The same words are sent under the same name, so a repeated try is recognized.
   const again=entry.sent.at(-1),content=again&&same(again.value,entry.here)?again:{value:entry.here,trail:[tools.newId(),...(entry.server?.content.trail??[])].slice(0,TRAIL)};
+  const change={key,expect:entry.server?.position||null,content};
+  if(fits&&!fits(change,list.length))break;
   if(content!==again)entry.sent.push(content);
-  list.push({key,expect:entry.server?.position||null,content});
+  list.push(change);
  }
  return list;
 }
@@ -153,7 +155,7 @@ export function meet(device:Device,epoch:string):boolean{
 }
 
 function plain(value:unknown,most:number):value is Record<string,unknown>{return !!value&&typeof value==='object'&&!Array.isArray(value)&&Object.keys(value).length<=most;}
-function readContent(key:Key,content:Content):Content|null{
+export function readContent(key:Key,content:Content):Content|null{
  if(!plain(content,10)||!Array.isArray(content.trail)||!content.trail.length||content.trail.length>TRAIL||content.trail.some(id=>typeof id!=='string'||!id||id.length>80))return null;
  if(content.value===null)return {value:null,trail:content.trail};
  const kind=kindOf(key),value=content.value;let read:unknown=null;
