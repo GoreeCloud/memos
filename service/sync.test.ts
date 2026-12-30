@@ -24,6 +24,10 @@ function store(t:TestContext){
     if(err||stderr)return reject(Error('fixture process failed'));
     try{accept(JSON.parse(out));}catch{reject(Error('invalid fixture reply'));}
    });
+   // A denied subject exits before reading stdin. The caller still asserts the 401 reply.
+   child.stdin!.on('error',error=>{
+    if(owner!=='unknown'||error.code!=='EPIPE')reject(error);
+   });
    child.stdin!.end(typeof body==='string'?body:JSON.stringify(body));
   });
  }
