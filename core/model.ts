@@ -1,4 +1,4 @@
-export const colors = ['neutral','iris','moss','sand','sky','rose'] as const;
+export const colors = ['neutral','iris','moss','sand','sky','rose','peach','teal','lilac','slate'] as const;
 export type Color = typeof colors[number];
 export type Status = 'active' | 'archived' | 'trashed';
 export type Item = {id:string; text:string; done:boolean};

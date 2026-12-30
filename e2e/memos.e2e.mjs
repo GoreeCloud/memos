@@ -580,3 +580,28 @@ test('the phone layout shows two columns, large targets and the full-screen edit
  await shoot('phone-board');await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'New memo'}).tap();
  await page.waitForTimeout(400);const box=await page.getByRole('dialog').boundingBox();assert.deepEqual([box.width,box.height],[390,844]);await page.getByLabel('Title').fill('Phone');await page.getByRole('button',{name:'Done'}).tap();await tile('Phone').waitFor();await accessible('phone board');
 });
+
+test('extended palette stays within a narrow phone and survives reload',async()=>{
+ await open({viewport:{width:340,height:740},hasTouch:true,isMobile:true});
+ await fill([memo(1)]);
+ await page.getByRole('button',{name:'More actions: Memo 1'}).tap();
+ const menu=page.getByRole('menu');
+ await menu.waitFor();
+ const visible=group=>group.evaluate(node=>[...node.querySelectorAll('.swatch')].every(button=>{
+  const box=button.getBoundingClientRect();
+  return box.width>0&&box.left>=0&&box.right<=innerWidth&&box.bottom<=innerHeight&&box.top>=0;
+ }));
+ assert.ok(await visible(menu),'menu swatches fit');
+ await menu.getByRole('menuitemradio',{name:'Slate'}).tap();
+ await page.locator('.tile.paper-slate').waitFor();
+ await page.reload();
+ await page.locator('.tile.paper-slate').waitFor();
+ await openMemo('Memo 1');
+ const editor=page.getByRole('dialog');
+ await editor.getByRole('button',{name:'Teal'}).waitFor();
+ await page.waitForTimeout(400);
+ assert.ok(await visible(editor),'editor swatches fit');
+ await editor.getByRole('button',{name:'Teal'}).tap();
+ await editor.getByRole('button',{name:'Done'}).tap();
+ await page.locator('.tile.paper-teal').waitFor();
+});

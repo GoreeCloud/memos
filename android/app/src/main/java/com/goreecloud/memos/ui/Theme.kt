@@ -37,15 +37,15 @@ internal val light = MemoColors(
     dark = false, canvas = Color(0xFFF7F5EF), surface = Color.White, tonal = Color(0xFFEDEADE), text = Color(0xFF23200F), soft = Color(0xFF5D5847), line = Color(0xFFE0DBCA),
     brand = Color(0xFFFFC21A), onBrand = Color(0xFF3A2A00), chosen = Color(0xFFFFE9A8), onChosen = Color(0xFF4A3500), mark = Color(0xFF7D5700), onMark = Color.White,
     shade = Color(0x1223200F), edge = Color(0x1723200F), bar = Color(0xFBFFFFFF), found = Color(0xFFFFD84D), danger = Color(0xFFB3261E), outline = Color(0x4D5A5032),
-    papers = listOf(0xFFFFFFFF, 0xFFE9E3FB, 0xFFDCEFDD, 0xFFFBEAC0, 0xFFD7E8FA, 0xFFFBDCE4).map(::Color),
-    tints = listOf(0xFFDEDACB, 0xFFC9BAF8, 0xFFA3DBB0, 0xFFF5CD63, 0xFF9FCBF8, 0xFFF6A9C0).map(::Color),
+    papers = listOf(0xFFFFFFFF, 0xFFE9E3FB, 0xFFDCEFDD, 0xFFFBEAC0, 0xFFD7E8FA, 0xFFFBDCE4, 0xFFFFE1CB, 0xFFCCEFEA, 0xFFF5DFF8, 0xFFE2E7EF).map(::Color),
+    tints = listOf(0xFFDEDACB, 0xFFC9BAF8, 0xFFA3DBB0, 0xFFF5CD63, 0xFF9FCBF8, 0xFFF6A9C0, 0xFFFBB37F, 0xFF82D6CA, 0xFFE6A4EE, 0xFFB4C2D5).map(::Color),
 )
 internal val night = MemoColors(
     dark = true, canvas = Color(0xFF151410), surface = Color(0xFF201F19), tonal = Color(0xFF2C2A22), text = Color(0xFFF5F2E8), soft = Color(0xFFC1BBA8), line = Color(0xFF3D3A2F),
     brand = Color(0xFFFFC21A), onBrand = Color(0xFF2A1E00), chosen = Color(0xFF54400A), onChosen = Color(0xFFFFE9A8), mark = Color(0xFFFFCF4D), onMark = Color(0xFF2A1E00),
     shade = Color(0x14FFFFFF), edge = Color(0x17FFFFFF), bar = Color(0xFB26241D), found = Color(0xFF7A5C00), danger = Color(0xFFFFB4AB), outline = Color(0x59C1BBA8),
-    papers = listOf(0xFF22211A, 0xFF352D55, 0xFF1F3D2C, 0xFF46391A, 0xFF1C3850, 0xFF4F2937).map(::Color),
-    tints = listOf(0xFF4A4739, 0xFF5F4FA3, 0xFF2F7350, 0xFF7D5F17, 0xFF2C659C, 0xFF8F3F5F).map(::Color),
+    papers = listOf(0xFF22211A, 0xFF352D55, 0xFF1F3D2C, 0xFF46391A, 0xFF1C3850, 0xFF4F2937, 0xFF503222, 0xFF163E40, 0xFF46284C, 0xFF303944).map(::Color),
+    tints = listOf(0xFF4A4739, 0xFF5F4FA3, 0xFF2F7350, 0xFF7D5F17, 0xFF2C659C, 0xFF8F3F5F, 0xFF944C27, 0xFF226F70, 0xFF803D88, 0xFF52667D).map(::Color),
 )
 
 private val LocalMemoColors = staticCompositionLocalOf { light }

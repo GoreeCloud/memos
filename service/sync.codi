@@ -199,7 +199,7 @@ fn words(j: json.Json) -> ! {
     let status = try string(try field(j, "status"))
     let pinned = try boolean(try field(j, "pinned"))
     if not ["active", "archived", "trashed"].contains(status) or (pinned and status != "active") { fail "invalid" }
-    if not ["neutral", "iris", "moss", "sand", "sky", "rose"].contains(try string(try field(j, "color"))) { fail "invalid" }
+    if not ["neutral", "iris", "moss", "sand", "sky", "rose", "peach", "teal", "lilac", "slate"].contains(try string(try field(j, "color"))) { fail "invalid" }
     try timestamp(try string(try field(j, "updatedAt")))
     let labels = try list(try field(j, "labels"))
     let items = try list(try field(j, "items"))

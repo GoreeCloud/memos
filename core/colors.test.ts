@@ -9,7 +9,8 @@ const tokens=(text:string)=>new Map([...text.matchAll(/(--[a-z-]+):(#[0-9a-f]{3,
 const channel=(value:number)=>value<=.04045?value/12.92:((value+.055)/1.055)**2.4;
 const light=(hex:string)=>.2126*channel(parseInt(hex.slice(1,3),16)/255)+.7152*channel(parseInt(hex.slice(3,5),16)/255)+.0722*channel(parseInt(hex.slice(5,7),16)/255);
 const contrast=(a:string,b:string)=>{const [low,high]=[light(a),light(b)].sort((x,y)=>x-y) as [number,number];return (high+.05)/(low+.05);};
-const papers=['--paper-neutral','--paper-iris','--paper-moss','--paper-sand','--paper-sky','--paper-rose'];
+import {colors} from './model.ts';
+const papers=colors.map(name=>'--paper-'+name);
 const surfaces=['--gc-canvas','--gc-surface','--gc-surface-tonal'];
 
 for(const [theme,start] of [['light',':root{\n'],['dark',':root[data-gc-theme=dark]{\n']] as const)test(`text and marks can be seen on every background, ${theme}`,()=>{

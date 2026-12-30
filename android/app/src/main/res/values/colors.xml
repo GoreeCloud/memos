@@ -19,4 +19,8 @@
     <color name="paper_sand">#FBEAC0</color>
     <color name="paper_sky">#D7E8FA</color>
     <color name="paper_rose">#FBDCE4</color>
+    <color name="paper_peach">#FFE1CB</color>
+    <color name="paper_teal">#CCEFEA</color>
+    <color name="paper_lilac">#F5DFF8</color>
+    <color name="paper_slate">#E2E7EF</color>
 </resources>

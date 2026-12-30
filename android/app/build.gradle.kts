@@ -1,3 +1,5 @@
+import java.time.Duration
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -54,4 +56,16 @@ dependencies {
     androidTestImplementation("androidx.test:core:1.7.0")
     androidTestImplementation("androidx.test:runner:1.7.0")
     androidTestImplementation("androidx.test.ext:junit:1.3.0")
+}
+
+// Explicit host-only integration test. Build the synthetic service fixture first (service/README.md).
+tasks.register<JavaExec>("checkLocalSync") {
+    group = "verification"
+    val unit = tasks.named<Test>("testDebugUnitTest")
+    dependsOn(unit)
+    classpath = files(unit.map { it.classpath })
+    mainClass.set("com.goreecloud.memos.LocalSyncFixture")
+    args(rootProject.file("../node_modules/.cache/memos-fixture").absolutePath)
+    providers.environmentVariable("TMPDIR").orNull?.let { systemProperty("java.io.tmpdir", it) }
+    timeout.set(Duration.ofSeconds(60))
 }

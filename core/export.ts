@@ -44,8 +44,8 @@ export function markdownFiles(memos:readonly Memo[],nameOf:Naming,titleOf:(id:st
 const escape=(text:string)=>text.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 type Page={heading:string;titleOf:(id:string)=>string|null;date:(value:string)=>string;now:string;tickedLast?:boolean};
 export const pageColors={
- light:{canvas:'#f7f5ef',text:'#23200f','text-soft':'#5d5847',ink:'#7d5700','on-ink':'#fff',edge:'rgba(35,32,15,.09)',shade:'rgba(35,32,15,.06)',neutral:'#fff',iris:'#e9e3fb',moss:'#dcefdd',sand:'#fbeac0',sky:'#d7e8fa',rose:'#fbdce4'},
- dark:{canvas:'#151410',text:'#f5f2e8','text-soft':'#c1bba8',ink:'#ffcf4d','on-ink':'#2a1e00',edge:'rgba(255,255,255,.09)',shade:'rgba(255,255,255,.08)',neutral:'#22211a',iris:'#352d55',moss:'#1f3d2c',sand:'#46391a',sky:'#1c3850',rose:'#4f2937'},
+ light:{canvas:'#f7f5ef',text:'#23200f','text-soft':'#5d5847',ink:'#7d5700','on-ink':'#fff',edge:'rgba(35,32,15,.09)',shade:'rgba(35,32,15,.06)',neutral:'#fff',iris:'#e9e3fb',moss:'#dcefdd',sand:'#fbeac0',sky:'#d7e8fa',rose:'#fbdce4',peach:'#ffe1cb',teal:'#ccefea',lilac:'#f5dff8',slate:'#e2e7ef'},
+ dark:{canvas:'#151410',text:'#f5f2e8','text-soft':'#c1bba8',ink:'#ffcf4d','on-ink':'#2a1e00',edge:'rgba(255,255,255,.09)',shade:'rgba(255,255,255,.08)',neutral:'#22211a',iris:'#352d55',moss:'#1f3d2c',sand:'#46391a',sky:'#1c3850',rose:'#4f2937',peach:'#503222',teal:'#163e40',lilac:'#46284c',slate:'#303944'},
 };
 const tokens=(colors:Record<string,string>)=>':root{'+Object.entries(colors).map(([name,value])=>`--${name}:${value}`).join(';')+'}';
 const style=`${tokens(pageColors.light)}@media screen and (prefers-color-scheme:dark){${tokens(pageColors.dark)}}

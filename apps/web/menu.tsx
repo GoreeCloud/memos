@@ -2,7 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState,type KeyboardEvent} from 'reac
 import {colors,type Color} from '../../core/model.ts';
 import {Icon,type IconName} from './icons.tsx';
 
-export const colorNames:Record<Color,string>={neutral:'Plain',iris:'Iris',moss:'Moss',sand:'Sand',sky:'Sky',rose:'Rose'};
+export const colorNames:Record<Color,string>={neutral:'Plain',iris:'Iris',moss:'Moss',sand:'Sand',sky:'Sky',rose:'Rose',peach:'Peach',teal:'Teal',lilac:'Lilac',slate:'Slate'};
 
 export function Swatches({value,onPick,disabled}:{value:Color|null;onPick:(color:Color)=>void;disabled?:boolean}){
  return <div className="swatches" role="group" aria-label="Color">{colors.map(color=>

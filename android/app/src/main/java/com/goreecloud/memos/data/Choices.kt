@@ -2,6 +2,8 @@ package com.goreecloud.memos.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.goreecloud.memos.core.MAX_BODY
+import com.goreecloud.memos.core.MemoOrder
 import com.goreecloud.memos.core.Tip
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -24,6 +26,8 @@ data class Choices(
     val tipsDone: Set<Tip> = emptySet(),
     /** Somebody asked to see every tip again, also those for things that they already do. */
     val tipsAgain: Boolean = false,
+    val characterLimit: Int? = null,
+    val memoOrder: MemoOrder = MemoOrder.Newest,
 )
 
 class ChoiceStore(context: Context) {
@@ -32,8 +36,11 @@ class ChoiceStore(context: Context) {
     val choices: StateFlow<Choices> = state
 
     fun change(next: Choices) {
+        require(next.characterLimit == null || next.characterLimit in 1..MAX_BODY)
         state.value = next
         stored.edit {
+            if (next.characterLimit == null) remove("characterLimit") else putInt("characterLimit", next.characterLimit)
+            putString("memoOrder", next.memoOrder.name)
             putString("look", next.look.name)
             putString("columns", next.columns.name)
             putString("preview", next.preview.name)
@@ -52,6 +59,8 @@ class ChoiceStore(context: Context) {
         val all = stored.all
         val plain = Choices()
         return Choices(
+            characterLimit = (all["characterLimit"] as? Int)?.takeIf { it in 1..MAX_BODY },
+            memoOrder = MemoOrder.entries.firstOrNull { it.name == all["memoOrder"] } ?: plain.memoOrder,
             look = Look.entries.firstOrNull { it.name == all["look"] } ?: plain.look,
             columns = Columns.entries.firstOrNull { it.name == all["columns"] } ?: plain.columns,
             preview = Preview.entries.firstOrNull { it.name == all["preview"] } ?: plain.preview,

@@ -1,5 +1,7 @@
 package com.goreecloud.memos.ui
 
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -102,7 +104,7 @@ fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = n
 
 @Composable
 fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46, together: Boolean = false, labels: Boolean = false) {
-    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
+    Row(modifier.fillMaxWidth().horizontalScroll(rememberScrollState()).selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
         for (paper in Paper.entries) {
             val on = paper == chosen
             Box(

@@ -16,4 +16,8 @@
     <color name="paper_sand">#46391A</color>
     <color name="paper_sky">#1C3850</color>
     <color name="paper_rose">#4F2937</color>
+    <color name="paper_peach">#503222</color>
+    <color name="paper_teal">#163E40</color>
+    <color name="paper_lilac">#46284C</color>
+    <color name="paper_slate">#303944</color>
 </resources>

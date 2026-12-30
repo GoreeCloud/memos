@@ -9,7 +9,8 @@ import java.util.UUID
 
 enum class Paper(val id: String, val label: String) {
     Neutral("neutral", "Plain"), Iris("iris", "Iris"), Moss("moss", "Moss"),
-    Sand("sand", "Sand"), Sky("sky", "Sky"), Rose("rose", "Rose");
+    Sand("sand", "Sand"), Sky("sky", "Sky"), Rose("rose", "Rose"),
+    Peach("peach", "Peach"), Teal("teal", "Teal"), Lilac("lilac", "Lilac"), Slate("slate", "Slate");
 
     companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } }
 }

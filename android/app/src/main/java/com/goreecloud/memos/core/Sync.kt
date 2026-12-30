@@ -42,6 +42,7 @@ private val keyKinds = setOf("memo", "clash", "draft")
 fun isSyncKey(key: String) = key == "labels" || key == "settings" || key.substringBefore(':') in keyKinds && ':' in key && isMemoId(key.substringAfter(':'))
 
 class SyncDevice(private val newId: () -> String = ::newId) {
+    internal val syncing = java.util.concurrent.atomic.AtomicBoolean()
     var epoch: String? = null
         private set
     var last = 0L
@@ -63,12 +64,21 @@ class SyncDevice(private val newId: () -> String = ::newId) {
     }
 
     /** What is waiting, at most one list. Each change names the version that it was based on. */
-    fun outgoing(most: Int = SYNC_LIST): List<Change> = all.entries.filter { it.value.waiting }.take(most).map { (key, entry) ->
-        // The same words are sent under the same name, so a repeated try is recognized.
-        val again = entry.sent.lastOrNull()?.takeIf { it.value == entry.here }
-        val content = again ?: Content(entry.here, (listOf(newId()) + entry.server?.content?.trail.orEmpty()).take(TRAIL))
-        if (again == null) all[key] = entry.copy(sent = entry.sent + content)
-        Change(key, entry.server?.position?.takeIf { it > 0 }, content)
+    fun outgoing(most: Int = SYNC_LIST, include: (Change) -> Boolean = { true }): List<Change> {
+        require(most >= 0)
+        val batch = mutableListOf<Change>()
+        for ((key, entry) in all) {
+            if (batch.size == most) break
+            if (!entry.waiting) continue
+            // Preserve the same name after a lost acknowledgement. Only mark what fits as sent.
+            val again = entry.sent.lastOrNull()?.takeIf { it.value == entry.here }
+            val content = again ?: Content(entry.here, (listOf(newId()) + entry.server?.content?.trail.orEmpty()).take(TRAIL))
+            val change = Change(key, entry.server?.position?.takeIf { it > 0 }, content)
+            if (!include(change)) break
+            if (again == null) all[key] = entry.copy(sent = entry.sent + content)
+            batch.add(change)
+        }
+        return batch
     }
 
     /** The answers to one list. What has no answer stays waiting and is sent again. */
@@ -162,7 +172,7 @@ private fun startOf(entry: Entry, theirs: Content): Content? {
 private fun changedWords(kind: String, start: JsonElement, now: JsonElement): Boolean =
     if (kind != "memo" || start == JsonNull || now == JsonNull) start != now else wrote(readWords(start)!!, readWords(now)!!)
 
-private fun readContent(key: String, content: JsonElement): Content? {
+internal fun readContent(key: String, content: JsonElement): Content? {
     val row = (content as? JsonObject)?.takeIf { it.size <= 10 } ?: return null
     val trail = (row["trail"] as? JsonArray ?: return null).map { it.asText()?.takeIf { id -> id.isNotEmpty() && id.length <= 80 } ?: return null }
     if (trail.isEmpty() || trail.size > TRAIL) return null
