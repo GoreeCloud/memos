@@ -1,5 +1,7 @@
 # Changelogs
 
+Internal document revision: rev.1 | External document version: not assigned (existing unnumbered edition) | Last edited: 2027-01-01T11:25:41+00:00
+
 ## Sync rules, development
 
 - The rules for the same memos on every device, as tested code and as an [agreement](SYNC.md) for the service and the apps. No service exists yet, and no app uses them.
@@ -171,3 +173,7 @@ Not released.
 ## Memo board modularity checkpoint
 
 2026-12-15 — extracted typed MemoCard presentation, centralized board grouping and selection, guarded history response order, corrected checkpoint help text and added three board-domain regression tests. 106/106 local tests passed including 39 simulated IndexedDB tests. npm lockfile audit zero reported vulnerabilities; git diff check clean. No browser compilation, publication or release.
+
+## January 1, 2027 — isolated account-free demonstration
+
+Development-only separate React demo build, synthetic bounded state, reuse of model and masonry UI, restrictive CSP, separately named offline cache and dedicated loopback registration. Three new domain tests; 202 total passing, strict TypeScript check, demo and normal build, Chromium demo workflow including automated accessibility checks, and six normal-app offline regressions passed. Existing dependencies and production service-worker default retained. No release or deployment.

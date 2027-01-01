@@ -1,5 +1,7 @@
 # GoreeCloud Memos
 
+Internal document revision: rev.1 | External document version: not assigned (existing unnumbered edition) | Last edited: 2027-01-01T11:25:41+00:00
+
 **Capture everything. Remember effortlessly.**
 
 Private quick notes on a masonry board. Memos keeps thoughts, checklists and links in your browser, without an account and without sending anything anywhere.
@@ -67,3 +69,7 @@ React and TypeScript on [GoreeCloud UI](https://github.com/GoreeCloud/gc-ui), wi
 ## License and credits
 
 [Apache-2.0](LICENSE). Memos uses React (MIT) and GoreeCloud UI (MIT). Google Keep, Use Memos, NotallyX and Pinterest inspired features and layout. No code or artwork from them is included, and Memos is not connected with them. The review of possible imports is in [IMPORTS](IMPORTS.md).
+
+## Account-free demonstration (development)
+
+The separate [demo](demo/README.md) is built with `npm run build:demo` into `dist-demo/`. It reuses the memo domain model, masonry board and app tokens with fictional, ephemeral state. No production store, Identity account, network API or analytics is used. The preview installs its own hash-pinned offline copy only on a dedicated loopback-root origin. Do not mix its files with the normal app build or host it publicly until the separate origin, security, accessibility and PWA acceptance gates are met.

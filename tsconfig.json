@@ -17,7 +17,7 @@
   "include": [
     "apps/web/**/*.ts",
     "apps/web/**/*.tsx",
-    "core/*.ts"
+    "core/*.ts", "demo/*.ts", "demo/*.tsx"
   ],
   "exclude": [
     "core/*.test.ts",

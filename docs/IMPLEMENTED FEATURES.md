@@ -1,5 +1,7 @@
 # Implemented features
 
+Internal document revision: rev.1 | External document version: not assigned (existing unnumbered edition) | Last edited: 2027-01-01T11:25:41+00:00
+
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
 | Capability | What works | Checked by |
@@ -39,3 +41,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 - **Speed,** measured on December 25, 2026 with `e2e/speed.mjs` in Chrome 159, until the change is on the screen, 95th percentile. The targets are 100 ms for a save and 200 ms for a search. With 50,000 made-up memos a save took 50 ms and a search 65 ms on one computer. On another one (two cores of a 2.8 GHz Xeon) the same version took 67 to 70 ms and about 300 ms, so **the search target is not met everywhere.** With the processor slowed four times both targets are missed. No real phone has been measured.
 - **Opening shows the newest memos first.** With 50,000 memos the first screen comes after about 0.2 seconds and the whole board after about 3. Before, nothing showed for those 3 seconds. With 5,000 memos on a processor slowed four times it is 0.7 to 0.9 seconds and about 1.3. Until everything is there, counts stay hidden, and search, the archive and the trash wait.
 - The very first opening after an import or a restore in a new browser, or after the browser lost its settings, waits for the whole board as before.
+
+## Account-free demo — development branch, January 1, 2027
+
+Separate React build with the actual memo model, search, masonry board and visual tokens. Four synthetic fixtures; create/edit, tick, pin, search, archive/restore, reset and theme switching use in-memory state. Loopback-only offline installation has a separate cache namespace and hash-verified assets. Chromium smoke passed with no external requests, production storage calls or persistent memo data; the existing six normal-app offline tests passed. No public hosting, catalog entry, full application equivalence, cross-engine demo acceptance or real-device PWA certification.

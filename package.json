@@ -8,6 +8,8 @@
     "test": "node --test core/*.test.ts",
     "check": "tsc --noEmit",
     "build": "vite build",
+    "build:demo": "vite build --config demo/vite.config.mjs",
+    "e2e:demo": "node --test demo/browser.test.mjs",
     "e2e": "node --test e2e/*.e2e.mjs"
   },
   "dependencies": {

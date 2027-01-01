@@ -1,0 +1,7 @@
+# Memos account-free development demo
+
+Internal document revision: rev.2 | External document version: 1.0.0 | Last edited: 2027-01-01T11:25:41+00:00
+
+A separate React build reuses the real memo model, search, masonry board and visual tokens. It is deliberately smaller than the app: fictional notes, editing, checklists, pinning, archive/restore, search, theme and reset. No Identity, sync, import/export, analytics, backend, production storage adapter, or external service. State is memory-only; reload starts over. This is development source, not a deployed demo or full PWA qualification.
+
+Run `npm ci --ignore-scripts --no-audit --no-fund`, `npm run build:demo`, and serve only `dist-demo/` on a dedicated loopback origin for testing. Never serve it from the production origin or mix its artifacts with `dist/`. The separate build has a restrictive CSP and its own hash-pinned offline worker and cache namespace. Worker registration is confined to a dedicated loopback-root origin in this development build. Before any public hosting: approve exact origin and ingress, enforce response CSP/frame-ancestors and permissions policy, verify no production credentials/routes, qualify public-origin worker registration, cache/update/recovery and real-device PWA installation, review accessibility and performance, and test rollback. Do not link from the public catalog before approval. No server access is granted.
