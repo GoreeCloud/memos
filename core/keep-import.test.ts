@@ -9,7 +9,7 @@ test('text, checklist, labels, color, pin and dates are kept',()=>{
  const {memos,skipped}=readKeepFiles([file('a.json',{title:'Shop',color:'TEAL',isPinned:true,listContent:[{text:'Milk',isChecked:true},{text:'Bread',isChecked:false}],labels:[{name:'Home '},{name:'Home'}]})]);
  assert.deepEqual(skipped,[]);
  const [memo]=memos;
- assert.equal(memo.title,'Shop');assert.equal(memo.color,'moss');assert.equal(memo.pinned,true);assert.equal(memo.updatedAt,'2026-03-04T05:06:07.000Z');
+ assert.equal(memo.title,'Shop');assert.equal(memo.color,'teal');assert.equal(memo.pinned,true);assert.equal(memo.updatedAt,'2026-03-04T05:06:07.000Z');
  assert.deepEqual(memo.items.map(i=>[i.text,i.done]),[['Milk',true],['Bread',false]]);assert.deepEqual(memo.labels,['Home']);
 });
 test('archive and trash win over pins',()=>{

@@ -1,5 +1,5 @@
 import {useCallback,useDeferredValue,useEffect,useMemo,useRef,useState} from 'react';
-import {shownColor,compareUTC,searchText,visible,type Color,type Memo,type Status} from '../../core/model.ts';
+import {compareUTC,searchText,visible,type Color,type Memo,type Status} from '../../core/model.ts';
 import {boardGroups,resolveVisibleSelection,selectVisible,toggleMemoSelection} from '../../core/board.ts';
 import {MAX_BULK_MEMOS,type BulkAction,type MemoSelection} from '../../core/bulk.ts';
 import {checkpointTarget,type CaptureCheckpoint} from '../../core/capture.ts';
@@ -22,7 +22,9 @@ import {LabelDialog} from './label-dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
 import {MasonryBoard} from './masonry-board.tsx';
 import {isShortThought,MemoTile,nameOf,type TileActions} from './memo-tile.tsx';
-import {ContextMenu,Swatches,type MenuItem,type MenuState} from './menu.tsx';
+import {paper,Recent,Swatches} from './colors.tsx';
+import {remember,sameColor} from '../../core/palette.ts';
+import {ContextMenu,type MenuItem,type MenuState} from './menu.tsx';
 import {useRecovery} from './recovery-panel.tsx';
 import {Highlight,RichText} from './rich-text.tsx';
 import {openNewVersion,useOffline} from './offline.ts';
@@ -226,7 +228,7 @@ export function App(){
     memo.status==='active'?{label:'Archive',icon:'archive',run:()=>void patch(memo,{status:'archived'},'Archived')}:{label:trashed?'Restore':'Move back to the board',icon:'restore',run:()=>void patch(memo,{status:'active'},trashed?'Restored':'Back on the board')},
     trashed?{label:'Delete forever',icon:'trash',danger:true,run:()=>remove([{id:memo.id,revision:memo.revision}])}:{label:'Move to trash',icon:'trash',danger:true,run:()=>void patch(memo,{status:'trashed'},'Moved to the trash')},
    ];
-   setMenu({...at,label:'Actions for '+nameOf(memo),items,returnTo:from,...(trashed?{}:{color:memo.color,onColor:(color:Color)=>{if(color!==memo.color)void patch(memo,{color},'Color changed');}})});
+   setMenu({...at,label:'Actions for '+nameOf(memo),items,returnTo:from,...(trashed?{}:{color:memo.color,onColor:(color:Color)=>{if(sameColor(memo.color)!==color)void patch(memo,{color},'Color changed');}})});
   },
  }),[open,toggle,openById,patch,memoTitle,copyMemo,remove,guide]);
 
@@ -308,7 +310,8 @@ export function App(){
  const boardTip:TipId|null=guide.open('pin')&&counts.active>1?'pin':guide.open('search')&&counts.active>7?'search':null;
  const interrupted=drafts.filter(draft=>draft.automatic);
 
- return <div className="shell">
+ const painting=useMemo(()=>({recent:preferences.recentColors,used:(color:Color)=>change({recentColors:remember(color,kept.current.recentColors)})}),[preferences.recentColors,change]);
+ return <Recent value={painting}><div className="shell">
   <a className="skip" href="#board" onClick={event=>{event.preventDefault();document.getElementById('board')?.focus();}}>Skip to memos</a>
   <aside className="rail"><div className="wordmark"><strong>Memos</strong><span>GoreeCloud</span></div>
    <button type="button" className="button primary new-memo" disabled={!usable} onClick={()=>create()}><Icon name="plus"/>New memo</button>
@@ -347,7 +350,7 @@ export function App(){
   <Tip when={boardIdle&&boardTip==='pin'} guide={guide} title="Keep it on top" target={()=>[...document.querySelectorAll('.tile-pin[aria-pressed=false]')].find(pin=>{const box=pin.getBoundingClientRect(),bar=document.querySelector('.topbar')?.getBoundingClientRect();return box.top>(bar?.bottom??0)&&box.bottom<innerHeight-110;})} around={pin=>pin.closest('.tile')}>{press()} the pin on a memo that matters. It stays first on your board.</Tip>
   <Tip when={boardIdle&&boardTip==='search'} guide={guide} title="Find anything" target={()=>document.querySelector('.topbar .search-box')} around={()=>{const labels=document.querySelector<HTMLElement>('.label-strip');return labels?.offsetHeight?labels:null;}}>Search looks inside your text, lists and labels. Try a word.</Tip>
   {editor&&<Editor guide={guide} key={editor.key} start={editor.start} graph={graph} allLabels={counts.labels.map(([label])=>label)} onClose={()=>{setEditor(null);void refreshDrafts().catch(()=>{});}} notify={notify} openMemo={memo=>open(byId.current.get(memo.id)??memo)} onRestored={()=>settle(false)} onSaved={async from=>{began.current=from;await settle();notify('Saved');}}/>}
-  {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} className={'editor reader paper-'+shownColor(reading.color)} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
+  {reading&&<Dialog label={'Memo in the trash: '+nameOf(reading)} {...paper(reading.color,'editor reader')} onDismiss={()=>setReading(null)}><div className="editor-form"><div className="editor-scroll">{reading.title&&<h2><Highlight text={reading.title} query={shownQuery}/></h2>}<RichText source={reading.body} query={shownQuery} memoTitle={actions.memoTitle} openMemo={()=>{}}/><ul className="tile-items">{orderItems(reading.items,false).map(item=><li key={item.id}><div className={item.done?'item done':'item'}><label><input type="checkbox" aria-label={plainNames(item.text,memoTitle)} checked={item.done} disabled/></label><span aria-hidden="true"><Highlight text={plainNames(item.text,memoTitle)} query={shownQuery}/></span></div></li>)}</ul></div><footer className="editor-foot"><p className="editor-status">In the trash. Restore it to make changes.</p><button type="button" className="button quiet danger" onClick={()=>remove([{id:reading.id,revision:reading.revision}])}>Delete forever</button><button type="button" className="button primary" data-autofocus onClick={()=>{actions.restore(reading);setReading(null);}}>Restore</button></footer></div></Dialog>}
   {menu&&<ContextMenu menu={menu} onClose={()=>setMenu(null)}/>}
   {naming!==null&&<LabelDialog from={naming} memos={memos} onCancel={()=>setNaming(null)} onApply={(to,merge,count)=>{setNaming(null);void changeLabel(naming,to,merge?`Merged into “${to}”`:`Renamed on ${count} ${count===1?'memo':'memos'}`);}}/>}
   {exporting&&<ExportDialog scope={exporting} busy={busy} onExport={kind=>void runExport(kind)} onCancel={()=>setExporting(null)}/>}
@@ -355,7 +358,7 @@ export function App(){
   {help&&<Dialog label="Keyboard shortcuts" className="confirm" onDismiss={()=>setHelp(false)}><div className="confirm-body"><h2>Keyboard shortcuts</h2><dl className="shortcuts">{shortcuts.map(([keys,what])=><div key={keys}><dt>{what}</dt><dd><kbd>{keys}</kbd></dd></div>)}</dl><div className="row end"><button type="button" className="button primary" data-autofocus onClick={()=>setHelp(false)}>Close</button></div></div></Dialog>}
   {welcome&&<Welcome preferences={preferences} change={change} onDone={()=>{setWelcome(false);change({welcomed:true,setupStep:0});}} openKeep={()=>{setWelcome(false);change({welcomed:true,setupStep:0});go('settings');requestAnimationFrame(()=>requestAnimationFrame(()=>{const section=document.getElementById('settings-keep') as HTMLDetailsElement|null;if(section){section.open=true;section.scrollIntoView({block:'center'});section.querySelector('summary')?.focus();}}));}}/>}
   <div className="toast-region" role="status" aria-live="polite">{toast&&<div className="toast" key={toast.id}><span>{toast.text}</span>{toast.undo&&<button type="button" onClick={()=>{const {undo}=toast;setToast(null);undo!();}}>Undo</button>}</div>}</div>
- </div>;
+ </div></Recent>;
 }
 
 function Empty({art,title,body,children}:{art:'board'|'archive'|'trash'|'search';title:string;body:string;children?:React.ReactNode}){

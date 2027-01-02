@@ -1,5 +1,6 @@
 import {memo as remember,type MouseEvent} from 'react';
-import {shownColor,type Item,type Memo} from '../../core/model.ts';
+import type {Item,Memo} from '../../core/model.ts';
+import {paper} from './colors.tsx';
 import {orderItems} from '../../core/checklist.ts';
 import {plainNames} from '../../core/names.ts';
 import {Highlight,RichText} from './rich-text.tsx';
@@ -29,7 +30,7 @@ export const MemoTile=remember(function MemoTile({memo,query,selected,selecting,
   if((event.target as HTMLElement).closest('a')||window.getSelection()?.toString())return;
   event.preventDefault();actions.menu(memo,{x:event.clientX,y:event.clientY},(event.currentTarget as HTMLElement).querySelector('.tile-open'));
  };
- return <article className={'tile paper-'+shownColor(memo.color)+(selected?' selected':'')+(isShortThought(memo)?' thought':'')} onContextMenu={context}>
+ return <article {...paper(memo.color,'tile'+(selected?' selected':'')+(isShortThought(memo)?' thought':''))} onContextMenu={context}>
   <button type="button" className="tile-open" data-memo={memo.id} aria-label={(selecting?(selected?'Deselect: ':'Select: '):'Open: ')+name} aria-pressed={selecting?selected:undefined} onClick={event=>selecting||event.ctrlKey||event.metaKey?actions.select(memo):actions.open(memo)}/>
   {memo.title&&<h3><Highlight text={memo.title} query={query}/></h3>}
   {memo.body.trim()&&<div className="tile-body" style={lines===null?undefined:{maxHeight:`calc(${lines} * var(--tile-line))`}}><RichText source={lines===null?memo.body:beginning(memo.body,lines*160)} query={query} memoTitle={actions.memoTitle} openMemo={actions.openById}/></div>}

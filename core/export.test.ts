@@ -1,7 +1,8 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
-import {blank,create,type Memo} from './model.ts';
+import {blank,colors,create,type Memo} from './model.ts';
+import {shadesOf} from './palette.ts';
 import {fileName,markdownFiles,memosToPage,memoToMarkdown,pageColors} from './export.ts';
 import {crc32,zip} from './zip.ts';
 const note=(id:string,extra:Partial<Memo>={}):Memo=>({...create({...blank(),title:id,body:'x'},id,'2026-12-25T08:00:00Z'),...extra});
@@ -61,10 +62,12 @@ test('the page has the colors of the app',()=>{
  }
 });
 
-test('a color that this version does not know is plain on the page and keeps its name in the files',()=>{
- const [teal,own]=[note('a',{title:'Trip',color:'future-1'}),note('b',{title:'Own',color:'#e66b73'})];
- const page=memosToPage([teal,own],{heading:'x',titleOf:()=>null,date:v=>v,now:'n'});
- assert.equal(page.match(/class="paper-neutral"/g)?.length,2);assert.ok(!page.includes('future-1')&&!page.includes('e66b73'));
- assert.ok(memoToMarkdown(teal,()=>null).includes('\ncolor: future-1\n'));
- assert.ok(memoToMarkdown(own,()=>null).includes('\ncolor: "#e66b73"\n'),'a # without quotes begins a comment');
+test('every color is on the page: a name as it is, an own one with its shades, an unknown one plain',()=>{
+ const memos=[note('a',{title:'Trip',color:'future-1'}),note('b',{title:'Own',color:'#e66b73'}),note('c',{title:'Old',color:'moss'}),note('d',{title:'Red',color:'red'})];
+ const page=memosToPage(memos,{heading:'x',titleOf:()=>null,date:v=>v,now:'n'});
+ assert.deepEqual([...page.matchAll(/class="paper-([a-z]+)"/g)].map(match=>match[1]).sort(),['green','neutral','own','red']);assert.ok(!page.includes('future-1'));
+ assert.ok(page.includes(`class="paper-own" style="--own:${shadesOf('#e66b73').paper};--own-dark:${shadesOf('#e66b73').paperDark}"`));
+ for(const name of colors)assert.ok(page.includes(`.paper-${name}{--paper:var(--${name})}`),name);
+ assert.ok(memoToMarkdown(memos[0]!,()=>null).includes('\ncolor: future-1\n'));
+ assert.ok(memoToMarkdown(memos[1]!,()=>null).includes('\ncolor: "#e66b73"\n'),'a # without quotes begins a comment');
 });

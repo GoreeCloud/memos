@@ -580,17 +580,61 @@ test('the phone layout shows two columns, large targets and the full-screen edit
  await shoot('phone-board');await page.getByRole('navigation',{name:'Main navigation'}).getByRole('button',{name:'New memo'}).tap();
  await page.waitForTimeout(400);const box=await page.getByRole('dialog').boundingBox();assert.deepEqual([box.width,box.height],[390,844]);await page.getByLabel('Title').fill('Phone');await page.getByRole('button',{name:'Done'}).tap();await tile('Phone').waitFor();await accessible('phone board');
 });
+
+const palette=()=>page.getByRole('dialog',{name:'All colors'}),ownColor=()=>page.getByRole('dialog',{name:'Your own color'}),circles=()=>page.getByRole('dialog',{name:/^(Edit|New) memo$/}).getByRole('group',{name:'Color'}).locator('>button');
+const openFirst=async()=>{await page.getByRole('button',{name:'Open: Memo 1',exact:true}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();await page.waitForTimeout(350);};
+const inView=target=>target.evaluate(node=>{const box=node.getBoundingClientRect();return box.left>=0&&box.top>=0&&box.right<=innerWidth+.5&&box.bottom<=innerHeight+.5&&[...node.querySelectorAll('button,input:not(.own-range input)')].every(one=>{const at=one.getBoundingClientRect();return at.left>=0&&at.right<=innerWidth+.5;});});
+test('on a computer, the circles stay beside the tools and Done stays on the right',async()=>{
+ await open();await page.keyboard.press('c');await page.getByLabel('Title').fill('Shop');await page.getByRole('button',{name:'Discard'}).waitFor();await page.waitForTimeout(400);
+ const box=selector=>page.locator(selector).first().boundingBox(),[foot,tools,colors,done]=await Promise.all(['.editor-foot','.editor-tools','.editor-foot .swatches','.editor-foot .primary'].map(box));
+ const right=one=>one.x+one.width;
+ assert.ok(colors.x>right(tools)&&colors.y<tools.y+tools.height,'the circles left the row of the tools');
+ assert.ok(right(foot)-right(done)<=17&&right(foot)-right(colors)<=17,'Done or the circles left the right side');
+});
+test('all twenty colors are behind the plus, with their names, and the last ones come to the front',async()=>{
+ for(const colorScheme of ['light','dark']){
+  await open({colorScheme});await fill([memo(1,{color:'moss'}),memo(2)]);await openFirst();
+  assert.deepEqual(await circles().evaluateAll(all=>all.map(one=>one.getAttribute('aria-label'))),['Green','Plain','Coral','Sky','Lavender','All colors']);assert.equal(await circles().first().getAttribute('aria-pressed'),'true','Moss is shown as Green');
+  await page.getByRole('button',{name:'All colors'}).click();await palette().waitFor();assert.equal(await palette().locator('.palette-grid button').count(),20);assert.ok(await inView(palette()));await accessible('all colors '+colorScheme);await shoot('colors-'+colorScheme);
+  await page.keyboard.press('Escape');await palette().waitFor({state:'detached'});assert.ok(await page.getByRole('dialog',{name:'Edit memo'}).isVisible(),'Escape closed the memo too');
+  assert.equal(await page.evaluate(()=>document.activeElement.getAttribute('aria-label')),'All colors');
+ }
+ // Open with the keyboard. The chosen swatch must actually receive focus before navigation.
+ const plus=page.getByRole('button',{name:'All colors'});await plus.focus();await plus.press('Enter');
+ const focused=name=>page.waitForFunction(name=>document.querySelector('.palette-grid button:focus')?.textContent?.trim()===name,name);
+ await focused('Green');await page.keyboard.press('ArrowRight');await focused('Emerald');await page.keyboard.press('ArrowDown');await focused('Indigo');await page.keyboard.press('Enter');await palette().waitFor({state:'detached'});
+ // Closing the palette is not itself proof that React has rendered the new selection.
+ await circles().first().and(page.locator('[aria-label=Indigo][aria-pressed=true]')).waitFor();
+ assert.equal(await circles().first().getAttribute('aria-label'),'Indigo','the arrow keys move through the colors');
+ await page.getByRole('button',{name:'Done'}).click();await toast('Saved');assert.equal((await stored('m-1')).color,'indigo');assert.equal((await stored('m-1')).updatedAt,memo(1).updatedAt,'a new color gave the memo a new date');
+ await page.reload();await page.locator('.tile.paper-indigo').waitFor();await page.getByRole('button',{name:'Open: Memo 2',exact:true}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();
+ assert.deepEqual((await circles().evaluateAll(all=>all.map(one=>one.getAttribute('aria-label')))).slice(0,2),['Plain','Indigo']);
+});
+test('a color of your own: dragged, typed in three ways, readable in light and dark, and kept',async()=>{
+ await open();await fill([memo(1),memo(2)]);await openFirst();await page.getByRole('button',{name:'All colors'}).click();await palette().getByRole('button',{name:'Your own color'}).click();await ownColor().waitFor();assert.ok(await inView(ownColor()));await accessible('own color');await shoot('colors-own');
+ const text=ownColor().locator('.own-words input'),use=ownColor().getByRole('button',{name:'Use this color'});
+ await text.fill('#12');assert.ok(await use.isDisabled());await ownColor().getByText('Write it like #3E8FB0').waitFor();
+ await ownColor().getByRole('button',{name:'RGB'}).click();await text.fill('230, 107, 115');await ownColor().getByRole('button',{name:'HEX'}).click();assert.equal(await text.inputValue(),'#E66B73');
+ const field=await ownColor().locator('.own-field').boundingBox();await page.mouse.move(field.x+10,field.y+10);await page.mouse.down();await page.mouse.move(field.x+field.width+40,field.y-40,{steps:4});await page.mouse.up();assert.match(await text.inputValue(),/^#FF00/,'dragging to the corner gives the full color');
+ await ownColor().getByRole('button',{name:'HSL'}).click();await text.fill('197, 48%, 47%');await use.click();await ownColor().waitFor({state:'detached'});
+ await page.getByRole('button',{name:'Done'}).click();await toast('Saved');assert.equal((await stored('m-1')).color,'#3e91b1');
+ const back=()=>tile('Memo 1').evaluate(node=>getComputedStyle(node).backgroundColor),light=await back();assert.notEqual(light,await tile('Memo 2').evaluate(node=>getComputedStyle(node).backgroundColor));
+ await page.emulateMedia({colorScheme:'dark'});await page.waitForTimeout(300);assert.notEqual(await back(),light);await accessible('a board with an own color, dark');
+ await page.reload();await page.locator('.tile.paper-own').waitFor();
+});
+test('on a narrow phone the colors rise from the bottom, from the menu of a memo and for several at once',async()=>{
+ await open({viewport:{width:340,height:740},hasTouch:true,isMobile:true});await fill([memo(1),memo(2)]);
+ await page.getByRole('button',{name:'More actions: Memo 1'}).tap();await page.getByRole('menu').waitFor();assert.ok(await inView(page.getByRole('menu')));
+ await page.getByRole('menuitem',{name:'All colors'}).tap();await palette().waitFor();await page.waitForTimeout(200);assert.ok(await inView(palette()));assert.ok(Math.abs((await palette().boundingBox()).y+(await palette().boundingBox()).height-740)<=1,'it is not at the bottom');await shoot('phone-colors');
+ for(const button of await palette().locator('.palette-grid button').all())assert.ok((await button.boundingBox()).height>=48);
+ await palette().getByRole('button',{name:'Slate'}).tap();await page.locator('.tile.paper-slate').waitFor();assert.equal(await page.getByRole('menu').count(),0);
+});
 test('a color that only a newer app knows is shown plain and stays with the memo',async()=>{
  for(const colorScheme of ['light','dark']){
-  await open({colorScheme});await fill([memo(1,{color:'future-1'}),memo(2),memo(3,{color:'#e66b73'}),memo(4,{color:'moss'})]);
-  const paper=async n=>tile('Memo '+n).evaluate(node=>getComputedStyle(node).backgroundColor),plain=await paper(2);
-  assert.equal(await paper(1),plain);assert.equal(await paper(3),plain);assert.notEqual(await paper(4),plain);
+  await open({colorScheme});await fill([memo(1,{color:'future-1'}),memo(2),memo(3,{color:'future-2'}),memo(4,{color:'moss'})]);
+  const back=async n=>tile('Memo '+n).evaluate(node=>getComputedStyle(node).backgroundColor),plain=await back(2);
+  assert.equal(await back(1),plain);assert.equal(await back(3),plain);assert.notEqual(await back(4),plain);
  }
- await page.getByRole('button',{name:'Open: Memo 1',exact:true}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();
- const swatches=page.getByRole('dialog',{name:'Edit memo'}).getByRole('group',{name:'Color'}).getByRole('button');
- assert.ok(await swatches.count()>=6);assert.ok(await swatches.evaluateAll(all=>all.every(one=>one.getAttribute('aria-pressed')==='false')),'no color is marked as chosen');
- await page.getByLabel('Title').fill('Memo one');await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ await openFirst();await page.getByLabel('Title').fill('Memo one');await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
  assert.equal((await stored('m-1')).color,'future-1');assert.equal((await stored('m-1')).title,'Memo one');
- await page.getByRole('button',{name:'Open: Memo one',exact:true}).click();await swatches.nth(2).click();await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
- assert.equal((await stored('m-1')).color,'moss');
 });

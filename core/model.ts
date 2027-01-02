@@ -1,9 +1,8 @@
-export const colors = ['neutral','iris','moss','sand','sky','rose'] as const;
+export const colors = ['neutral','red','coral','orange','amber','yellow','lime','green','emerald','teal','cyan','sky','blue','indigo','purple','lavender','pink','rose','sand','slate','gray'] as const;
 export type KnownColor = typeof colors[number];
-// A newer app can have colors that this one does not know. The memo keeps its color, and this app shows it plain.
+// A color is a name or #rrggbb. A newer app can have names that this one does not know: the memo keeps them.
 export type Color = KnownColor | (string&{});
 export const isColor = (value:unknown):value is Color => typeof value==='string'&&/^(?:[a-z][a-z0-9-]{0,19}|#[0-9a-f]{6})$/.test(value);
-export const shownColor = (color:Color):KnownColor => (colors as readonly string[]).includes(color)?color as KnownColor:'neutral';
 export type Status = 'active' | 'archived' | 'trashed';
 export type Item = {id:string; text:string; done:boolean};
 export type Memo = {id:string; title:string; body:string; labels:string[]; items:Item[]; color:Color; pinned:boolean; status:Status; revision:number; updatedAt:string};

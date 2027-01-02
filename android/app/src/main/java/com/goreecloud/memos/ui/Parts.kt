@@ -56,7 +56,6 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.goreecloud.memos.core.Paper
 
 @Composable
 fun Symbol(symbol: ImageVector, size: Int = 24, tint: Color = colors.text, modifier: Modifier = Modifier) = Icon(symbol, contentDescription = null, modifier = modifier.size(size.dp), tint = tint)
@@ -97,24 +96,6 @@ fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = n
         if (symbol != null) Symbol(symbol, 17, ink) else if (on && tinted) Symbol(Symbols.Check, 17, ink)
         Text(text, style = Type.section, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count != null) Text("$count", style = Type.section.copy(fontWeight = FontWeight.Medium), color = if (on) ink else countColor)
-    }
-}
-
-@Composable
-fun Papers(chosen: Paper, onChoose: (Paper) -> Unit, modifier: Modifier = Modifier, size: Int = 46, together: Boolean = false, labels: Boolean = false) {
-    Row(modifier.fillMaxWidth().selectableGroup(), horizontalArrangement = Arrangement.SpaceBetween) {
-        for (paper in Paper.entries) {
-            val on = paper == chosen
-            Box(
-                // Side by side with a button, each one still takes a tap on all of its share.
-                (if (together) Modifier.weight(1f).height(48.dp) else Modifier.size(maxOf(48, size).dp)).clip(CircleShape).selectable(on, role = Role.RadioButton) { onChoose(paper) }.semantics { contentDescription = paper.label },
-                contentAlignment = Alignment.Center,
-            ) {
-                Box(Modifier.size(size.dp).background(if (labels) colors.tint(paper) else colors.paper(paper), CircleShape).border(if (on) 2.5.dp else 1.5.dp, if (on) colors.mark else colors.outline, CircleShape), contentAlignment = Alignment.Center) {
-                    if (on) Symbol(Symbols.Check, 20, colors.mark)
-                }
-            }
-        }
     }
 }
 

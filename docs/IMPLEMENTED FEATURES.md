@@ -1,6 +1,6 @@
 # Implemented features
 
-Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T08:48:27+00:00
+Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T10:59:42+00:00
 
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
@@ -9,7 +9,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 | Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen. The newest memos show before the rest has been read | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
 | Offline | Opens and saves without a connection after one visit. New versions wait for the person, damaged ones are refused | `e2e/offline.e2e.mjs`, with the server switched off |
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
-| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, six colors | Browser tests |
+| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, colors | Browser tests |
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
 | Organizing | Pin, color, label, archive, trash, restore, undo, permanent deletion | Storage and browser tests |
 | Several at once | Up to 200 memos: label, color, pin, archive, restore, trash, export, delete | `core/bulk.test.ts`, storage and browser tests |
@@ -43,9 +43,9 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 - **Opening shows the newest memos first.** With 50,000 memos the first screen comes after about 0.2 seconds and the whole board after about 3. Before, nothing showed for those 3 seconds. With 5,000 memos on a processor slowed four times it is 0.7 to 0.9 seconds and about 1.3. Until everything is there, counts stay hidden, and search, the archive and the trash wait.
 - The very first opening after an import or a restore in a new browser, or after the browser lost its settings, waits for the whole board as before.
 
-## Colors of newer versions
+## Colors
 
-A memo with a color that this version does not know is shown plain and keeps its color, also in backups and exports. Checked by unit tests, and in the browser in light and dark.
+Twenty named colors, plain, and a color of your own by dragging or as HEX, RGB or HSL, in the editor, the menu of a memo and for several memos. Every shade keeps words at 4.5:1 or better. That is tested with the twenty colors, the most extreme ones and 4,000 others. A name that this version does not know is shown plain and kept, also in backups and exports. The Android app has the same colors and shades, checked by examples that the web app writes. A widget on Android 8 to 11 shows a color of your own as the nearest of the twenty. In development.
 
 ## Sync development
 

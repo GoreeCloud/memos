@@ -3,6 +3,8 @@ package com.goreecloud.memos
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.test.assertCountEquals
 import androidx.compose.ui.test.assertIsDisplayed
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsNotSelected
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
@@ -20,6 +22,7 @@ import androidx.compose.ui.test.onLast
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -116,8 +119,34 @@ class BoardTest {
         val trip = app.store.all().single { it.title == "Trip" }
         assertEquals("Take what is in [[memo:packing]]", trip.body)
         open("Trip"); wait("Saved")
-        tap("Bold"); tap("Color"); tap("Rose"); picture("color"); closeSheet()
+        tap("Bold"); tap("Color"); wait("Your own color")
+        val rose = compose.onNodeWithText("Rose")
+        rose.performScrollTo().performClick(); rose.assertIsSelected()
+        picture("color"); closeSheet()
         compose.onNodeWithText("Done").performClick(); until { stored(trip.id).color == Paper.Rose }
+    }
+
+    @Test fun aColorOfYourOwnIsMadeAndRemembered() {
+        tap("More actions: Groceries"); wait("Move to trash"); compose.onNodeWithContentDescription("Green").assertIsSelected(); picture("colors-circles")
+        tap("All colors"); wait("Your own color"); picture("colors-all")
+        compose.onNodeWithText("Purple").performClick(); until { stored("groceries").color == Paper.Purple }
+        compose.onNodeWithText("Your own color").performScrollTo().performClick(); wait("Use this color")
+        val typed = compose.onNode(hasSetTextAction() and hasContentDescription("Color as HEX"))
+        typed.performTextReplacement("#12"); wait("Write it like #3E8FB0"); compose.onNodeWithText("Use this color").assertIsNotEnabled()
+        // A drag to the corner gives the strongest and brightest color. The sheet stays where it is.
+        compose.onNodeWithContentDescription("Strength and brightness").performTouchInput { down(center); moveTo(Offset(width - 1f, 1f)); up() }; gone("Write it like #3E8FB0")
+        compose.onNodeWithText("Use this color").assertIsEnabled()
+        typed.performTextReplacement("3e8fb0"); picture("colors-own")
+        compose.onNodeWithText("Use this color").performScrollTo().performClick(); until { stored("groceries").color.id == "#3e8fb0" }
+        assertEquals(listOf("#3e8fb0", "purple"), app.choices.choices.value.recent.map { it.id })
+        gone("Your own color"); compose.onNodeWithContentDescription("#3E8FB0").assertIsSelected(); compose.onNodeWithContentDescription("Purple").assertIsDisplayed()
+        compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("colors-circles-dark")
+    }
+
+    @Test fun anOldColorIsShownAsTheNearestOfToday() {
+        app.store.add(Draft("From before", color = Paper.of("moss")!!)); wait("From before")
+        tap("More actions: From before"); wait("Move to trash"); compose.onNodeWithContentDescription("Green").assertIsSelected()
+        assertEquals("moss", app.store.all().single { it.title == "From before" }.color.id)
     }
 
     @Test fun aListIsWrittenItemByItem() {

@@ -45,7 +45,6 @@ import com.goreecloud.memos.MemosModel
 import com.goreecloud.memos.core.Draft
 import com.goreecloud.memos.core.MAX_LABELS
 import com.goreecloud.memos.core.Memo
-import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.Status
 import com.goreecloud.memos.core.cleanLabel
 import com.goreecloud.memos.core.itemsToLines
@@ -75,7 +74,7 @@ fun MemoMenu(memo: Memo, model: MemosModel, board: Board, onSelect: () -> Unit, 
                 if (memo.items.isNotEmpty()) Text("${memo.done} of ${memo.items.size} done", style = Type.small, color = colors.soft)
             }
         }
-        if (memo.status == Status.Active) Papers(memo.color, { model.paint(memo, it) })
+        if (memo.status == Status.Active) Papers(memo.color, { model.paint(memo, it) }) { MemoSample(memo.draft) { board.byId[it]?.name } }
         Row(Modifier.fillMaxWidth().padding(top = 20.dp, bottom = 8.dp), horizontalArrangement = Arrangement.SpaceBetween) {
             if (memo.status == Status.Active) Quick(if (memo.pinned) Symbols.Pinned else Symbols.Pin, if (memo.pinned) "Unpin" else "Pin", then { model.pin(memo) })
             else Quick(Symbols.Restore, "Restore", then { model.move(listOf(memo), Status.Active) })
@@ -106,8 +105,9 @@ private fun Quick(symbol: ImageVector, label: String, onClick: () -> Unit) = Col
     Text(label, style = Type.small.copy(fontWeight = FontWeight.Medium, fontSize = Type.small.fontSize * 1.06f), maxLines = 1)
 }
 
+/** A small picture of the memo that is being painted. */
 @Composable
-fun PaperSheet(chosen: Paper, onChoose: (Paper) -> Unit, onClose: () -> Unit) = Sheet(onClose) {
-    Text("Color", Modifier.padding(bottom = 16.dp).semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
-    Papers(chosen, onChoose, Modifier.padding(bottom = 12.dp))
+fun MemoSample(draft: Draft, titleOf: (String) -> String?) {
+    val words = plainNames(if (draft.items.isEmpty()) draft.body else draft.items.take(3).joinToString(", ") { it.text }, titleOf).replace(Regex("[#*_~`>]"), "").trim().lineSequence().first()
+    MemoSample(draft.color, draft.title.ifBlank { words.ifEmpty { "New memo" } }, if (draft.title.isBlank()) "" else words, draft.labels)
 }

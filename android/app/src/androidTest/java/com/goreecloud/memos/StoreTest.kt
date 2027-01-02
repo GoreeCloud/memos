@@ -122,16 +122,16 @@ class StoreTest {
         val a = store.add(Draft("a", labels = listOf("Home", "Garden"))); val b = store.add(Draft("b", labels = listOf("Home")))
         store.update(b) { revise(it, 1, now(), status = Status.Archived) }
         store.keepDraft("d-1", a.draft.copy(title = "a longer"), DraftTarget(a.id, 1), 0)
-        store.colorLabel("Home", Paper.Sand); store.colorLabel("Garden", Paper.Moss)
+        store.colorLabel("Home", Paper.Sand); store.colorLabel("Garden", Paper.Green)
         val counted = ArrayList<Memo>(); store.heard = { _, after -> counted += after }
         val undo = store.changeLabel("Home", "Garden")
         assertEquals(listOf("Garden"), store.get(a.id)!!.labels); assertEquals(listOf("Garden"), store.get(b.id)!!.labels)
-        assertEquals("the label that was there keeps its color", mapOf("Garden" to Paper.Moss), store.labelColors())
+        assertEquals("the label that was there keeps its color", mapOf("Garden" to Paper.Green), store.labelColors())
         store.drafts().single().let { assertEquals(listOf("Garden"), it.draft.labels); assertEquals("it still belongs to its memo", store.get(a.id)!!.revision, it.target!!.revision) }
         store.undoLabel(undo)
         assertEquals(listOf("Home", "Garden"), store.get(a.id)!!.labels); assertEquals(listOf("Home"), store.get(b.id)!!.labels); assertEquals(listOf("Home", "Garden"), store.drafts().single().draft.labels)
-        assertEquals(mapOf("Home" to Paper.Sand, "Garden" to Paper.Moss), store.labelColors())
-        val gone = store.changeLabel("Home", null); assertEquals(mapOf("Garden" to Paper.Moss), store.labelColors()); store.undoLabel(gone)
+        assertEquals(mapOf("Home" to Paper.Sand, "Garden" to Paper.Green), store.labelColors())
+        val gone = store.changeLabel("Home", null); assertEquals(mapOf("Garden" to Paper.Green), store.labelColors()); store.undoLabel(gone)
         assertEquals(Paper.Sand, store.labelColors()["Home"])
         // A change that fails leaves nothing behind to be counted later.
         counted.clear(); assertThrows(MemoProblem::class.java) { store.updateAll(listOf(store.get(b.id)!!, a)) { revise(it, it.revision, now(), pinned = true) } }

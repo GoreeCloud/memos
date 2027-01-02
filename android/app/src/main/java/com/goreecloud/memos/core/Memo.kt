@@ -3,34 +3,61 @@ package com.goreecloud.memos.core
 import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
+import java.util.Locale
 import java.util.UUID
 
 // These rules match core/model.ts of the web app. Both apps read each other's backup files.
 
-/** A color. A newer app can have some that this one does not know: the memo keeps its color, and this app shows it plain. */
-class Paper private constructor(val id: String, val label: String) {
+/** A color: one of the list, one that somebody made, or one of a newer app that this one does not know. The memo keeps it, and this app shows it plain. */
+class Paper private constructor(val id: String, val label: String, val source: Int?) {
+    /** The names of the first version live on under the nearest color of today. The memo itself is not touched. */
+    val now: Paper get() = when (id) { "iris" -> Lavender; "moss" -> Green; else -> this }
+    val isOwn get() = id[0] == '#'
+
     /** The color that this app paints. */
-    val shown get() = if (this in entries) this else Neutral
-    val ordinal get() = entries.indexOf(shown)
+    val shown: Paper get() = now.takeIf { it.isOwn || it in entries } ?: Neutral
 
     override fun equals(other: Any?) = other is Paper && other.id == id
     override fun hashCode() = id.hashCode()
     override fun toString() = id
 
     companion object {
-        val Neutral = Paper("neutral", "Plain")
-        val Iris = Paper("iris", "Iris")
-        val Moss = Paper("moss", "Moss")
-        val Sand = Paper("sand", "Sand")
-        val Sky = Paper("sky", "Sky")
-        val Rose = Paper("rose", "Rose")
+        val Neutral = Paper("neutral", "Plain", null)
+        val Red = Paper("red", "Red", 0xE66B73)
+        val Coral = Paper("coral", "Coral", 0xED907C)
+        val Orange = Paper("orange", "Orange", 0xE7A04E)
+        val Amber = Paper("amber", "Amber", 0xE6BD52)
+        val Yellow = Paper("yellow", "Yellow", 0xE4D967)
+        val Lime = Paper("lime", "Lime", 0xB6CE68)
+        val Green = Paper("green", "Green", 0x76BD88)
+        val Emerald = Paper("emerald", "Emerald", 0x4AB49A)
+        val Teal = Paper("teal", "Teal", 0x55B9B9)
+        val Cyan = Paper("cyan", "Cyan", 0x6AC8E0)
+        val Sky = Paper("sky", "Sky", 0x83B9EB)
+        val Blue = Paper("blue", "Blue", 0x7294E0)
+        val Indigo = Paper("indigo", "Indigo", 0x9390DC)
+        val Purple = Paper("purple", "Purple", 0xB38BDC)
+        val Lavender = Paper("lavender", "Lavender", 0xC5AFE5)
+        val Pink = Paper("pink", "Pink", 0xE39BC1)
+        val Rose = Paper("rose", "Rose", 0xD980A2)
+        val Sand = Paper("sand", "Sand", 0xC7AD88)
+        val Slate = Paper("slate", "Slate", 0x91A1B5)
+        val Gray = Paper("gray", "Gray", 0xA4A4AA)
 
         /** The colors to choose from, in this order. */
-        val entries = listOf(Neutral, Iris, Moss, Sand, Sky, Rose)
+        val entries = listOf(Neutral, Red, Coral, Orange, Amber, Yellow, Lime, Green, Emerald, Teal, Cyan,
+            Sky, Blue, Indigo, Purple, Lavender, Pink, Rose, Sand, Slate, Gray)
         private val valid = Regex("[a-z][a-z0-9-]{0,19}|#[0-9a-f]{6}")
 
         /** Null when this cannot be a color at all. */
-        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: id?.takeIf(valid::matches)?.let { Paper(it, "Another color") }
+        fun of(id: String?): Paper? = entries.firstOrNull { it.id == id } ?: id?.takeIf(valid::matches)?.let {
+            when {
+                it[0] == '#' -> Paper(it, it.uppercase(Locale.ROOT), it.drop(1).toInt(16))
+                it == "iris" -> Paper(it, Lavender.label, null)
+                it == "moss" -> Paper(it, Green.label, null)
+                else -> Paper(it, "Another color", null)
+            }
+        }
     }
 }
 

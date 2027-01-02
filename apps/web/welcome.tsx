@@ -5,12 +5,12 @@ import {Icon} from './icons.tsx';
 
 type Sample={paper:string;title?:string;text?:ReactNode;items?:[string,boolean?][];pinned?:boolean};
 const samples:Sample[]=[
- {paper:'moss',title:'Garden plan',text:'Tomatoes need the south corner. Rotate beans to bed two.'},{paper:'sky',title:'Cabin weekend',text:<><b>Leave Friday by 4 pm.</b> Keys are in the lockbox.</>},{paper:'neutral',title:'Soup that worked',text:'Roast two squash with garlic. Blend with stock and lime.'},
+ {paper:'green',title:'Garden plan',text:'Tomatoes need the south corner. Rotate beans to bed two.'},{paper:'sky',title:'Cabin weekend',text:<><b>Leave Friday by 4 pm.</b> Keys are in the lockbox.</>},{paper:'neutral',title:'Soup that worked',text:'Roast two squash with garlic. Blend with stock and lime.'},
  {paper:'neutral',title:'Groceries',items:[['Eggs'],['Lemons'],['Coffee beans'],['Oat milk',true]],pinned:true},{paper:'neutral',text:'What would this look like if it were easy?'},{paper:'sand',title:'Packing',items:[['Boots',true],['Rain shell'],['Headlamp']]},
- {paper:'rose',text:'Every tool should leave the day a little lighter.'},{paper:'iris',title:'Podcast idea',text:'One object, one person who fixes it, ten minutes.'},{paper:'sky',text:'Call the dentist before Tuesday'},
- {paper:'sand',title:'Bike service',text:'Replace the chain at 2,000 miles.'},{paper:'moss',title:'Books',items:[['Piranesi'],['Braiding Sweetgrass',true]]},{paper:'neutral',title:'Wi-Fi for guests',text:'The network name is on the card by the door.'},
+ {paper:'rose',text:'Every tool should leave the day a little lighter.'},{paper:'lavender',title:'Podcast idea',text:'One object, one person who fixes it, ten minutes.'},{paper:'sky',text:'Call the dentist before Tuesday'},
+ {paper:'sand',title:'Bike service',text:'Replace the chain at 2,000 miles.'},{paper:'green',title:'Books',items:[['Piranesi'],['Braiding Sweetgrass',true]]},{paper:'neutral',title:'Wi-Fi for guests',text:'The network name is on the card by the door.'},
  {paper:'neutral',title:'Gift ideas',items:[['Seed box'],['Wool blanket',true]]},{paper:'neutral',title:'Learning piano',text:'Ten minutes of scales first, then the left hand on its own.'},{paper:'rose',title:'Paint',text:'Warm white, eggshell finish, two coats.'},
- {paper:'iris',text:'Ask Sam about the old maps'},{paper:'sky',title:'Weekend walk',text:'The long loop past the mill. Bring a thermos.'},{paper:'moss',text:'Water the ferns on Sunday'}];
+ {paper:'lavender',text:'Ask Sam about the old maps'},{paper:'sky',title:'Weekend walk',text:'The long loop past the mill. Bring a thermos.'},{paper:'green',text:'Water the ferns on Sunday'}];
 // Two columns show the same first notes as three.
 const forTwo=[0,1,3,4,6,7,9,10,12,13,15,16,2,5,8,11,14,17].map(i=>samples[i]);
 const columnsFor=(size:Preferences['tileSize'],narrow:boolean)=>({compact:narrow?3:4,comfortable:narrow?2:3,wide:narrow?1:2})[size];

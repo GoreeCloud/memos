@@ -104,6 +104,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     val state = remember(session.key) { model.editorFor(session) }
     val context = LocalContext.current
     val focus = LocalFocusManager.current
+    val recent = LocalRecent.current
     val scroll = rememberScrollState()
     val latest by rememberUpdatedState(session)
     var saved by remember { mutableStateOf<Boolean?>(if (session.target != null || session.generation > 0) true else null) }
@@ -173,7 +174,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     }
 
     when (sheet) {
-        "color" -> PaperSheet(state.color, { state.color = it }) { sheet = null }
+        "color" -> PaperSheet(state.color, { recent.used(it); state.color = it }, { MemoSample(state.draft()) { board.byId[it]?.name } }) { sheet = null }
         "labels" -> LabelSheet(state.labels, board, { state.labels = it }, model::colorLabel) { sheet = null }
         "history" -> session.target?.let { target -> History(model, target.id, board, onRestore = { version -> sheet = null; model.finish(latest, state.draft(), state.pinned) { memo -> if (memo != null) model.goBackTo(memo, version) } }) { sheet = null } }
         "more" -> Sheet({ sheet = null }) {

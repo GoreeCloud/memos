@@ -58,6 +58,7 @@ import androidx.compose.ui.unit.sp
 import com.goreecloud.memos.MemosModel
 import com.goreecloud.memos.core.Bar
 import com.goreecloud.memos.core.Feature
+import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.Period
 import com.goreecloud.memos.core.Speed
 import com.goreecloud.memos.core.Trouble
@@ -119,8 +120,8 @@ private fun Before(onStart: () -> Unit) = Column(Modifier.fillMaxWidth().vertica
     Column(Modifier.fillMaxWidth().background(yellow).statusBarsPadding().padding(horizontal = 22.dp)) {
         Title()
         Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 76.dp).height(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
-            val papers = listOf(0xFFE9E3FB, 0xFFDCEFDD, 0xFFFFFFFF, 0xFFD7E8FA, 0xFFFBDCE4, 0xFF3A2A00, 0xFFFFFFFF)
-            for ((i, height) in listOf(34, 62, 46, 88, 70, 120, 98).withIndex()) Box(Modifier.weight(1f).height(height.dp).background(Color(papers[i]), RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)))
+            val papers = listOf(Paper.Lavender, Paper.Green, Paper.Neutral, Paper.Sky, Paper.Rose).map { light.paper(it) } + Color(0xFF3A2A00) + Color.White
+            for ((i, height) in listOf(34, 62, 46, 88, 70, 120, 98).withIndex()) Box(Modifier.weight(1f).height(height.dp).background(papers[i], RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)))
         }
     }
     Column(Modifier.padding(horizontal = 26.dp).padding(top = 26.dp, bottom = 150.dp)) {

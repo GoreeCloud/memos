@@ -127,7 +127,7 @@ private fun ColumnScope.LabelList(title: String, known: List<String>, state: (St
                         contentAlignment = Alignment.CenterEnd,
                     ) { Dot(color) }
                 }
-                if (painting == label) Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(colors.tonal, RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) { Papers(color, { onColor(label, it) }, labels = true) }
+                if (painting == label) Box(Modifier.fillMaxWidth().padding(bottom = 6.dp).background(colors.tonal, RoundedCornerShape(22.dp)).padding(horizontal = 12.dp, vertical = 8.dp)) { Papers(color, { onColor(label, it) }, labels = true) { LabelSample(label, colors.tint(color)) } }
             }
         }
     }
@@ -166,7 +166,7 @@ private fun LabelEditor(name: String, model: MemosModel, board: Board, onShow: (
         Text(if (plan.merges) "“${plan.to}” is there already. Both become one label." else "Changes ${count(plan.memos)}.", Modifier.weight(1f).padding(end = 12.dp), style = Type.help, color = colors.soft)
         YellowButton(if (plan.merges) "Join them" else "Rename", ::rename, height = 48)
     }
-    Papers(color, { model.colorLabel(name, it) }, Modifier.padding(top = 20.dp, bottom = 10.dp), labels = true)
+    Papers(color, { model.colorLabel(name, it) }, Modifier.padding(top = 20.dp, bottom = 10.dp), labels = true) { LabelSample(name, colors.tint(color)) }
     if (shown > 0) SheetRow(Symbols.Memo, "See these memos", onShow, "$shown")
     SheetRow(Symbols.TagOff, "Remove this label", { removing = true }, danger = true)
 }

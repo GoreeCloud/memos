@@ -2,7 +2,12 @@ package com.goreecloud.memos.data
 
 import android.content.Context
 import androidx.core.content.edit
+import com.goreecloud.memos.core.MAX_BODY
+import com.goreecloud.memos.core.MAX_RECENT
+import com.goreecloud.memos.core.MemoOrder
+import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.Tip
+import com.goreecloud.memos.core.remember
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 
@@ -24,6 +29,10 @@ data class Choices(
     val tipsDone: Set<Tip> = emptySet(),
     /** Somebody asked to see every tip again, also those for things that they already do. */
     val tipsAgain: Boolean = false,
+    val characterLimit: Int? = null,
+    val memoOrder: MemoOrder = MemoOrder.Newest,
+    /** The colors that were chosen last, the newest first. */
+    val recent: List<Paper> = emptyList(),
 )
 
 class ChoiceStore(context: Context) {
@@ -32,8 +41,11 @@ class ChoiceStore(context: Context) {
     val choices: StateFlow<Choices> = state
 
     fun change(next: Choices) {
+        require(next.characterLimit == null || next.characterLimit in 1..MAX_BODY)
         state.value = next
         stored.edit {
+            if (next.characterLimit == null) remove("characterLimit") else putInt("characterLimit", next.characterLimit)
+            putString("memoOrder", next.memoOrder.name)
             putString("look", next.look.name)
             putString("columns", next.columns.name)
             putString("preview", next.preview.name)
@@ -44,14 +56,19 @@ class ChoiceStore(context: Context) {
             putBoolean("tipsOff", next.tipsOff)
             putStringSet("tipsDone", next.tipsDone.map { it.name }.toSet())
             putBoolean("tipsAgain", next.tipsAgain)
+            putString("recentColors", next.recent.joinToString(",") { it.id })
         }
     }
+
+    fun used(paper: Paper) = change(state.value.copy(recent = remember(paper, state.value.recent)))
 
     // A damaged value falls back alone. It never resets the others.
     private fun read(): Choices {
         val all = stored.all
         val plain = Choices()
         return Choices(
+            characterLimit = (all["characterLimit"] as? Int)?.takeIf { it in 1..MAX_BODY },
+            memoOrder = MemoOrder.entries.firstOrNull { it.name == all["memoOrder"] } ?: plain.memoOrder,
             look = Look.entries.firstOrNull { it.name == all["look"] } ?: plain.look,
             columns = Columns.entries.firstOrNull { it.name == all["columns"] } ?: plain.columns,
             preview = Preview.entries.firstOrNull { it.name == all["preview"] } ?: plain.preview,
@@ -62,6 +79,7 @@ class ChoiceStore(context: Context) {
             tipsOff = all["tipsOff"] as? Boolean ?: plain.tipsOff,
             tipsDone = (all["tipsDone"] as? Set<*>)?.let { done -> Tip.entries.filter { it.name in done }.toSet() } ?: plain.tipsDone,
             tipsAgain = all["tipsAgain"] as? Boolean ?: plain.tipsAgain,
+            recent = (all["recentColors"] as? String)?.split(',')?.mapNotNull(Paper::of)?.distinct()?.take(MAX_RECENT) ?: plain.recent,
         )
     }
 }

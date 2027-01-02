@@ -43,7 +43,7 @@ Sunflower is the yellow of the icon. It replaced berry, which the founder did no
 - **Yellow is only a fill,** with dark text on it: the main button, the selected label and the selected page.
 - **Marks are dark gold in light mode,** because yellow cannot be seen well on white: pins, ticks, links, switches and outlines. In dark mode they are yellow.
 - `core/colors.test.ts` reads the style sheet and fails when text or a mark falls below a contrast of 4.5 to 1 on any background, or when yellow is used for a mark.
-- The six paper colors for single memos stayed the same.
+- Single memos and labels have twenty colors and a free one since January 2, 2027. The [approved drawings](approved/colors/README.md) replace the six paper colors in the older pictures.
 
 ## Setup and tips
 

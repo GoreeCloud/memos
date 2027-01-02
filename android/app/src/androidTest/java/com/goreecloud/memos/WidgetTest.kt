@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.SizeF
@@ -102,9 +103,46 @@ class WidgetTest {
         for ((look, dark) in listOf(light to false, night to true)) {
             same("canvas", R.color.canvas, look.canvas, dark); same("text", R.color.text, look.text, dark); same("soft", R.color.soft, look.soft, dark); same("mark", R.color.mark, look.mark, dark)
             same("on mark", R.color.on_mark, look.onMark, dark); same("shade", R.color.shade, look.shade, dark); same("tonal", R.color.tonal, look.tonal, dark); same("brand", R.color.sunflower, look.brand, dark); same("on brand", R.color.on_brand, look.onBrand, dark)
-            val papers = listOf(R.color.paper_neutral, R.color.paper_iris, R.color.paper_moss, R.color.paper_sand, R.color.paper_sky, R.color.paper_rose)
-            for (paper in Paper.entries) same(paper.id, papers[paper.ordinal], look.paper(paper), dark)
+            // Match by name rather than ordinal. A future Paper fails here until it has its own
+            // resource, and every paper is compared in both appearances.
+            for (paper in Paper.entries) {
+                val resource = when (paper) {
+                    Paper.Neutral -> R.color.paper_neutral
+                    Paper.Red -> R.color.paper_red
+                    Paper.Coral -> R.color.paper_coral
+                    Paper.Orange -> R.color.paper_orange
+                    Paper.Amber -> R.color.paper_amber
+                    Paper.Yellow -> R.color.paper_yellow
+                    Paper.Lime -> R.color.paper_lime
+                    Paper.Green -> R.color.paper_green
+                    Paper.Emerald -> R.color.paper_emerald
+                    Paper.Teal -> R.color.paper_teal
+                    Paper.Cyan -> R.color.paper_cyan
+                    Paper.Sky -> R.color.paper_sky
+                    Paper.Blue -> R.color.paper_blue
+                    Paper.Indigo -> R.color.paper_indigo
+                    Paper.Purple -> R.color.paper_purple
+                    Paper.Lavender -> R.color.paper_lavender
+                    Paper.Pink -> R.color.paper_pink
+                    Paper.Rose -> R.color.paper_rose
+                    Paper.Sand -> R.color.paper_sand
+                    Paper.Slate -> R.color.paper_slate
+                    Paper.Gray -> R.color.paper_gray
+                    else -> error("$paper has no color here")
+                }
+                same(paper.id, resource, look.paper(paper), dark)
+            }
         }
+    }
+
+    @Test fun aColorOfYourOwnReachesTheHomeScreen() {
+        val own = Paper.of("#3e8fb0")!!
+        val memo = create(Draft("Paint", items = listOf(Item("1", "Two liters", false)), color = own), "paint", now())
+        val root = show("list-own", 216, 190) { Widgets.list(app, 7, "paint", Known(listOf(memo)), it) }.all().first { it.id == R.id.root }
+        assertEquals(if (Build.VERSION.SDK_INT >= 31) own.shades.paper else null, root.backgroundTintList?.defaultColor)
+        // The same view is used again for another memo. It must not keep the color.
+        tools.runOnMainSync { Widgets.list(app, 7, "groceries", known, SizeF(216f, 190f)).reapply(mode(false), root) }
+        assertNull(root.backgroundTintList)
     }
 
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(tools.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }

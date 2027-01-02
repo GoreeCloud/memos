@@ -91,7 +91,7 @@ class SetupTest {
 
     @Test fun theTipForAPinLeavesWithATapOnThePin() {
         wait("Groceries")
-        only(create(Draft(body = "Ask Ana about the garden key", color = Paper.Rose), "ana", now()), create(Draft("Groceries", color = Paper.Moss, items = listOf(Item("1", "Eggs", false), Item("2", "Lemons", false), Item("3", "Rice", true))), "list", "2026-12-01T10:00:00.000Z"))
+        only(create(Draft(body = "Ask Ana about the garden key", color = Paper.Rose), "ana", now()), create(Draft("Groceries", color = Paper.Green, items = listOf(Item("1", "Eggs", false), Item("2", "Lemons", false), Item("3", "Rice", true))), "list", "2026-12-01T10:00:00.000Z"))
         set(Choices(look = Look.Light, welcomed = true)); board(); wait("Keep it on top"); picture("tip-pin")
         // A list is there already, so its tip is not needed.
         compose.waitUntil(15_000) { Tip.Checklist in choices.tipsDone }

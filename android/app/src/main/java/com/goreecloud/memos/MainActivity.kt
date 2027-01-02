@@ -52,9 +52,11 @@ import com.goreecloud.memos.ui.BoardScreen
 import com.goreecloud.memos.ui.DashboardScreen
 import com.goreecloud.memos.ui.EditorScreen
 import com.goreecloud.memos.ui.LocalLabelColors
+import com.goreecloud.memos.ui.LocalRecent
 import com.goreecloud.memos.ui.MemosTheme
 import com.goreecloud.memos.ui.Place
 import com.goreecloud.memos.ui.QuietButton
+import com.goreecloud.memos.ui.Recent
 import com.goreecloud.memos.ui.SettingsScreen
 import com.goreecloud.memos.ui.Type
 import com.goreecloud.memos.ui.colors
@@ -129,7 +131,7 @@ private fun ComponentActivity.Memos(model: MemosModel) {
             if (result == SnackbarResult.ActionPerformed) notice.undo?.invoke()
         }
     }
-    MemosTheme(dark) { CompositionLocalProvider(LocalLabelColors provides board.labelColors) {
+    MemosTheme(dark) { CompositionLocalProvider(LocalLabelColors provides board.labelColors, LocalRecent provides Recent(choices.recent, model::used)) {
         if (setup) {
             WelcomeScreen(model, choices, step, board.ready && board.memos.isEmpty(), onStep = { step = it; go(Place.Dashboard) })
             Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 16.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }

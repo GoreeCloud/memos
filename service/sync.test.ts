@@ -201,7 +201,7 @@ test('two independent phone libraries converge without replacing either one',asy
  const {as,alpha}=store(t),remote=as('alpha'),first=newDevice(),second=newDevice();
  const left={
   'memo:packing':memo({title:'Packing',pinned:true,labels:['Travel']}),
-  'memo:train':memo({title:'Rail tickets',status:'archived',labels:['Travel']}),
+  'memo:train':memo({title:'Rail tickets',color:'teal',status:'archived',labels:['Travel']}),
   'memo:old':memo({title:'Old list',status:'trashed'}),
   'draft:left':{text:'A draft to finish'}
  };
