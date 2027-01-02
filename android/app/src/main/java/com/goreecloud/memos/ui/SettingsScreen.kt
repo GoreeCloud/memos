@@ -54,7 +54,6 @@ import com.goreecloud.memos.R
 import com.goreecloud.memos.core.RestorePlan
 import com.goreecloud.memos.core.SealedBackup
 import com.goreecloud.memos.core.Status
-import com.goreecloud.memos.core.allLabels
 import com.goreecloud.memos.count
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Columns
@@ -62,51 +61,63 @@ import com.goreecloud.memos.data.Look
 import com.goreecloud.memos.data.Preview
 import java.time.LocalDate
 
-private enum class Page(val title: String) { Main("Settings"), Labels("Labels"), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), Help("Setup and tips"), About("About") }
+private enum class Page(val title: String) { Main(""), Look("Appearance"), Board("Board"), Backup("Backup and restore"), Privacy("Privacy"), Help("Setup and tips"), About("About") }
 
+/** Everything that is needed less often. */
 @Composable
-fun SettingsScreen(model: MemosModel, board: Board, choices: Choices, onPlace: (Place) -> Unit, onLabel: (String) -> Unit) {
+fun MenuScreen(model: MemosModel, board: Board, choices: Choices, onPlace: (Place) -> Unit) {
     var page by rememberSaveable { mutableStateOf(Page.Main) }
-    var asking by rememberSaveable { mutableStateOf<String?>(null) }
     BackHandler(page != Page.Main) { page = Page.Main }
-    Column(Modifier.fillMaxWidth().verticalScroll(remember(page) { androidx.compose.foundation.ScrollState(0) }).statusBarsPadding().padding(horizontal = 22.dp).padding(bottom = 150.dp)) {
-        if (page == Page.Main) Spacer(Modifier.height(30.dp)) else RoundButton(Symbols.ArrowLeft, "Back to Settings", { page = Page.Main }, Modifier.padding(top = 10.dp).offset(x = (-12).dp), size = 24, tint = colors.text)
-        Text(page.title, Modifier.padding(start = 2.dp, top = 8.dp, bottom = 10.dp).semantics { heading() }, style = Type.page)
+    Paged(page.title.ifEmpty { "Menu" }, "Back to Menu", if (page == Page.Main) null else ({ page = Page.Main }), page) {
         when (page) {
-            Page.Main -> {
-                LinkRow("Archive", count(board.memos.count { it.status == Status.Archived }), Symbols.Archive) { onPlace(Place.Archive) }
-                LinkRow("Trash", count(board.memos.count { it.status == Status.Trashed }), Symbols.Trash) { onPlace(Place.Trash) }
-                Spacer(Modifier.height(16.dp))
-                val labels = remember(board.memos) { allLabels(board.memos).size }
-                LinkRow("Labels", if (labels == 0) "None yet" else if (labels == 1) "1 label, with its color" else "$labels labels, with colors", Symbols.Tag) { page = Page.Labels }
-                LinkRow("Appearance", choices.look.label, if (colors.dark) Symbols.Moon else Symbols.Sun) { page = Page.Look }
-                LinkRow("Board", "Memo size, how much shows, labels", Symbols.Memo) { page = Page.Board }
-                LinkRow("Backup and restore", "One file for this phone and the web app", Symbols.Shield) { page = Page.Backup }
-                LinkRow("Privacy", "Your memos stay on this phone", Symbols.Lock) { page = Page.Privacy }
-                LinkRow("Setup and tips", "See them again at any time", Symbols.Help) { page = Page.Help }
-                LinkRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Info) { page = Page.About }
-            }
-            Page.Labels -> LabelsPage(model, board, onLabel)
-            Page.Look -> Answers(Look.entries, choices.look, { it.label }) { look -> model.choose { it.copy(look = look) } }
-            Page.Board -> {
-                LinkRow("Memo size", choices.columns.label) { asking = "columns" }
-                LinkRow("How much text shows", choices.preview.label) { asking = "preview" }
-                SwitchRow("Ticked items at the bottom", "In every checklist", choices.tickedLast) { on -> model.choose { it.copy(tickedLast = on) } }
-                SwitchRow("Labels above the board", "A row to switch between labels. Off, you find them when you tap the search bar.", choices.labelRow) { on -> model.choose { it.copy(labelRow = on) } }
-            }
             Page.Backup -> BackupPage(model, board)
-            Page.Privacy -> {
-                Fact("On this phone only", "Memos has no internet permission. It cannot send anything anywhere by itself. There are no ads, no tracking and no account.")
-                Fact("Your numbers too", "Analytics counts only after you turn it on. The numbers stay on this phone and never hold a word that you wrote.")
-                Fact("Closed to other apps", "Android keeps your memos in a place that only Memos can open. They are not encrypted a second time, so someone who can unlock your phone can read them.")
-                Fact("Not in the cloud backup", "Android does not copy them to a cloud or a new phone. Save a backup file before you change phones or remove Memos.")
-            }
             Page.Help -> {
                 SwitchRow("Tips", "A short note beside a button that you have not used yet. One at a time.", !choices.tipsOff) { on -> model.choose { it.copy(tipsOff = !on) } }
                 LinkRow("Show every tip again", "Also for what you already do") { model.guide.again(); model.tell("The tips come back while you use Memos.") }
                 LinkRow("See the setup again", "Your memos and choices stay as they are") { page = Page.Main; model.choose { it.copy(welcomed = false) } }
             }
             Page.About -> About()
+            else -> {
+                MenuRow("Unfinished", "Memos you were not done with", Symbols.Unfinished, board.drafts.size) { onPlace(Place.Unfinished) }
+                MenuRow("Archive", "Put away, but not gone", Symbols.Archive, board.memos.count { it.status == Status.Archived }) { onPlace(Place.Archive) }
+                MenuRow("Trash", "You can still bring these back", Symbols.Trash, board.memos.count { it.status == Status.Trashed }) { onPlace(Place.Trash) }
+                Spacer(Modifier.height(16.dp))
+                MenuRow("Backup and restore", "One file for this phone and the web app", Symbols.Shield) { page = Page.Backup }
+                Spacer(Modifier.height(16.dp))
+                MenuRow("Settings", "Look, board, privacy, Analytics", Symbols.Settings) { onPlace(Place.Settings) }
+                MenuRow("Setup and tips", "See them again at any time", Symbols.Help) { page = Page.Help }
+                MenuRow("About", "Version ${BuildConfig.VERSION_NAME}", Symbols.Info) { page = Page.About }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsScreen(model: MemosModel, choices: Choices, onPlace: (Place) -> Unit) {
+    var page by rememberSaveable { mutableStateOf(Page.Main) }
+    var asking by rememberSaveable { mutableStateOf<String?>(null) }
+    BackHandler(page != Page.Main) { page = Page.Main }
+    Paged(page.title.ifEmpty { "Settings" }, if (page == Page.Main) "Back to Menu" else "Back to Settings", { if (page == Page.Main) onPlace(Place.Menu) else page = Page.Main }, page) {
+        when (page) {
+            Page.Look -> Answers(Look.entries, choices.look, { it.label }) { look -> model.choose { it.copy(look = look) } }
+            Page.Board -> {
+                LinkRow("Memo size", choices.columns.label) { asking = "columns" }
+                LinkRow("How much text shows", choices.preview.label) { asking = "preview" }
+                SwitchRow("Ticked items at the bottom", "In every checklist", choices.tickedLast) { on -> model.choose { it.copy(tickedLast = on) } }
+                SwitchRow("Labels above the board", "A row to switch between labels. Off, you find them under Labels.", choices.labelRow) { on -> model.choose { it.copy(labelRow = on) } }
+            }
+            Page.Privacy -> {
+                Fact("On this phone only", "Memos has no internet permission. It cannot send anything anywhere by itself. There are no ads, no tracking and no account.")
+                Fact("Your numbers too", "Analytics counts only after you turn it on. The numbers stay on this phone and never hold a word that you wrote.")
+                Fact("Closed to other apps", "Android keeps your memos in a place that only Memos can open. They are not encrypted a second time, so someone who can unlock your phone can read them.")
+                Fact("Not in the cloud backup", "Android does not copy them to a cloud or a new phone. Save a backup file before you change phones or remove Memos.")
+            }
+            else -> {
+                LinkRow("Appearance", "Light, dark or like the phone", if (colors.dark) Symbols.Moon else Symbols.Sun) { page = Page.Look }
+                LinkRow("Board", "Memo size, how much shows", Symbols.Columns) { page = Page.Board }
+                LinkRow("Analytics", "How you use Memos. Off until you say yes", Symbols.Chart) { onPlace(Place.Analytics) }
+                LinkRow("Privacy", "Who can read your memos", Symbols.Lock) { page = Page.Privacy }
+            }
         }
     }
     when (asking) {

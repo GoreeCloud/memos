@@ -45,7 +45,7 @@ class BoardTest {
     private val compose = createAndroidComposeRule<MainActivity>()
     @get:Rule val rules: RuleChain = RuleChain.outerRule(Drawn()).around(compose)
 
-    @Before fun board() { wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("Search memos"); wait("Groceries") }
+    @Before fun board() { wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("All memos"); wait("Groceries") }
 
     private fun wait(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isNotEmpty() }
     private fun gone(text: String) = compose.waitUntil(10_000) { compose.onAllNodesWithText(text).fetchSemanticsNodes().isEmpty() }
@@ -84,27 +84,36 @@ class BoardTest {
         picture("memo-menu")
         compose.onNodeWithText("Move to trash").performClick(); gone("Cabin weekend")
         assertEquals(Status.Trashed, stored("cabin").status)
-        compose.onNodeWithText("Settings").performClick(); wait("Appearance"); compose.onNodeWithText("Trash").performClick(); wait("Gone"); wait("Cabin weekend")
+        compose.onNodeWithText("Menu").performClick(); wait("Unfinished"); compose.onNodeWithText("Trash").performClick(); wait("Gone"); wait("Cabin weekend")
         picture("trash")
         tap("Restore: Cabin weekend"); gone("Cabin weekend"); until { stored("cabin").status == Status.Active }
         compose.onNodeWithText("Empty trash").performClick(); compose.onNodeWithText("Delete for good").performClick(); wait("The trash is empty")
         assertEquals(null, app.store.get("gone"))
     }
 
-    @Test fun labelsAreInTheSearchAndTheRowComesBackWithASwitch() {
-        compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        compose.onNodeWithText("Search memos").performClick(); wait("Labels")
-        picture("labels-search")
-        compose.onAllNodesWithText("Travel").onFirst().performClick(); gone("Groceries"); wait("Cabin weekend"); wait("Show all")
-        compose.onNodeWithText("Show all").performClick(); wait("Groceries")
-        compose.onNodeWithText("Search memos").performClick(); wait("Labels")
-        compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
-        back(); wait("Groceries")
-        compose.onNodeWithText("Settings").performClick(); wait("Appearance")
-        compose.onNodeWithText("Memo size, how much shows, labels").performClick(); wait("Labels above the board")
+    @Test fun theToolsChooseWhatShowsInWhichOrderAndHowLarge() {
+        // No search here. It is on the Dashboard.
+        compose.onAllNodesWithText("Search memos").assertCountEquals(0); compose.onAllNodesWithText("Search all memos").assertCountEquals(0); picture("memos-tools")
+        compose.onNodeWithText("All memos").performClick(); wait("Organize"); picture("organize")
+        compose.onNodeWithText("Lists").performClick(); gone("Tomatoes"); compose.onNodeWithText("By name").performClick(); until { app.choices.choices.value.memoOrder == MemoOrder.Title }
+        compose.onNodeWithText("One wide").performScrollTo().performClick(); until { app.choices.choices.value.columns == com.goreecloud.memos.data.Columns.Wide }; closeSheet(); wait("Groceries"); picture("memos-lists")
+        tap("Show two beside each other"); until { app.choices.choices.value.columns == com.goreecloud.memos.data.Columns.Comfortable }
+        tap("Show all memos"); wait("All memos"); wait("Tomatoes")
+        tap("Find by color"); wait("Find by color"); picture("find-by-color"); compose.onNodeWithText("Green").performClick(); gone("Tomatoes"); wait("Groceries")
+        // The way back first ends what is chosen here, then it leaves.
+        back(); wait("All memos"); wait("Tomatoes")
+        tap("Select several"); wait("Tap what you want"); compose.onNodeWithText("Books").performClick(); wait("1 selected"); tap("Stop selecting"); wait("All memos")
+        back(); wait("Still to do")
+    }
+
+    @Test fun aLabelShowsItsMemosAndTheRowComesBackWithASwitch() {
+        compose.onNodeWithText("Labels").performClick(); wait("New label"); compose.onNodeWithText("Travel").performClick(); wait("Cabin weekend"); gone("Groceries"); compose.onNodeWithText("Travel", useUnmergedTree = false).assertExists()
+        tap("Show all memos"); wait("Groceries")
+        compose.onNodeWithText("Menu").performClick(); wait("Unfinished"); compose.onNodeWithText("Settings").performClick(); wait("Appearance")
+        compose.onNodeWithText("Board").performClick(); wait("Labels above the board")
         val switch = compose.onNode(isToggleable() and hasText("Labels above the board"))
         switch.assertIsOff(); picture("settings-board"); switch.performClick(); switch.assertIsOn()
-        back(); back(); wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("All")
+        compose.onNodeWithText("Memos").performClick(); wait("All")
         compose.onNodeWithText("All").assertIsSelected()
         compose.onAllNodesWithText("Garden").onFirst().performClick(); gone("Groceries"); compose.onNodeWithText("All").assertIsNotSelected()
     }
@@ -199,7 +208,7 @@ class BoardTest {
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.CREATED)
         until { app.store.drafts().singleOrNull()?.draft?.body == "Half a sentence" }
         compose.activityRule.scenario.moveToState(androidx.lifecycle.Lifecycle.State.RESUMED)
-        tap("Save and go back"); wait("Search memos"); wait("Half a sentence")
+        tap("Save and go back"); wait("All memos"); wait("Half a sentence")
         until { app.store.all().any { it.body == "Half a sentence" } && app.store.drafts().isEmpty() }
     }
 
@@ -207,10 +216,10 @@ class BoardTest {
         val target = DraftTarget("tomatoes", 1)
         app.store.keepDraft("d-9", stored("tomatoes").draft.copy(title = "Tomatoes and basil"), target, 0)
         compose.activityRule.scenario.onActivity { androidx.lifecycle.ViewModelProvider(it)[MemosModel::class.java].read() }
-        wait("You were not finished"); picture("unfinished")
+        compose.onNodeWithText("Menu").performClick(); compose.waitUntil(10_000) { compose.onAllNodesWithContentDescription("Unfinished, 1").fetchSemanticsNodes().isNotEmpty() }; tap("Unfinished, 1"); wait("You were not finished"); picture("unfinished")
         compose.onNodeWithText("Go on").performClick(); wait("Saved")
         compose.onNodeWithText("Done").performClick(); until { stored("tomatoes").title == "Tomatoes and basil" }
-        wait("Tomatoes and basil"); gone("You were not finished")
+        wait("Nothing is unfinished"); compose.onNodeWithText("Memos").performClick(); wait("Tomatoes and basil")
         open("Tomatoes and basil"); wait("Saved")
         tap("More actions"); compose.onNodeWithText("Earlier versions").performClick()
         compose.waitUntil(10_000) { compose.onAllNodesWithText("Version 1", substring = true).fetchSemanticsNodes().isNotEmpty() }
@@ -221,12 +230,12 @@ class BoardTest {
 
     @Test fun aSearchIsStillThereAfterReadingAMemo() {
         compose.onAllNodes(hasSetTextAction()).assertCountEquals(0)
-        compose.onNodeWithText("Search memos").performClick()
-        compose.onNode(hasSetTextAction() and hasContentDescription("Search memos")).performTextInput("lockb"); gone("Groceries"); wait("1 memo found")
+        compose.onNodeWithText("Dashboard").performClick(); wait("Search all memos"); compose.onNodeWithText("Search all memos").performClick()
+        compose.onNode(hasSetTextAction() and hasContentDescription("Search all memos")).performTextInput("lockb"); wait("1 memo"); picture("search-word")
         open("Cabin weekend"); wait("1 of 1")
         // The word was looked for in the memo as well. The first step back ends that.
         back(); wait("Saved"); tap("Save and go back")
-        wait("1 memo found"); compose.onAllNodesWithText("Groceries").assertCountEquals(0)
+        wait("1 memo"); compose.onAllNodesWithText("Groceries").assertCountEquals(0)
     }
 
     private fun hold(text: String) = compose.onNodeWithText(text).performTouchInput { longClick() }
@@ -247,7 +256,7 @@ class BoardTest {
         wait("Groceries"); hold("Groceries"); tap("Select all"); wait("9 selected"); compose.onNodeWithText("Delete").performClick(); until { app.store.all().none { it.status == Status.Active } }
         compose.onNodeWithText("Undo").performClick(); until { app.store.all().count { it.status == Status.Active } == 9 }
         // A second tap leaves a memo out, and the last one ends it.
-        wait("Groceries"); hold("Groceries"); wait("1 selected"); compose.onNodeWithText("Groceries").performClick(); gone("1 selected"); wait("Search memos")
+        wait("Groceries"); hold("Groceries"); wait("1 selected"); compose.onNodeWithText("Groceries").performClick(); gone("1 selected"); wait("All memos")
     }
 
     @Test fun manyMemosAreLabeledTogether() {
@@ -262,11 +271,11 @@ class BoardTest {
         assertEquals("other labels stay", listOf("Home", "Garden"), stored("groceries").labels)
         compose.onNode(hasSetTextAction() and hasContentDescription("Find or add a label")).performTextInput("Soon"); tap("Add this label")
         until { "Soon" in stored("groceries").labels && "Soon" in stored("cabin").labels }
-        compose.onNodeWithText("Done").performClick(); wait("Search memos"); gone("Labels for 2 memos")
+        compose.onNodeWithText("Done").performClick(); wait("All memos"); gone("Labels for 2 memos")
     }
 
     @Test fun manyMemosAreDeletedForGoodOnlyAfterAYes() {
-        compose.onNodeWithText("Settings").performClick(); wait("Appearance"); compose.onNodeWithText("Trash").performClick(); wait("Gone")
+        compose.onNodeWithText("Menu").performClick(); wait("Unfinished"); compose.onNodeWithText("Trash").performClick(); wait("Gone")
         hold("Gone"); wait("1 selected"); compose.onAllNodesWithText("Label").assertCountEquals(0)
         compose.onNodeWithText("Delete").performClick(); wait("Delete 1 memo for good?"); picture("delete-for-good"); compose.onNodeWithText("Keep it").performClick(); wait("1 selected"); assertEquals("gone", stored("gone").id)
         compose.onNodeWithText("Delete").performClick(); wait("Delete 1 memo for good?"); compose.onNodeWithText("Delete for good").performClick(); until { app.store.get("gone") == null }

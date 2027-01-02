@@ -76,6 +76,7 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.heading
@@ -88,8 +89,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
 import com.goreecloud.memos.MemosModel
+import com.goreecloud.memos.core.Category
+import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.Slot
 import com.goreecloud.memos.core.keepColumns
+import com.goreecloud.memos.core.organize
+import com.goreecloud.memos.core.usedColors
 import com.goreecloud.memos.count
 import com.goreecloud.memos.core.Feature
 import com.goreecloud.memos.core.KeptDraft
@@ -107,10 +112,12 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 enum class Place(val label: String, val symbol: ImageVector) {
-    Dashboard("Dashboard", Symbols.Dashboard), Memos("Memos", Symbols.Memo), Analytics("Analytics", Symbols.Chart), Settings("Settings", Symbols.Settings), Archive("Archive", Symbols.Archive), Trash("Trash", Symbols.Trash);
+    Dashboard("Dashboard", Symbols.Dashboard), Memos("Memos", Symbols.Memo), Labels("Labels", Symbols.Tag), Menu("Menu", Symbols.Menu),
+    Search("Search", Symbols.Search), Unfinished("Unfinished", Symbols.Unfinished), Archive("Archive", Symbols.Archive), Trash("Trash", Symbols.Trash), Settings("Settings", Symbols.Settings), Analytics("Analytics", Symbols.Chart);
 
-    /** The archive and the trash are pages of Settings. */
-    val inBar get() = if (this == Archive || this == Trash) Settings else this
+    /** Where the way back leads. */
+    val parent get() = when (this) { Unfinished, Archive, Trash, Settings -> Menu; Analytics -> Settings; else -> Dashboard }
+    val inBar: Place get() = when (this) { Dashboard, Memos, Labels, Menu -> this; else -> parent.inBar }
     val holdsMemos get() = this == Memos || this == Archive || this == Trash
     val status get() = when (this) { Archive -> Status.Archived; Trash -> Status.Trashed; else -> Status.Active }
 }
@@ -140,6 +147,9 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     var query by rememberSaveable(place) { mutableStateOf("") }
     var searching by rememberSaveable(place) { mutableStateOf(false) }
     var selection by rememberSaveable(place) { mutableStateOf<List<String>?>(null) }
+    var category by rememberSaveable(place) { mutableStateOf(Category.All) }
+    var color by rememberSaveable(place) { mutableStateOf<String?>(null) }
+    var asking by rememberSaveable(place) { mutableStateOf<String?>(null) }
     var menu by remember { mutableStateOf<String?>(null) }
     var labeling by rememberSaveable(place) { mutableStateOf(false) }
     var purging by rememberSaveable(place) { mutableStateOf(false) }
@@ -150,12 +160,13 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     val spots = rememberSpots()
     val chosen = selection?.mapNotNull { board.byId[it] }?.filter { it.status == place.status }
     // Memos can leave while they are selected, for example through a widget.
-    LaunchedEffect(board.ready, chosen?.isEmpty()) { if (board.ready && chosen?.isEmpty() == true) selection = null }
+    LaunchedEffect(board.ready, chosen?.isEmpty()) { if (board.ready && chosen?.isEmpty() == true && !selection.isNullOrEmpty()) selection = null }
     val focus = LocalFocusManager.current
 
     fun choose(memo: Memo) { selection = (selection ?: emptyList()).let { if (memo.id in it) it - memo.id else it + memo.id }.ifEmpty { null } }
     fun leaveSearch() { searching = false; query = ""; focus.clearFocus() }
-    BackHandler(place != Place.Dashboard) { onPlace(if (place.inBar != place) place.inBar else Place.Dashboard) }
+    BackHandler(place != Place.Dashboard) { onPlace(place.parent) }
+    BackHandler(category != Category.All || color != null) { category = Category.All; color = null }
     BackHandler(label != null) { onLabel(null) }
     BackHandler(searching) { leaveSearch() }
     BackHandler(selection != null) { selection = null }
@@ -164,11 +175,20 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     // A label that nobody uses any more would leave an empty board behind.
     LaunchedEffect(labels, board.ready) { if (label != null && board.ready && labels.none { it.first == label }) onLabel(null) }
 
+    val onBoard = place == Place.Memos
+    val paper = Paper.of(color)
+    val shown = remember(board.memos, query, place, label, category, color, choices.memoOrder) { if (onBoard) organize(board.memos, choices.memoOrder, category, label = label, color = paper) else find(board.memos, query, place.status, label) }
+    val filtered = onBoard && (label != null || category != Category.All || paper != null)
+
     Box(Modifier.fillMaxSize().background(colors.canvas)) {
         if (!place.holdsMemos) page() else Column(Modifier.fillMaxSize().statusBarsPadding()) {
             if (chosen != null) SelectionBar(
-                chosen.size, onClose = { selection = null }, onAll = { selection = find(board.memos, query, place.status, label).map { it.id } },
-            ) else SearchBar(query, searching, dark, place, Modifier.spot(spots, Tip.Search.name), onQuery = { query = it; typedAt = System.nanoTime(); if (it.isNotBlank()) model.guide.done(Tip.Search) else counted = false }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
+                chosen.size, onClose = { selection = null }, onAll = { selection = shown.map { it.id } },
+            ) else if (onBoard) BoardTools(
+                listOfNotNull(label, category.words.takeIf { category != Category.All }, paper?.label).joinToString(", ").ifEmpty { Category.All.words }, shown.size, filtered, paper != null, choices.columns,
+                Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp), onOrganize = { asking = "organize" }, onAll = { onLabel(null); category = Category.All; color = null },
+                onColumns = { model.choose { it.copy(columns = if (it.columns == Columns.Wide) Columns.Comfortable else Columns.Wide) } }, onColor = { asking = "color" }, onSelect = { selection = emptyList() },
+            ) else SearchBar(query, searching, dark, place, Modifier, onQuery = { query = it; typedAt = System.nanoTime(); if (it.isBlank()) counted = false }, onStart = { searching = true }, onLeave = ::leaveSearch, onLook = { model.choose { it.copy(look = if (dark) Look.Light else Look.Dark) } })
             BoxWithConstraints(Modifier.weight(1f)) {
                 val width = maxWidth
                 val columns = when (choices.columns) {
@@ -178,10 +198,9 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 }
                 val grid = rememberLazyStaggeredGridState()
                 // A new search begins at the top. Coming back from a memo, the board is where it was.
-                val asked = listOf(query, label, searching, place).toString()
+                val asked = listOf(query, label, searching, place, category, color, choices.memoOrder).toString()
                 var answered by rememberSaveable(place) { mutableStateOf(asked) }
                 LaunchedEffect(asked) { if (asked != answered) { grid.scrollToItem(0); answered = asked } }
-                val shown = remember(board.memos, query, place, label) { find(board.memos, query, place.status, label) }
                 LaunchedEffect(shown, query) { if (typedAt > 0 && query.isNotBlank()) { withFrameNanos { }; model.counting.timed(Speed.Searching, (System.nanoTime() - typedAt) / 1e6) }; typedAt = 0 }
                 // Typing and correcting is one search.
                 LaunchedEffect(query.isBlank()) { if (query.isNotBlank() && !counted) { delay(1_000); counted = true; model.counting.counted(Feature.Searches) } }
@@ -217,7 +236,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     )
                 }
                 // The tip about pins shows on the first memo that has room for it.
-                val pinTip = place == Place.Memos && !searching && label == null && model.guide.open(Tip.Pin, choices)
+                val pinTip = onBoard && !filtered && model.guide.open(Tip.Pin, choices)
                 val example by remember(shown, pinTip) { derivedStateOf { if (!pinTip) null else shown.firstOrNull { memo -> !memo.pinned && grid.layoutInfo.visibleItemsInfo.any { it.key == memo.id && it.offset.y >= 0 && it.offset.y + it.size.width / 3 < grid.layoutInfo.viewportEndOffset - grid.layoutInfo.afterContentPadding } }?.id } }
                 LaunchedEffect(example) { if (example == null) { spots.remove(Tip.Pin.name); spots.remove("example") } }
                 val tile = @Composable { memo: Memo, modifier: Modifier ->
@@ -242,28 +261,17 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 ) {
                     // The board holds on to its first row. Without this one, what arrives above the first memo would stay out of sight.
                     full("top") { Spacer(Modifier.height(1.dp)) }
-                    val finding = searching && query.isBlank()
-                    if (finding && place == Place.Memos) {
-                        if (labels.isNotEmpty()) full("labels") {
-                            Column {
-                                Section("Labels")
-                                FlowRow(horizontalArrangement = Arrangement.spacedBy(9.dp), verticalArrangement = Arrangement.spacedBy(9.dp)) {
-                                    for ((name, count) in labels) Chip(name, onClick = { onLabel(name); model.guide.done(Tip.Search); leaveSearch() }, count = count, background = labelTint(name), countColor = colors.text)
-                                }
-                            }
-                        }
-                    } else if (choices.labelRow && place == Place.Memos && labels.isNotEmpty() && !searching) full("row") {
+                    if (choices.labelRow && place == Place.Memos && labels.isNotEmpty() && !searching) full("row") {
                         Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                             Chip("All", label == null, { onLabel(null) })
                             for ((name) in labels) Chip(name, label == name, { onLabel(name) }, background = labelTint(name), tinted = true)
                         }
                     }
                     // The board itself has no title, so that memos begin right below the search. A label and the other places say where you are.
-                    if (!searching && (label != null && !choices.labelRow || place != Place.Memos)) full("title") {
+                    if (!searching && !onBoard) full("title") {
                         Row(Modifier.padding(top = 12.dp, bottom = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                            if (place != Place.Memos) RoundButton(Symbols.ArrowLeft, "Back to Settings", { onPlace(Place.Settings) }, Modifier.offset(x = (-8).dp), size = 24, tint = colors.text)
-                            Text(label ?: place.label, Modifier.weight(1f).padding(start = 2.dp).semantics { heading() }, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
-                            if (label != null) QuietButton("Show all", { onLabel(null) }, color = colors.mark)
+                            RoundButton(Symbols.ArrowLeft, "Back to Menu", { onPlace(Place.Menu) }, Modifier.offset(x = (-8).dp), size = 24, tint = colors.text)
+                            Text(place.label, Modifier.weight(1f).padding(start = 2.dp).semantics { heading() }, style = Type.page, maxLines = 2, overflow = TextOverflow.Ellipsis)
                             if (place == Place.Trash && shown.isNotEmpty()) EmptyTrash(shown) { model.deleteForGood(shown) }
                         }
                     }
@@ -272,7 +280,6 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                         full("broken") { Empty("Your memos could not be opened", "Nothing was deleted. Close Memos and open it again.", "Try again") { model.read() } }
                         return@LazyVerticalStaggeredGrid
                     }
-                    if (place == Place.Memos && !searching && label == null) items(board.drafts, key = { "draft-" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { Unfinished(it, model) }
                     fun memos(name: String, order: List<Slot>) = items(order, key = { it.id ?: "space-$name-${it.lane}" }, contentType = { if (it.id == null) "space" else "memo" }) { slot ->
                         val memo = byId[slot.id]
                         if (memo == null) Spacer(Modifier.height(with(LocalDensity.current) { slot.space.toDp() })) else tile(memo, Modifier.animateItem())
@@ -294,6 +301,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     if (shown.isEmpty()) full("empty") {
                         when {
                             query.isNotBlank() -> Empty("Nothing matches", "Try fewer letters. The search looks in titles, text, lists and labels${if (place == Place.Memos) ", not in the archive or the trash" else ""}.")
+                            filtered && board.memos.any { it.status == Status.Active } -> Empty("Nothing here", "No memo is both " + listOfNotNull(label?.let { "labeled “$it”" }, category.words.lowercase().takeIf { category != Category.All }, paper?.label?.lowercase()).joinToString(" and ") + ".", "Show all memos") { onLabel(null); category = Category.All; color = null }
                             place == Place.Archive -> Empty("The archive is empty", "Memos that you want to keep but not see every day go here.")
                             place == Place.Trash -> Empty("The trash is empty", "Deleted memos wait here until you delete them for good.")
                             else -> Empty("Nothing here yet", "Write down the first thing on your mind.", "Write a memo", writing = true) { model.write() }
@@ -310,7 +318,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
         AnimatedVisibility(!typing && selection == null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
             BottomBar(place.inBar, Modifier.spot(spots, "bar"), onPlace = { if (it == place && it == Place.Memos) { leaveSearch(); onLabel(null) } else onPlace(it) }, onNew = { model.write(label = label) })
         }
-        AnimatedVisibility(!typing && selection != null, Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
+        AnimatedVisibility(!typing && !selection.isNullOrEmpty(), Modifier.align(Alignment.BottomCenter), enter = fadeIn() + slideInVertically { it / 2 }, exit = fadeOut() + slideOutVertically { it / 2 }) {
             // While the bar leaves, it still says what it said.
             val pinned = remember { mutableStateOf(false) }.also { if (!chosen.isNullOrEmpty()) it.value = chosen.all(Memo::pinned) }.value
             fun done(action: (List<Memo>) -> Unit) = { if (!chosen.isNullOrEmpty()) { action(chosen); selection = null } }
@@ -324,20 +332,21 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
         }
         Box(Modifier.align(Alignment.BottomCenter).navigationBarsPadding().padding(bottom = if (typing) 12.dp else 96.dp)) { notice() }
         val active = remember(board.memos) { board.memos.count { it.status == Status.Active } }
-        val calm = place == Place.Memos && board.ready && !typing && !searching && label == null && selection == null && menu == null && landing == null
+        val calm = onBoard && board.ready && !filtered && selection == null && menu == null && asking == null && landing == null
         val tip = when {
             !calm -> null
             // Without a pin in sight, the next tip has its turn.
             model.guide.open(Tip.Pin, choices) && active >= 2 && Tip.Pin.name in spots -> Tip.Pin
-            model.guide.open(Tip.Search, choices) && active >= 10 -> Tip.Search
             else -> null
         }
-        TipNote(tip, model.guide, tip?.let { spots[it.name] }, listOfNotNull(spots["bar"], spots[Tip.Search.name].takeIf { tip == Tip.Pin }), spots["example"].takeIf { tip == Tip.Pin })
+        TipNote(tip, model.guide, tip?.let { spots[it.name] }, listOfNotNull(spots["bar"]), spots["example"].takeIf { tip == Tip.Pin })
     }
 
     // Somebody who already uses a feature does not need its tip.
     LaunchedEffect(board.memos, choices.tipsAgain, choices.tipsDone) { if (board.ready && !choices.tipsAgain) (usedTips(board.memos) - choices.tipsDone).let { used -> if (used.isNotEmpty()) model.choose { it.copy(tipsDone = it.tipsDone + used) } } }
 
+    if (asking == "organize") OrganizeSheet(choices, category, { category = it }, model::choose) { asking = null }
+    if (asking == "color") ColorFilter(remember(board.memos) { usedColors(board.memos.filter { it.status == Status.Active }) }, paper, { color = it?.id; asking = null }) { asking = null }
     if (labeling && !chosen.isNullOrEmpty()) LabelsForMany(chosen, board, { name, on -> model.label(chosen, name, on) }, model::colorLabel) { labeling = false; selection = null }
     if (purging && !chosen.isNullOrEmpty()) Sheet({ purging = false }) {
         Text("Delete ${count(chosen.size)} for good?", Modifier.semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
@@ -384,7 +393,7 @@ private fun SelectionBar(chosen: Int, onClose: () -> Unit, onAll: () -> Unit) = 
     Modifier.padding(start = 16.dp, end = 16.dp, top = 10.dp, bottom = 6.dp).fillMaxWidth().heightIn(min = 56.dp).clip(CircleShape).background(colors.chosen).padding(horizontal = 6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     RoundButton(Symbols.Close, "Stop selecting", onClose, tint = colors.onChosen)
-    Text("$chosen selected", Modifier.weight(1f).padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.row, color = colors.onChosen)
+    Text(if (chosen == 0) "Tap what you want" else "$chosen selected", Modifier.weight(1f).padding(start = 4.dp).semantics { liveRegion = LiveRegionMode.Polite }, style = Type.row, color = colors.onChosen)
     QuietButton("All", onAll, Modifier.semantics { contentDescription = "Select all" }, color = colors.onChosen)
 }
 
@@ -412,7 +421,13 @@ private fun RowScope.Act(symbol: ImageVector, name: String, onClick: () -> Unit,
 @Composable
 private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, onNew: () -> Unit) = Floating(spot.selectableGroup()) {
     for (one in Place.entries.filter { it.inBar == it }) {
-        if (one == Place.Analytics) Box(Modifier.padding(horizontal = 4.dp).size(58.dp, 54.dp).clip(RoundedCornerShape(21.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }, contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 28, colors.onBrand) }
+        if (one == Place.Labels) Column(
+            Modifier.padding(horizontal = 2.dp).widthIn(min = 68.dp).clip(RoundedCornerShape(22.dp)).background(colors.brand).clickable(role = Role.Button, onClick = onNew).semantics { contentDescription = "New memo" }.padding(horizontal = 5.dp, vertical = 7.dp),
+            horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(2.dp),
+        ) {
+            Symbol(Symbols.Plus, 23, colors.onBrand)
+            Text("New memo", Modifier.clearAndSetSemantics { }, style = barLetters(), color = colors.onBrand, maxLines = 1, softWrap = false)
+        }
         val on = one == place
         Column(
             Modifier.weight(1f).clip(RoundedCornerShape(24.dp)).background(if (on) colors.chosen else Color.Transparent).selectable(on, role = Role.Tab) { onPlace(one) }.padding(vertical = 7.dp),
@@ -425,7 +440,7 @@ private fun BottomBar(place: Place, spot: Modifier, onPlace: (Place) -> Unit, on
 }
 
 @Composable
-private fun Unfinished(kept: KeptDraft, model: MemosModel) = Row(
+fun Unfinished(kept: KeptDraft, model: MemosModel) = Row(
     Modifier.fillMaxWidth().clip(RoundedCornerShape(20.dp)).background(colors.chosen).padding(start = 16.dp, end = 6.dp, top = 6.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically,
 ) {
     val name = kept.draft.title.ifBlank { kept.draft.body.trim().lineSequence().first().ifEmpty { kept.draft.items.firstOrNull { it.text.isNotBlank() }?.text ?: "Untitled memo" } }

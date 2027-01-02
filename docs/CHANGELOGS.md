@@ -1,6 +1,13 @@
 # Changelogs
 
-Internal revision rev.10 · External edition unassigned · Last edited 2027-01-02T12:53:57+00:00
+Internal revision rev.11 · External edition unassigned · Last edited 2027-01-02T13:04:55+00:00
+
+## Navigation on Android, development
+
+- 2027-01-02 — The bar has Dashboard, Memos, New memo, Labels and Menu. Memos has tools instead of a search: what shows, the order, the size, one color, and selecting several. The search stays at the top of the new Dashboard, with filters for a label, a color, lists and the archive. It shows the line in which a word was found.
+- 2027-01-02 — Labels has its own page, and a label can be made before a memo has it. Menu has the unfinished memos, the archive, the trash, the backup, Settings, setup and tips, and About. Analytics is in Settings.
+- The approved drawing of Menu also has “All your devices”. It follows with the sync, because nothing may look available that does not work yet.
+- Unfinished memos are no longer above the board. They are first under “Carry on writing” and in Menu.
 
 ## Undo and See more, development
 
