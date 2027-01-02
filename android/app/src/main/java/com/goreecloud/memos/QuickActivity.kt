@@ -72,9 +72,12 @@ import com.goreecloud.memos.ui.Field
 import com.goreecloud.memos.ui.ItemRow
 import com.goreecloud.memos.ui.LabelSheet
 import com.goreecloud.memos.ui.LocalLabelColors
+import com.goreecloud.memos.ui.LocalRecent
+import com.goreecloud.memos.ui.MemoSample
 import com.goreecloud.memos.ui.MemosTheme
 import com.goreecloud.memos.ui.Papers
 import com.goreecloud.memos.ui.QuietButton
+import com.goreecloud.memos.ui.Recent
 import com.goreecloud.memos.ui.Rising
 import com.goreecloud.memos.ui.RoundButton
 import com.goreecloud.memos.ui.Symbols
@@ -96,8 +99,9 @@ class QuickActivity : ComponentActivity() {
         super.onCreate(savedInstanceState)
         model.begin(wish(intent))
         setContent {
-            val choices by (application as MemosApp).choices.choices.collectAsState()
-            MemosTheme(isDark(choices.look)) { CompositionLocalProvider(LocalLabelColors provides model.labelColors) {
+            val store = (application as MemosApp).choices
+            val choices by store.choices.collectAsState()
+            MemosTheme(isDark(choices.look)) { CompositionLocalProvider(LocalLabelColors provides model.labelColors, LocalRecent provides Recent(choices.recent, store::used)) {
                 val state = model.editor
                 if (state != null) key(state) { Quick(model, state, ::leave, ::open, ::done) }
             } }
@@ -170,7 +174,7 @@ private fun ColumnScope.Small(model: QuickModel, state: EditorState, onOpen: () 
     }
     Trouble(if (tooLong) "This text is too long for a checklist." else model.problem)
     Row(verticalAlignment = Alignment.CenterVertically) {
-        Papers(state.color, { state.color = it }, Modifier.weight(1f), size = 36, together = true)
+        Papers(state.color, { state.color = it }, Modifier.weight(1f), size = 36, together = true) { MemoSample(state.draft()) { null } }
         Spacer(Modifier.width(14.dp))
         YellowButton("Save", onSave, height = 48)
     }
@@ -203,7 +207,7 @@ private fun ColumnScope.Shared(model: QuickModel, state: EditorState, onCancel: 
         }
         Box(Modifier.clip(CircleShape).background(colors.shade)) { RoundButton(Symbols.Plus, "Choose or add a label", { labels = true }, size = 18, tint = colors.text) }
     }
-    Papers(state.color, { state.color = it })
+    Papers(state.color, { state.color = it }) { MemoSample(state.draft()) { null } }
     Trouble(model.problem)
     Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.End, verticalAlignment = Alignment.CenterVertically) {
         QuietButton("Cancel", onCancel)

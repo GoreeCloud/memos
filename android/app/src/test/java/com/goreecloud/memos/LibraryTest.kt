@@ -7,7 +7,7 @@ import org.junit.Test
 
 class LibraryTest {
     private val now = "2026-01-01T00:00:00.000Z"
-    private val a = create(Draft("Apple", labels = listOf("Travel"), color = Paper.Peach), "a", now)
+    private val a = create(Draft("Apple", labels = listOf("Travel"), color = Paper.Coral), "a", now)
     private val b = create(Draft("Books", items = listOf(Item("c", "Read", false))), "b", now).copy(pinned = true)
     private val archive = a.copy(id = "old", status = Status.Archived)
     private val trash = b.copy(id = "gone", pinned = false, status = Status.Trashed)

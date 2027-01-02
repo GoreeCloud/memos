@@ -51,12 +51,12 @@ class QuickTest {
         ActivityScenario.launch<QuickActivity>(Go.sheet(app, false)).use {
             until { compose.onAllNodesWithText("Write a memo").fetchSemanticsNodes().isNotEmpty() }
             field("Write a memo").performTextInput("Buy stamps and post the card for Ana")
-            compose.onNodeWithContentDescription("Sand").performClick(); picture("quick-text")
+            compose.onNodeWithContentDescription("Coral").performClick(); picture("quick-text")
             compose.onNodeWithText("Save").performClick()
             until { app.store.all().any { memo -> memo.body == "Buy stamps and post the card for Ana" } }
             until { it.state == Lifecycle.State.DESTROYED }
         }
-        assertEquals(Paper.Sand, newest.color); assertTrue(app.store.drafts().isEmpty())
+        assertEquals(Paper.Coral, newest.color); assertTrue(app.store.drafts().isEmpty())
     }
 
     @Test fun aListIsWrittenInTheDark() {
@@ -64,7 +64,7 @@ class QuickTest {
         ActivityScenario.launch<QuickActivity>(Go.sheet(app, true)).use {
             wait("List"); compose.onNodeWithText("List").assertIsSelected()
             field("Item").performTextInput("Batteries\nLight bulbs\nTape")
-            compose.onNodeWithContentDescription("Iris").performClick(); picture("quick-list")
+            compose.onNodeWithContentDescription("Lavender").performClick(); picture("quick-list")
             compose.onNodeWithText("Save").performClick()
             until { app.store.all().any { memo -> memo.items.map { item -> item.text } == listOf("Batteries", "Light bulbs", "Tape") } }
         }
@@ -87,11 +87,11 @@ class QuickTest {
             // Nobody asked for the keyboard yet. On Android 8 it came by itself and moved the buttons away.
             Thread.sleep(1_500)
             it.onActivity { sheet -> assertTrue("no keyboard", ViewCompat.getRootWindowInsets(sheet.window.decorView)?.isVisible(WindowInsetsCompat.Type.ime()) != true) }
-            compose.onNodeWithText("Garden").performClick(); compose.onNodeWithContentDescription("Moss").performClick(); picture("share")
+            compose.onNodeWithText("Garden").performClick(); compose.onNodeWithContentDescription("Green").performClick(); picture("share")
             assertEquals(11, app.store.all().size)
             compose.onNodeWithText("Save").performClick(); until { app.store.all().size == 12 }
         }
-        assertEquals(listOf("Start tomatoes indoors", "Sow eight weeks before the last frost\n\nhttps://garden.example/tomatoes", listOf("Garden"), Paper.Moss), newest.let { listOf(it.title, it.body, it.labels, it.color) })
+        assertEquals(listOf("Start tomatoes indoors", "Sow eight weeks before the last frost\n\nhttps://garden.example/tomatoes", listOf("Garden"), Paper.Green), newest.let { listOf(it.title, it.body, it.labels, it.color) })
     }
 
     @Test fun somethingSharedLeavesNothingBehindUnlessItWasChanged() {

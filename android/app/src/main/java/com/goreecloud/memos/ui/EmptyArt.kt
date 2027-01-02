@@ -50,8 +50,8 @@ fun EmptyArt(writing: Boolean = false) {
         scale(size.width / 190f, Offset.Zero) {
             fun DrawScope.paper(x: Float, y: Float, w: Float, h: Float, color: Color) = drawRoundRect(color, Offset(x, y), Size(w, h), CornerRadius(12f))
             fun DrawScope.line(x: Float, y: Float, w: Float) { if (w > 0) drawLine(look.onBrand, Offset(x, y), Offset(x + w, y), 5f, StrokeCap.Round) }
-            paper(0f, 22f, 52f, 40f, look.paper(Paper.Sky)); paper(0f, 70f, 52f, 34f, look.paper(Paper.Iris))
-            paper(138f, 14f, 52f, 52f, look.paper(Paper.Moss)); paper(138f, 74f, 52f, 30f, look.paper(Paper.Rose))
+            paper(0f, 22f, 52f, 40f, look.paper(Paper.Sky)); paper(0f, 70f, 52f, 34f, look.paper(Paper.Lavender))
+            paper(138f, 14f, 52f, 52f, look.paper(Paper.Green)); paper(138f, 74f, 52f, 30f, look.paper(Paper.Rose))
             val turn = FirstLines.turn(time)
             val written = FirstLines.written(time)
             rotate(turn, Offset(95f, 16f)) {

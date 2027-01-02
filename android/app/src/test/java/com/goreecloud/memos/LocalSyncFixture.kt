@@ -32,7 +32,7 @@ object LocalSyncFixture {
                 error("Did not converge")
             }
             val now = "2026-01-01T00:00:00.000Z"
-            val first = create(Draft("Seeds", labels = listOf("Garden"), color = Paper.Lilac), "a", now).copy(pinned = true)
+            val first = create(Draft("Seeds", labels = listOf("Garden"), color = Paper.Purple), "a", now).copy(pinned = true)
             val second = create(Draft("Books", color = Paper.Slate), "b", now).copy(status = Status.Archived)
             fun start(m: Memo) = stageLibrary(Backup(listOf(m), listOf(m), emptyList(), listOf(LabelLook("Garden", Paper.Teal, now))), setOf(m.id))
             val a = start(first)

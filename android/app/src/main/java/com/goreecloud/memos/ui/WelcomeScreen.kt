@@ -229,7 +229,7 @@ private fun BoardScene(step: Int, columns: Columns) {
     Box(Modifier.fillMaxSize().clipToBounds().background(if (step != 1) colors.brand else if (colors.dark) Color(0xFF0F0E0B) else colors.tonal)) {
         Row(Modifier.wrapContentSize(Alignment.TopStart, unbounded = true).offset(x = 22.dp, y = (-26).dp), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
             Column(Modifier.requiredWidth(width), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-                Note(Paper.Moss, "Garden plan", top = 88)
+                Note(Paper.Green, "Garden plan", top = 88)
                 Box {
                     Note(Paper.Neutral, "Groceries", items = listOf("Eggs" to false, "Lemons" to false, "Coffee beans" to false, "Oat milk" to true))
                     Box(Modifier.align(Alignment.TopCenter).offset(y = (-13).dp).size(26.dp).drawBehind { drawCircle(Color(0x33501400), size.width / 2, center + Offset(0f, 3.dp.toPx())); drawCircle(pinRed); drawCircle(pinShine, size.width * .13f, Offset(size.width * .33f, size.height * .33f)) })
@@ -240,8 +240,8 @@ private fun BoardScene(step: Int, columns: Columns) {
             Column(Modifier.requiredWidth(width).offset(y = (-14).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Note(Paper.Sky, "Cabin weekend", top = 82)
                 Note(Paper.Neutral, "Call the dentist before Tuesday")
-                Note(Paper.Iris, "Podcast idea", "One object, one person who fixes it.")
-                Note(Paper.Moss, "Books", items = listOf("Piranesi" to false, "The Hobbit" to true))
+                Note(Paper.Lavender, "Podcast idea", "One object, one person who fixes it.")
+                Note(Paper.Green, "Books", items = listOf("Piranesi" to false, "The Hobbit" to true))
             }
             Column(Modifier.requiredWidth(width).offset(y = (-34).dp), verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Note(Paper.Sand, "Birthday", top = 90)
@@ -262,7 +262,7 @@ private fun HomeScene() = Box(Modifier.fillMaxSize().clipToBounds().background(B
             Box(Modifier.size(54.dp).background(Color.White, CircleShape), contentAlignment = Alignment.Center) { Symbol(Symbols.Checklist, 25, Color(0xFF3A2A00)) }
         }
         Row(Modifier.padding(top = 16.dp).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-            Column(Modifier.weight(.57f).requiredHeight(202.dp).background(colors.paper(Paper.Moss), RoundedCornerShape(28.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
+            Column(Modifier.weight(.57f).requiredHeight(202.dp).background(colors.paper(Paper.Green), RoundedCornerShape(28.dp)).padding(start = 16.dp, end = 16.dp, top = 16.dp)) {
                 Row(verticalAlignment = Alignment.CenterVertically) {
                     Text("Groceries", Modifier.weight(1f), style = Type.thought, maxLines = 1)
                     Box(Modifier.size(36.dp).background(colors.shade, CircleShape), contentAlignment = Alignment.Center) { Symbol(Symbols.Plus, 21) }
@@ -276,7 +276,7 @@ private fun HomeScene() = Box(Modifier.fillMaxSize().clipToBounds().background(B
                     Spacer(Modifier.width(7.dp))
                     Text("Pinned", style = Type.section, maxLines = 1)
                 }
-                for ((paper, name) in listOf(Paper.Sky to "Cabin weekend", Paper.Sand to "Call the dentist", Paper.Iris to "Books", Paper.Rose to "Birthday"))
+                for ((paper, name) in listOf(Paper.Sky to "Cabin weekend", Paper.Sand to "Call the dentist", Paper.Lavender to "Books", Paper.Rose to "Birthday"))
                     Text(name, Modifier.fillMaxWidth().background(colors.paper(paper), RoundedCornerShape(12.dp)).padding(horizontal = 11.dp, vertical = 8.dp), style = Type.small.copy(fontSize = 13.sp, fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
         }

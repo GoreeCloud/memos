@@ -8,6 +8,7 @@ import android.content.Context
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.graphics.Canvas
+import android.os.Build
 import android.os.Bundle
 import android.os.ParcelFileDescriptor
 import android.util.SizeF
@@ -107,20 +108,41 @@ class WidgetTest {
             for (paper in Paper.entries) {
                 val resource = when (paper) {
                     Paper.Neutral -> R.color.paper_neutral
-                    Paper.Iris -> R.color.paper_iris
-                    Paper.Moss -> R.color.paper_moss
-                    Paper.Sand -> R.color.paper_sand
-                    Paper.Sky -> R.color.paper_sky
-                    Paper.Rose -> R.color.paper_rose
-                    Paper.Peach -> R.color.paper_peach
+                    Paper.Red -> R.color.paper_red
+                    Paper.Coral -> R.color.paper_coral
+                    Paper.Orange -> R.color.paper_orange
+                    Paper.Amber -> R.color.paper_amber
+                    Paper.Yellow -> R.color.paper_yellow
+                    Paper.Lime -> R.color.paper_lime
+                    Paper.Green -> R.color.paper_green
+                    Paper.Emerald -> R.color.paper_emerald
                     Paper.Teal -> R.color.paper_teal
-                    Paper.Lilac -> R.color.paper_lilac
+                    Paper.Cyan -> R.color.paper_cyan
+                    Paper.Sky -> R.color.paper_sky
+                    Paper.Blue -> R.color.paper_blue
+                    Paper.Indigo -> R.color.paper_indigo
+                    Paper.Purple -> R.color.paper_purple
+                    Paper.Lavender -> R.color.paper_lavender
+                    Paper.Pink -> R.color.paper_pink
+                    Paper.Rose -> R.color.paper_rose
+                    Paper.Sand -> R.color.paper_sand
                     Paper.Slate -> R.color.paper_slate
+                    Paper.Gray -> R.color.paper_gray
                     else -> error("$paper has no color here")
                 }
                 same(paper.id, resource, look.paper(paper), dark)
             }
         }
+    }
+
+    @Test fun aColorOfYourOwnReachesTheHomeScreen() {
+        val own = Paper.of("#3e8fb0")!!
+        val memo = create(Draft("Paint", items = listOf(Item("1", "Two liters", false)), color = own), "paint", now())
+        val root = show("list-own", 216, 190) { Widgets.list(app, 7, "paint", Known(listOf(memo)), it) }.all().first { it.id == R.id.root }
+        assertEquals(if (Build.VERSION.SDK_INT >= 31) own.shades.paper else null, root.backgroundTintList?.defaultColor)
+        // The same view is used again for another memo. It must not keep the color.
+        tools.runOnMainSync { Widgets.list(app, 7, "groceries", known, SizeF(216f, 190f)).reapply(mode(false), root) }
+        assertNull(root.backgroundTintList)
     }
 
     private fun shell(command: String) = ParcelFileDescriptor.AutoCloseInputStream(tools.uiAutomation.executeShellCommand(command)).use { it.readBytes().decodeToString() }

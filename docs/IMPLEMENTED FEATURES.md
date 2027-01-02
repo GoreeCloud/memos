@@ -1,6 +1,6 @@
 # Implemented features
 
-Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T08:35:15+00:00
+Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T09:00:30+00:00
 
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
@@ -9,7 +9,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 | Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen. The newest memos show before the rest has been read | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
 | Offline | Opens and saves without a connection after one visit. New versions wait for the person, damaged ones are refused | `e2e/offline.e2e.mjs`, with the server switched off |
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
-| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, six colors | Browser tests |
+| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, colors | Browser tests |
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
 | Organizing | Pin, color, label, archive, trash, restore, undo, permanent deletion | Storage and browser tests |
 | Several at once | Up to 200 memos: label, color, pin, archive, restore, trash, export, delete | `core/bulk.test.ts`, storage and browser tests |
@@ -44,7 +44,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 
 ## Colors
 
-Twenty named colors, plain, and a color of your own by dragging or as HEX, RGB or HSL, in the editor, the menu of a memo and for several memos. Every shade keeps words at 4.5:1 or better. That is tested with the twenty colors, the most extreme ones and 4,000 others. A name that this version does not know is shown plain and kept, also in backups and exports. In development, web app only so far.
+Twenty named colors, plain, and a color of your own by dragging or as HEX, RGB or HSL, in the editor, the menu of a memo and for several memos. Every shade keeps words at 4.5:1 or better. That is tested with the twenty colors, the most extreme ones and 4,000 others. A name that this version does not know is shown plain and kept, also in backups and exports. The Android app has the same colors and shades, checked by examples that the web app writes. A widget on Android 8 to 11 shows a color of your own as the nearest of the twenty. In development.
 
 ## Sync development
 

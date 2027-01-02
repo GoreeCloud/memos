@@ -89,22 +89,22 @@ class DashboardTest {
 
     @Test fun aLabelGetsAColorAndAnotherName() {
         tap("Settings"); wait("Appearance"); tap("Labels"); wait("Garden"); picture("labels")
-        tap("Garden"); wait("See these memos"); compose.onNodeWithContentDescription("Moss").performClick(); until { app.store.labelColors()["Garden"] == Paper.Moss }
+        tap("Garden"); wait("See these memos"); compose.onNodeWithContentDescription("Green").performClick(); until { app.store.labelColors()["Garden"] == Paper.Green }
         picture("label-editor")
         val name = compose.onNode(hasSetTextAction() and hasContentDescription("Name of this label"))
         name.performTextReplacement("home"); wait("“Home” is there already. Both become one label.")
         name.performTextReplacement("Yard"); wait("Changes 1 memo."); tap("Rename"); until { app.store.get("tomatoes")!!.labels == listOf("Yard") }
-        assertEquals(mapOf("Yard" to Paper.Moss), app.store.labelColors())
+        assertEquals(mapOf("Yard" to Paper.Green), app.store.labelColors())
         wait("Undo"); tap("Undo"); until { app.store.get("tomatoes")!!.labels == listOf("Garden") }
-        assertEquals(mapOf("Garden" to Paper.Moss), app.store.labelColors())
+        assertEquals(mapOf("Garden" to Paper.Green), app.store.labelColors())
         wait("Garden"); tap("Garden"); wait("Remove this label"); tap("Remove this label"); wait("It is on 1 memo. The memo stays."); tap("Remove"); until { app.store.get("tomatoes")!!.labels.isEmpty() && app.store.labelColors().isEmpty() }
     }
 
     @Test fun aColorIsChosenWhileLabelingAMemo() {
-        for ((name, color) in listOf("Travel" to Paper.Sky, "Garden" to Paper.Moss, "Reading" to Paper.Iris)) app.store.colorLabel(name, color)
+        for ((name, color) in listOf("Travel" to Paper.Sky, "Garden" to Paper.Green, "Reading" to Paper.Lavender)) app.store.colorLabel(name, color)
         tap("Memos"); wait("Search memos"); wait("Cabin weekend")
         compose.onNodeWithContentDescription("More actions: Groceries").performClick(); wait("Move to trash"); tap("Labels"); wait("Find or add a label")
-        compose.onNodeWithContentDescription("Color of Home").performClick(); named("Sand"); compose.onNodeWithContentDescription("Sand").performClick(); until { app.store.labelColors()["Home"] == Paper.Sand }
+        compose.onNodeWithContentDescription("Color of Home").performClick(); named("All colors"); picture("label-circles"); compose.onNodeWithContentDescription("All colors").performClick(); wait("Your own color"); compose.onNodeWithText("Sand").performClick(); until { app.store.labelColors()["Home"] == Paper.Sand }
         picture("label-colors")
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("label-colors-dark")
         assertEquals("the memo itself did not change", 1L, app.store.get("groceries")!!.revision)

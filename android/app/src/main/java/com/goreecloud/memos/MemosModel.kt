@@ -112,6 +112,7 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     fun opened() { if (begun > 0) counting.timed(Speed.Opening, (SystemClock.elapsedRealtime() - begun).toDouble()); begun = 0 }
 
     fun tell(text: String) { told.trySend(Notice(text)) }
+    fun used(paper: Paper) = memos.choices.used(paper)
     fun choose(change: (Choices) -> Choices) = memos.choices.change(change(choices.value))
 
     fun read() = work {

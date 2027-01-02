@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.content.res.ColorStateList
 import android.graphics.Typeface
 import android.graphics.text.LineBreaker
 import android.net.Uri
@@ -33,9 +34,11 @@ import com.goreecloud.memos.core.NOT_AVAILABLE
 import com.goreecloud.memos.core.Paper
 import com.goreecloud.memos.core.Status
 import com.goreecloud.memos.core.boardOrder
+import com.goreecloud.memos.core.nearest
 import com.goreecloud.memos.core.orderItems
 import com.goreecloud.memos.core.parseMarkdown
 import com.goreecloud.memos.core.plainNames
+import com.goreecloud.memos.core.shades
 import com.goreecloud.memos.count
 import com.goreecloud.memos.data.Shown
 import kotlin.math.roundToInt
@@ -129,7 +132,7 @@ object Widgets {
         if (left == 0) return moment(context, size, R.drawable.art_done, "All done", "${memo.items.size} of ${memo.items.size}", "Start again", act(context, WidgetActions.AGAIN, memo.id), memo.color)
 
         val views = RemoteViews(context.packageName, R.layout.widget_list)
-        views.setInt(R.id.root, "setBackgroundResource", widgetPaper(memo.color))
+        views.paint(R.id.root, memo.color, ::widgetPaper)
         views.setOnClickPendingIntent(R.id.root, look)
         views.setTextViewText(R.id.title, memo.name)
         views.setOnClickPendingIntent(R.id.add, open(context, Go.app(context, Go.ADD, memo.id)))
@@ -225,7 +228,7 @@ object Widgets {
 
         fun views() = RemoteViews(context.packageName, R.layout.widget_tile).apply {
             fun text(id: Int, value: CharSequence) { setViewVisibility(id, View.VISIBLE); setTextViewText(id, value) }
-            setInt(R.id.tile, "setBackgroundResource", tilePaper(memo.color))
+            paint(R.id.tile, memo.color, ::tilePaper)
             setOnClickPendingIntent(R.id.tile, open(context, Go.app(context, Go.MEMO, memo.id)))
             setContentDescription(R.id.tile, if (memo.items.isEmpty()) memo.name else "${memo.name}, ${memo.done} of ${memo.items.size} done")
             setViewVisibility(R.id.pin, if (memo.pinned) View.VISIBLE else View.GONE)
@@ -245,7 +248,7 @@ object Widgets {
     // Moments without a memo
 
     private fun count(context: Context, title: String, number: String, words: String, paper: Paper, go: PendingIntent) = RemoteViews(context.packageName, R.layout.widget_count).apply {
-        setInt(R.id.root, "setBackgroundResource", widgetPaper(paper))
+        paint(R.id.root, paper, ::widgetPaper)
         setTextViewText(R.id.title, title); setTextViewText(R.id.number, number); setTextViewText(R.id.words, words)
         setContentDescription(R.id.root, if (number == "✓") "$title, all done" else "$title, $number $words")
         setOnClickPendingIntent(R.id.root, go)
@@ -257,7 +260,7 @@ object Widgets {
     private fun moment(context: Context, size: SizeF, art: Int, title: String, words: String?, button: String, go: PendingIntent, paper: Paper? = null) = RemoteViews(context.packageName, R.layout.widget_moment).apply {
         fun part(id: Int, there: Boolean) = setViewVisibility(id, if (there) View.VISIBLE else View.GONE)
         val tiny = size.width < 150 || size.height < 100
-        setInt(R.id.root, "setBackgroundResource", if (paper == null) R.drawable.widget_canvas else widgetPaper(paper))
+        paint(R.id.root, paper, ::widgetPaper)
         setImageViewResource(R.id.art, art); part(R.id.art, size.height >= 190)
         setTextViewText(R.id.title, title); setTextViewTextSize(R.id.title, TypedValue.COMPLEX_UNIT_SP, if (tiny) 14f else if (size.width < 220) 16f else 18f)
         setTextViewText(R.id.words, words.orEmpty()); part(R.id.words, words != null && size.height >= 140)
@@ -277,8 +280,30 @@ object Widgets {
     fun choose(context: Context, widget: Int, provider: Class<*>): Intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE, Uri.parse("memos://choose/$widget"), context, ChooseActivity::class.java)
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName(context, provider)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private fun widgetPaper(paper: Paper) = when (paper) { Paper.Iris -> R.drawable.widget_iris; Paper.Moss -> R.drawable.widget_moss; Paper.Sand -> R.drawable.widget_sand; Paper.Sky -> R.drawable.widget_sky; Paper.Rose -> R.drawable.widget_rose; Paper.Peach -> R.drawable.widget_peach; Paper.Teal -> R.drawable.widget_teal; Paper.Lilac -> R.drawable.widget_lilac; Paper.Slate -> R.drawable.widget_slate; else -> R.drawable.widget_neutral }
-    private fun tilePaper(paper: Paper) = when (paper) { Paper.Iris -> R.drawable.tile_iris; Paper.Moss -> R.drawable.tile_moss; Paper.Sand -> R.drawable.tile_sand; Paper.Sky -> R.drawable.tile_sky; Paper.Rose -> R.drawable.tile_rose; Paper.Peach -> R.drawable.tile_peach; Paper.Teal -> R.drawable.tile_teal; Paper.Lilac -> R.drawable.tile_lilac; Paper.Slate -> R.drawable.tile_slate; else -> R.drawable.tile_neutral }
+    /** Gives a view the color of a memo. The home screen paints it again when it gets dark, so both shades go along. */
+    private fun RemoteViews.paint(id: Int, paper: Paper?, picture: (Paper) -> Int) {
+        // Before Android 12 the home screen can only show pictures, so a color of your own becomes the closest one.
+        val own = if (Build.VERSION.SDK_INT >= 31) paper?.takeIf { it.shown.isOwn }?.shades else null
+        setInt(id, "setBackgroundResource", if (paper == null) R.drawable.widget_canvas else if (own != null) picture(Paper.Neutral) else picture(paper.nearest()))
+        // A view that is used again keeps its old tint until it gets another one.
+        if (Build.VERSION.SDK_INT >= 31) setColorStateList(id, "setBackgroundTintList", own?.let { ColorStateList.valueOf(it.paper) }, own?.let { ColorStateList.valueOf(it.paperDark) })
+    }
+    private fun widgetPaper(paper: Paper) = when (paper) {
+        Paper.Red -> R.drawable.widget_red; Paper.Coral -> R.drawable.widget_coral; Paper.Orange -> R.drawable.widget_orange; Paper.Amber -> R.drawable.widget_amber
+        Paper.Yellow -> R.drawable.widget_yellow; Paper.Lime -> R.drawable.widget_lime; Paper.Green -> R.drawable.widget_green; Paper.Emerald -> R.drawable.widget_emerald
+        Paper.Teal -> R.drawable.widget_teal; Paper.Cyan -> R.drawable.widget_cyan; Paper.Sky -> R.drawable.widget_sky; Paper.Blue -> R.drawable.widget_blue
+        Paper.Indigo -> R.drawable.widget_indigo; Paper.Purple -> R.drawable.widget_purple; Paper.Lavender -> R.drawable.widget_lavender; Paper.Pink -> R.drawable.widget_pink
+        Paper.Rose -> R.drawable.widget_rose; Paper.Sand -> R.drawable.widget_sand; Paper.Slate -> R.drawable.widget_slate; Paper.Gray -> R.drawable.widget_gray
+        else -> R.drawable.widget_neutral
+    }
+    private fun tilePaper(paper: Paper) = when (paper) {
+        Paper.Red -> R.drawable.tile_red; Paper.Coral -> R.drawable.tile_coral; Paper.Orange -> R.drawable.tile_orange; Paper.Amber -> R.drawable.tile_amber
+        Paper.Yellow -> R.drawable.tile_yellow; Paper.Lime -> R.drawable.tile_lime; Paper.Green -> R.drawable.tile_green; Paper.Emerald -> R.drawable.tile_emerald
+        Paper.Teal -> R.drawable.tile_teal; Paper.Cyan -> R.drawable.tile_cyan; Paper.Sky -> R.drawable.tile_sky; Paper.Blue -> R.drawable.tile_blue
+        Paper.Indigo -> R.drawable.tile_indigo; Paper.Purple -> R.drawable.tile_purple; Paper.Lavender -> R.drawable.tile_lavender; Paper.Pink -> R.drawable.tile_pink
+        Paper.Rose -> R.drawable.tile_rose; Paper.Sand -> R.drawable.tile_sand; Paper.Slate -> R.drawable.tile_slate; Paper.Gray -> R.drawable.tile_gray
+        else -> R.drawable.tile_neutral
+    }
 
     // Measuring
 

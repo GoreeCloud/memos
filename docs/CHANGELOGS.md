@@ -1,10 +1,10 @@
 # Changelogs
 
-Internal revision rev.6 · External edition unassigned · Last edited 2027-01-02T08:35:15+00:00
+Internal revision rev.7 · External edition unassigned · Last edited 2027-01-02T09:00:30+00:00
 
 ## Colors, development
 
-- 2027-01-02 — Twenty colors and a color of your own in the web app. Six circles stay where they were: the color of the memo, the ones used last, and a plus for all others. A color can be dragged or written as HEX, RGB or HSL. Each one gets a calm shade for memos and a stronger one for labels, in light and dark, so that words stay readable. Memos that were Iris are shown as Lavender, and Moss as Green. Google Keep colors are imported as the color of the same name where there is one. The Android app follows.
+- 2027-01-02 — Twenty colors and a color of your own in the web app and the Android app. Six circles stay where they were: the color of the memo, the ones used last, and a plus for all others. A color can be dragged or written as HEX, RGB or HSL. Each one gets a calm shade for memos and a stronger one for labels, in light and dark, so that words stay readable. Memos that were Iris are shown as Lavender, and Moss as Green. Google Keep colors are imported as the color of the same name where there is one. Both apps make the same shades, which shared examples check. On the home screen, a color of your own needs Android 12. Older versions show the nearest of the twenty there. The [approved drawings](design/approved/colors/README.md) are kept with the others.
 
 ## Sync rules, development
 

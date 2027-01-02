@@ -5,7 +5,7 @@ A native app in Kotlin and Jetpack Compose. **In development.** Not released.
 | Works | Follows |
 | --- | --- |
 | Dashboard with what is still to do | The same memos on all devices |
-| Board, pins, colors, labels in color, archive, trash, undo, several memos at once | |
+| Board, pins, twenty colors and one of your own, labels in color, archive, trash, undo, several memos at once | |
 | Editor with live formatting, checklists, links by name, find, earlier versions, drafts | |
 | Search, light and dark, backup and restore, also encrypted | |
 | Three widgets: quick capture, checklist and board | |
