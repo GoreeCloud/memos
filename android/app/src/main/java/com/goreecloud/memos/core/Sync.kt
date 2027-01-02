@@ -41,6 +41,9 @@ private val keyKinds = setOf("memo", "clash", "draft")
 
 fun isSyncKey(key: String) = key == "labels" || key == "settings" || key.substringBefore(':') in keyKinds && ':' in key && isMemoId(key.substringAfter(':'))
 
+/** Whether a change goes into this list, stays out of it, or ends it. */
+internal enum class Fit { Take, Skip, Stop }
+
 class SyncDevice(private val newId: () -> String = ::newId) {
     internal val syncing = java.util.concurrent.atomic.AtomicBoolean()
     var epoch: String? = null
@@ -64,7 +67,9 @@ class SyncDevice(private val newId: () -> String = ::newId) {
     }
 
     /** What is waiting, at most one list. Each change names the version that it was based on. */
-    fun outgoing(most: Int = SYNC_LIST, include: (Change) -> Boolean = { true }): List<Change> {
+    fun outgoing(most: Int = SYNC_LIST): List<Change> = outgoing(most) { Fit.Take }
+
+    internal fun outgoing(most: Int, fits: (Change) -> Fit): List<Change> {
         require(most >= 0)
         val batch = mutableListOf<Change>()
         for ((key, entry) in all) {
@@ -74,7 +79,7 @@ class SyncDevice(private val newId: () -> String = ::newId) {
             val again = entry.sent.lastOrNull()?.takeIf { it.value == entry.here }
             val content = again ?: Content(entry.here, (listOf(newId()) + entry.server?.content?.trail.orEmpty()).take(TRAIL))
             val change = Change(key, entry.server?.position?.takeIf { it > 0 }, content)
-            if (!include(change)) break
+            when (fits(change)) { Fit.Take -> Unit; Fit.Skip -> continue; Fit.Stop -> break }
             if (again == null) all[key] = entry.copy(sent = entry.sent + content)
             batch.add(change)
         }

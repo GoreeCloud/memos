@@ -1,6 +1,6 @@
 # The same memos on every device
 
-Internal revision rev.3 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
 
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
@@ -73,7 +73,7 @@ An accepted write updates that item’s base. Only reads advance the page cursor
 
 Use a separate store for each account. Keep settings with Open Sync. The adapter must bind each round to one authenticated session, cancel it on sign-out, pass its abort signal to the round and transport, and discard late replies. Enforce HTTPS, origin checks for browser writes and per-person authorization on every call. Reject ambiguous credentials. Do not log bodies, tokens or memo keys.
 
-Bound decoded response bytes before parsing. Reject duplicate JSON fields. Limit requests to 1 MiB, responses to 4 MiB and each content record to 900,000 UTF-8 bytes. A page can end early to stay in bounds. On 429, wait for Retry-After. Keep oversized work locally for correction. Store a page and its cursor atomically, and persist sent trails before transmission.
+Bound decoded response bytes before parsing. Reject duplicate JSON fields. Limit requests to 1 MiB, responses to 4 MiB and each content record to 900,000 UTF-8 bytes. A page can end early to stay in bounds. On 429, wait for Retry-After. A record over the limit stays on the device and is reported as refused. The client sends everything else first, so one long memo never holds up the others. What still waits after that is what the person has to shorten. Store a page and its cursor atomically, and persist sent trails before transmission.
 
 These are requirements for the service and storage adapters. Tests cover the protocol in memory. Live authentication, persistence, rate enforcement and recovery still need integration tests.
 

@@ -97,7 +97,7 @@ fn change(db: sqlite.Database, owner: Text, key: Text, item: json.Json) -> json.
     let deleted = value == json.Json.Null
     if not deleted { try validate(key, value) }
     let data = json.write(content, 0)
-    if data.len > 900000 { fail "large" }
+    if sent_size(data) > 900000 { fail "large" }
     let old = try db.first("select position,deleted from items where owner={owner} and key={key}")
     match old {
         None => { if expected != 0 { return no(key, "changed") } }
@@ -146,6 +146,31 @@ pub fn handle(db: sqlite.Database, owner: Text, path: Text, raw: Text) -> Text! 
         fail "invalid"
     })
     return json.write(reply, 0)
+}
+
+// The size that the client counted, in UTF-8 and without spaces between the parts.
+// Here, everything outside ASCII is written as \u and four digits.
+fn sent_size(data: Text) -> Int {
+    var n = 0
+    var at = 0
+    var quoted = false
+    while at < data.len {
+        let b = data.byte(at)
+        if b == 34 { quoted = not quoted }
+        if b != 92 { n += if b == 32 and not quoted { 0 } else { 1 }; at += 1; continue }
+        if data.byte(at + 1) != 117 { n += 2; at += 2; continue }
+        let high = data.slice(at + 2, at + 4)
+        let low = data.byte(at + 4)
+        n += if high == "00" {
+            // Control characters stay escaped everywhere.
+            if low < 50 { 6 } else { if low < 56 { 1 } else { 2 } }
+        } else {
+            // Up to 7ff, and each half of a pair that stands for four bytes.
+            if high < "08" or (high >= "d8" and high < "e0") { 2 } else { 3 }
+        }
+        at += 6
+    }
+    return n
 }
 
 // Count UTF-16 units to match the limits in the web and Android models.

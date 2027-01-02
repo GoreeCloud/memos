@@ -234,3 +234,23 @@ test('two first-time imports with one identifier and different words keep both v
  const saved=Object.entries(shown(a)).find(([k])=>k.startsWith('clash:'))?.[1];
  assert.equal(saved.words.title,'Forest');assert.equal(saved.words.status,'archived');
 });
+
+test('a long memo in any script is stored when it fits the limit of the client, and never holds up the others',async t=>{
+ const {as,alpha}=store(t),remote=as('alpha');
+ // Three, two and four bytes for each character, and characters that JSON has to escape.
+ for(const [name,sign,times] of [['cjk','界',1],['latin','é',1],['emoji','🏕',.5],['quotes','"',1],['control','\u0001',1]] as const){
+  const a=newDevice(),b=newDevice(),fill=(n:number)=>sign.repeat(n*times);
+  write(a,'memo:'+name,memo({body:fill(name==='control'?90_000:100_000),items:Array.from({length:name==='control'?20:180},(_,i)=>({id:'i'+i,text:fill(1000),done:false}))}));
+  write(a,'memo:after-'+name,memo());
+  await drain(a,remote);await drain(b,remote);
+  assert.deepEqual(shown(b)['memo:'+name],shown(a)['memo:'+name],name);assert.ok(shown(b)['memo:after-'+name],name);
+ }
+ const {epoch}=await alpha(state);
+ // One byte over the limit, as the client counts it.
+ const room=900_000-Buffer.byteLength(JSON.stringify({value:{text:''},trail:['first']}));
+ for(const [over,sign] of [[0,'界'],[1,'界'],[0,'é'],[1,'é'],[0,'x'],[1,'x']] as const){
+  const size=Buffer.byteLength(sign),text=sign.repeat(Math.floor(room/size))+'x'.repeat(room%size+over);
+  const answer=await alpha(send,{epoch,changes:[change('draft:edge'+over+Buffer.from(sign).toString('hex'),{text})]});
+  if(over)assert.equal(answer,413,sign);else assert.equal(answer.results[0].ok,true,sign);
+ }
+});

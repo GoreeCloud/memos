@@ -22,7 +22,8 @@ private fun validContent(key: String, content: JsonElement) =
 /**
  * One round on the device store's serial worker. The adapter must bind one account, bound input
  * before decoding and throw on sign-out, transport failure or non-success status.
- * Only a complete validated page may advance the cursor. Repeat after More, pause on Refused.
+ * Only a complete validated page may advance the cursor. Repeat after More, pause on Refused:
+ * what still waits then cannot be sent as it is.
  */
 fun SyncDevice.syncRound(exchange: (String, JsonObject) -> JsonElement): SyncResult {
     check(syncing.compareAndSet(false, true)) { "Sync already running" }
@@ -60,20 +61,23 @@ fun SyncDevice.syncRound(exchange: (String, JsonObject) -> JsonElement): SyncRes
             put("changes", JsonArray(batch))
         }
         var size = request().bytes()
-        val changes = outgoing { change ->
+        var stuck = false
+        val changes = outgoing(SYNC_LIST) { change ->
             val content = change.content.json()
+            // It stays on this phone and does not hold up the others.
+            if (!validContent(change.key, content)) { stuck = true; return@outgoing Fit.Skip }
             val item = buildJsonObject {
                 put("key", change.key)
                 put("expect", JsonPrimitive(change.expect))
                 put("content", content)
             }
-            size += item.bytes() + (if (batch.isEmpty()) 0 else 1)
-            val fits = size <= 1_048_576 && validContent(change.key, content)
-            require(fits || batch.isNotEmpty()) { "Invalid or oversized change" }
-            if (fits) batch.add(item)
-            fits
+            val next = size + item.bytes() + (if (batch.isEmpty()) 0 else 1)
+            if (next > 1_048_576) return@outgoing Fit.Stop
+            size = next
+            batch.add(item)
+            Fit.Take
         }
-        if (changes.isEmpty()) return SyncResult.CaughtUp
+        if (changes.isEmpty()) return if (stuck) SyncResult.Refused else SyncResult.CaughtUp
         val reply = exchange("/v1/sync/write", request()).fields("epoch", "results")
         val results = reply.getValue("results").jsonArray
         require(reply["epoch"] == state["epoch"] && results.size == changes.size)

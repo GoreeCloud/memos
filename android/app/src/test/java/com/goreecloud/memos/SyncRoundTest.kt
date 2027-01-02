@@ -47,13 +47,36 @@ class SyncRoundTest {
 
     @Test fun concurrentRunAndSettingsAreBlocked() {
         phone.write("settings", JsonObject(emptyMap()))
-        assertThrows(IllegalArgumentException::class.java) {
-            phone.syncRound { path, _ ->
-                assertThrows(IllegalStateException::class.java) { phone.syncRound { _, _ -> error("nested") } }
-                if (path.endsWith("state")) state else empty
+        assertEquals(SyncResult.Refused, phone.syncRound { path, _ ->
+            assertThrows(IllegalStateException::class.java) { phone.syncRound { _, _ -> error("nested") } }
+            assertFalse("settings were offered", path.endsWith("write"))
+            if (path.endsWith("state")) state else empty
+        })
+        assertTrue(phone.entries.getValue("settings").sent.isEmpty())
+        assertTrue(phone.entries.getValue("settings").waiting)
+    }
+
+    @Test fun aMemoTooLargeToSendDoesNotHoldUpTheOthers() {
+        val line = "界".repeat(1_000)
+        val large = create(Draft("Large", body = "界".repeat(100_000), items = List(300) { Item("i$it", line, false) }), "large", note.updatedAt)
+        phone.write("memo:large", large.words.json())
+        phone.write("memo:a", note.words.json())
+        val offered = mutableListOf<String?>()
+        fun round() = phone.syncRound { path, body ->
+            when (path) {
+                "/v1/sync/state" -> state
+                "/v1/sync/read" -> empty
+                else -> {
+                    body.getValue("changes").jsonArray.mapTo(offered) { it.jsonObject.getValue("key").jsonPrimitive.content }
+                    Json.parseToJsonElement("""{"epoch":"a","results":[{"key":"memo:a","ok":true,"position":1}]}""")
+                }
             }
         }
-        assertTrue(phone.entries.getValue("settings").sent.isEmpty())
+        assertEquals(SyncResult.More, round())
+        assertEquals(SyncResult.Refused, round())
+        assertEquals(listOf("memo:a"), offered)
+        assertEquals(setOf("memo:large"), phone.entries.filterValues { it.waiting }.keys)
+        assertEquals(large.words.json(), phone.entries.getValue("memo:large").here)
     }
 
     @Test fun onlyTheChangesThatFitAreMarkedSent() {

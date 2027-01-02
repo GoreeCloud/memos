@@ -1,8 +1,10 @@
 # Changelogs
 
-Internal revision rev.3 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
 
 ## Sync rules, development
+
+- 2027-01-02 — Fixed in that client before it was merged: a memo too long to send stopped every other memo behind it. Now it stays on the device, is reported, and the rest goes on. The storage core counted long memos in other scripts as larger than the client did, and refused the whole batch. Both now count the same.
 
 - 2026-12-30 — Added a Codi storage core and SQLite integration tests for merging two offline collections, isolating owners, handling races and recovering after a restore. No live service.
 

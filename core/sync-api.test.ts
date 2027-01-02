@@ -127,8 +127,8 @@ test('UTF-8 limits split batches without marking unsent changes as sent',async()
  assert.equal(s.last,1);assert.deepEqual(a.entries.get('draft:b')?.sent,[]);
  await drain(a,s);assert.equal(s.last,2);
  write(a,'draft:c',{text:'界'.repeat(300000)});
- await assert.rejects(syncRound(a,tools,transport(s)),/too large/);
- assert.equal(s.last,2);assert.deepEqual(a.entries.get('draft:c')?.sent,[]);
+ assert.equal(await syncRound(a,tools,transport(s)),'refused');
+ assert.equal(s.last,2);assert.ok(a.entries.get('draft:c')?.waiting);assert.deepEqual(a.entries.get('draft:c')?.sent,[]);
 });
 
 test('a refusal pauses further attempts without dropping the local memo',async()=>{
@@ -166,9 +166,22 @@ test('an intervening writer forces a new read before retry',async()=>{
 test('an invalid local memo or setting never reaches the transport',async()=>{
  for(const k of [key,'settings','bad']){
   const a=newDevice(),s=new Server();write(a,k,{unexpected:true});
-  await assert.rejects(syncRound(a,tools,transport(s)),/Invalid sync change/);
-  assert.equal(s.last,0);assert.deepEqual(a.entries.get(k)?.sent,[]);
+  assert.equal(await syncRound(a,tools,transport(s)),'refused');
+  assert.equal(s.last,0);assert.deepEqual(a.entries.get(k)?.sent,[]);assert.ok(a.entries.get(k)?.waiting);
  }
+});
+
+test('a memo that is too large to send does not hold up the others, and goes once it is shorter',async()=>{
+ const a=newDevice(),b=newDevice(),s=new Server(),line='界'.repeat(1000);
+ const large=memo({body:'界'.repeat(100_000),items:Array.from({length:300},(_,i)=>({id:'i'+i,text:line,done:false}))});
+ write(a,'memo:large',large);for(let i=0;i<250;i++)write(a,'memo:'+i,memo());
+ const said:string[]=[];for(let i=0;i<4;i++)said.push(await syncRound(a,tools,transport(s)));
+ assert.deepEqual(said,['more','more','refused','refused']);
+ assert.equal(s.rows.size,250);assert.ok(!s.rows.has('memo:large'));
+ assert.deepEqual([...a.entries].filter(([,entry])=>entry.waiting).map(([k])=>k),['memo:large']);
+ assert.deepEqual(shown(a)['memo:large'],large);
+ write(a,'memo:large',memo({title:'Shorter'}));await drain(a,s);await drain(b,s);
+ assert.deepEqual(shown(b),shown(a));assert.equal(Object.keys(shown(b)).length,251);
 });
 
 test('an accepted write cannot skip another key written just before it',async()=>{

@@ -54,7 +54,7 @@ function results(value:unknown,epoch:string,list:Change[],last:number):Result[]{
 }
 
 /** Read one page and, only when caught up, send one bounded batch. Repeat on 'more'.
- * Use a fresh round after a disconnect or epoch conflict. Pause on a refusal. */
+ * Use a fresh round after a disconnect or epoch conflict. Pause on a refusal: what still waits then cannot be sent as it is. */
 export async function syncRound(device:Device,tools:Tools,exchange:Exchange,signal?:AbortSignal):Promise<'more'|'caught-up'|'refused'>{
  if(running.has(device))throw Error('Sync already running');
  running.add(device);
@@ -74,20 +74,15 @@ export async function syncRound(device:Device,tools:Tools,exchange:Exchange,sign
   incoming(device,rows,tools);
   if(more)return 'more';
 
-  let size=bytes({epoch,changes:[]});
+  let size=bytes({epoch,changes:[]}),stuck=false;
   const changes=outgoing(device,tools,LIST,(change,index)=>{
+   // It stays on this device and does not hold up the others.
+   if(bytes(change.content)>900_000||!isKey(change.key)||!valid(change.key,change.content)){stuck=true;return 'skip';}
    const next=size+bytes(change)+(index?1:0);
-   if(bytes(change.content)>900_000||next>1_048_576){
-    if(!index)throw Error('Sync change too large');
-    return false;
-   }
-   if(!isKey(change.key)||!valid(change.key,change.content)){
-    if(!index)throw Error('Invalid sync change');
-    return false;
-   }
-   size=next;return true;
+   if(next>1_048_576)return 'stop';
+   size=next;return 'take';
   });
-  if(!changes.length)return 'caught-up';
+  if(!changes.length)return stuck?'refused':'caught-up';
   const response=await exchange({path:'/v1/sync/write',body:{epoch,changes:structuredClone(changes)}});
   signal?.throwIfAborted();
   const answers=results(response,epoch,changes,device.last);
