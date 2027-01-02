@@ -253,6 +253,40 @@ test('the button for light and dark always shows the other one, and one tap is e
  await page.getByRole('button',{name:'Use the light theme'}).click();await shows('light','dark');await page.getByRole('button',{name:'Use the dark theme'}).click();await shows('dark','light');
  await page.reload();await shows('dark','light');await page.emulateMedia({colorScheme:'light'});await shows('dark','light');
 });
+const long=(n,extra)=>memo(n,{body:Array.from({length:20},(_,i)=>`Part ${i+1}. `+'Words that fill a line. '.repeat(6)).join('\n\n')+'\n\nThe very end.',...extra});
+test('a long memo stops with See more, opens in place, and no memo changes its column',async()=>{
+ const many=varied(24);many[2]=long(2,{color:'yellow'});many[4]=memo(4,{title:'Packing',items:Array.from({length:14},(_,i)=>({id:'i'+i,text:'Thing '+(i+1),done:false}))});many[5]=memo(5,{title:'Nearly',items:Array.from({length:10},(_,i)=>({id:'i'+i,text:'Near '+(i+1),done:false}))});
+ for(const width of [1280,390]){
+  await page.setViewportSize({width,height:860});if(width===1280)await fill(many);else await fitted(width);await still();
+  const one=tile('Memo 2'),more=one.getByRole('button',{name:'See more: Memo 2'}),before=await columnsOf(),short=(await one.boundingBox()).height;
+  assert.equal(await more.textContent(),'See more');assert.equal(await one.getByText('The very end.').count(),0);assert.ok(short<560,`${width}px: a shortened memo is ${short}px high`);
+  await shoot('see-more-'+width);if(width===390)await accessible('see more');
+  await more.click();await one.getByText('The very end.').waitFor();await still();
+  const after=await columnsOf();for(const [id,left] of before)if(after.has(id))assert.equal(after.get(id),left,`${width}px: ${id} changed its column`);
+  assert.ok((await one.boundingBox()).height>short+200);await shoot('see-less-'+width);
+  await one.getByRole('button',{name:'See less: Memo 2'}).click();await more.waitFor();await still();assert.ok(Math.abs((await one.boundingBox()).height-short)<2);
+  assert.ok((await one.boundingBox()).y>=0,'the memo went out of sight');await page.evaluate(()=>scrollTo(0,0));
+ }
+ const list=tile('Packing');assert.equal(await list.getByRole('checkbox').count(),8);await list.getByRole('button',{name:'See 6 more: Packing'}).click();assert.equal(await list.getByRole('checkbox').count(),14);
+ assert.equal(await tile('Nearly').getByRole('checkbox').count(),10,'two items more need no button');assert.equal(await tile('Nearly').getByRole('button',{name:/^See/}).count(),0);
+ assert.equal(await tile('Memo 7').getByRole('button',{name:/^See/}).count(),0,'a short memo has the button');
+});
+test('undo and redo take back words, ticks, lists, labels and colors, one step at a time',async()=>{
+ await fill([memo(1,{title:'Packing',body:'Map',labels:['Travel']}),memo(2)]);await openMemo('Packing');
+ const body=page.getByRole('textbox',{name:'Memo'}),undo=page.getByRole('button',{name:'Undo',exact:true}),redo=page.getByRole('button',{name:'Redo',exact:true});
+ assert.ok(await undo.isDisabled()&&await redo.isDisabled());
+ await body.press('End');await page.keyboard.type(' and tent');await page.getByRole('button',{name:'Sky'}).click();await page.getByRole('button',{name:'Turn text into checklist'}).click();
+ const first=page.getByRole('textbox',{name:'Checklist item 1'});assert.equal(await first.inputValue(),'Map and tent');await page.getByRole('checkbox',{name:'Done: Map and tent'}).check();await page.getByRole('button',{name:'Remove label Travel'}).click();await shoot('undo');
+ await undo.click();await page.getByRole('button',{name:'Remove label Travel'}).waitFor();await undo.click();assert.equal(await page.getByRole('checkbox',{name:'Done: Map and tent'}).isChecked(),false);
+ await undo.click();assert.equal(await body.inputValue(),'Map and tent');assert.equal(await first.count(),0);await undo.click();await page.locator('.editor.paper-neutral').waitFor();
+ await body.click();await page.keyboard.press('Control+z');assert.equal(await body.inputValue(),'Map');assert.ok(await undo.isDisabled());
+ // Everything is as it was, so nothing unfinished may stay behind.
+ await page.waitForTimeout(1_500);assert.equal(await page.evaluate(()=>new Promise(done=>{const q=indexedDB.open('goreecloud-memos-development');q.onsuccess=()=>{const n=q.result.transaction('drafts').objectStore('drafts').count();n.onsuccess=()=>{done(n.result);q.result.close();};};})),0);
+ await page.keyboard.press('Control+y');assert.equal(await body.inputValue(),'Map and tent');for(let i=0;i<4;i++)await redo.click();assert.ok(await redo.isDisabled());
+ await page.getByRole('button',{name:'Done'}).click();await toast('Saved');const now=await stored('m-1');assert.deepEqual([now.body,now.color,now.labels,now.items.map(item=>[item.text,item.done])],['','sky',[],[['Map and tent',true]]]);
+ // The label field keeps its own undo.
+ await openMemo('Packing');const label=page.getByLabel('Add a label');await label.click();await page.keyboard.type('Ca');await page.keyboard.press('Control+z');assert.ok(await undo.isDisabled());
+});
 test('a board that has just left is not measured any more',async()=>{
  // Lets the screen change at the worst moment: right after a board left the page and before it could clean up.
  await context.addInitScript(()=>{

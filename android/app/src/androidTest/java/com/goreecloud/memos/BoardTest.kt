@@ -11,11 +11,13 @@ import androidx.compose.ui.test.assertIsOn
 import androidx.compose.ui.test.assertIsSelected
 import androidx.compose.ui.test.click
 import androidx.compose.ui.test.hasContentDescription
+import androidx.compose.ui.test.hasScrollToKeyAction
 import androidx.compose.ui.test.hasSetTextAction
 import androidx.compose.ui.test.hasText
 import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.junit4.v2.createAndroidComposeRule
 import androidx.compose.ui.test.longClick
+import androidx.compose.ui.test.onAllNodesWithContentDescription
 import androidx.compose.ui.test.onAllNodesWithText
 import androidx.compose.ui.test.onFirst
 import androidx.compose.ui.test.onLast
@@ -23,6 +25,7 @@ import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performScrollTo
+import androidx.compose.ui.test.performScrollToNode
 import androidx.compose.ui.test.performTextInput
 import androidx.compose.ui.test.performTextReplacement
 import androidx.compose.ui.test.performTouchInput
@@ -141,6 +144,34 @@ class BoardTest {
         assertEquals(listOf("#3e8fb0", "purple"), app.choices.choices.value.recent.map { it.id })
         gone("Your own color"); compose.onNodeWithContentDescription("#3E8FB0").assertIsSelected(); compose.onNodeWithContentDescription("Purple").assertIsDisplayed()
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("colors-circles-dark")
+    }
+
+    private fun left(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.left
+
+    @Test fun aLongMemoOpensInPlaceAndNoneChangesItsColumn() {
+        val speech = (1..9).joinToString("\n\n") { "Part $it. When we met, it was raining, and you had the only umbrella on the whole street." } + "\n\nThe very end."
+        app.store.add(Draft("Tools", items = List(14) { Item("$it", "Tool ${it + 1}", false) })); app.store.add(Draft("Speech for Ana", speech, color = Paper.Yellow), pinned = true); wait("Speech for Ana")
+        val seen = listOf("Speech for Ana", "Groceries", "Cabin weekend", "Call the dentist before Tuesday").filter { compose.onAllNodesWithText(it).fetchSemanticsNodes().isNotEmpty() }
+        val before = seen.associateWith(::left); val high = compose.onNodeWithContentDescription("See more: Speech for Ana").fetchSemanticsNode().boundsInRoot.top
+        picture("see-more"); tap("See more: Speech for Ana"); wait("The very end."); picture("see-less")
+        for (title in seen) if (compose.onAllNodesWithText(title).fetchSemanticsNodes().isNotEmpty()) assertEquals(title, before[title], left(title))
+        compose.onNodeWithContentDescription("See less: Speech for Ana").performScrollTo().performClick(); gone("The very end.")
+        until { compose.onAllNodesWithContentDescription("See more: Speech for Ana").fetchSemanticsNodes().singleOrNull()?.boundsInRoot?.top == high }
+        for (title in seen) assertEquals(title, before[title], left(title))
+        compose.onAllNodesWithContentDescription("See more: Groceries").assertCountEquals(0)
+        compose.onNode(hasScrollToKeyAction()).performScrollToNode(hasText("Tools")); tap("See 6 more: Tools")
+        compose.onNode(hasScrollToKeyAction()).performScrollToNode(hasContentDescription("See less: Tools")); wait("Tool 14")
+    }
+
+    @Test fun undoAndRedoTakeBackWordsTicksListsAndColors() {
+        open("Tomatoes"); wait("Saved"); val undo = compose.onNodeWithContentDescription("Undo"); val redo = compose.onNodeWithContentDescription("Redo"); undo.assertIsNotEnabled(); redo.assertIsNotEnabled()
+        val body = compose.onNode(hasSetTextAction() and hasContentDescription("Write something")); val start = stored("tomatoes").body
+        fun words() = body.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
+        body.performTextReplacement("Seeds\nSoil"); undo.assertIsEnabled(); tap("Turn the text into a list"); wait("Add item"); tap("Color"); tap("Coral"); closeSheet(); picture("undo")
+        undo.performClick(); undo.performClick(); until { compose.onAllNodesWithText("Add item").fetchSemanticsNodes().isEmpty() }; assertEquals("Seeds\nSoil", words())
+        undo.performClick(); assertEquals(start, words()); undo.assertIsNotEnabled()
+        repeat(3) { redo.performClick() }; wait("Add item"); redo.assertIsNotEnabled(); compose.onNodeWithText("Done").performClick()
+        until { stored("tomatoes").let { it.color == Paper.Coral && it.items.map { item -> item.text } == listOf("Seeds", "Soil") } }
     }
 
     @Test fun anOldColorIsShownAsTheNearestOfToday() {

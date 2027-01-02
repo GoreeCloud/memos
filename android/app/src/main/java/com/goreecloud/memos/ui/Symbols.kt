@@ -48,6 +48,8 @@ object Symbols {
     val Heading by symbol("M6 4.5v15M18 4.5v15M6 12h12")
     val Bullets by symbol("M9.5 6.5H20M9.5 12H20M9.5 17.5H20M4.5 6.5h.01M4.5 12h.01M4.5 17.5h.01")
     val Link by symbol("M10 14a4 4 0 0 0 6 .4l2.8-2.8a4 4 0 0 0-5.7-5.7L11.7 7.3M14 10a4 4 0 0 0-6-.4l-2.8 2.8a4 4 0 0 0 5.7 5.7l1.4-1.4")
+    val Undo by symbol("M8.5 5 4.5 9l4 4M4.5 9h9.3a5.2 5.2 0 0 1 0 10.4H9")
+    val Redo by symbol("m15.5 5 4 4-4 4M19.5 9h-9.3a5.2 5.2 0 0 0 0 10.4H15")
     val Palette by symbol("M12 3.2a8.8 8.8 0 1 0 0 17.6c1.4 0 2-.9 1.7-2-.4-1.4.4-2.5 1.9-2.5h2.2c1.7 0 3-1.3 3-3.1C20.8 7.5 16.8 3.2 12 3.2z", "M7.6 12.2h.01M9.7 8h.01M14.4 8h.01")
     val Tag by symbol("M3.5 4.5v6.6l9 9 7.3-7.3-9-9H4.2a.7.7 0 0 0-.7.7z", "M7.7 8h.01")
     val TagOff by symbol("M3.5 4.5v6.6l9 9 7.3-7.3-9-9H4.2a.7.7 0 0 0-.7.7z", "m9.5 9.5 5 5M14.5 9.5l-5 5")

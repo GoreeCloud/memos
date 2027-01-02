@@ -53,11 +53,14 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableLongStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.runtime.snapshotFlow
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -85,6 +88,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
 import com.goreecloud.memos.MemosModel
+import com.goreecloud.memos.core.Slot
+import com.goreecloud.memos.core.keepColumns
 import com.goreecloud.memos.count
 import com.goreecloud.memos.core.Feature
 import com.goreecloud.memos.core.KeptDraft
@@ -99,6 +104,7 @@ import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Columns
 import com.goreecloud.memos.data.Look
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
 
 enum class Place(val label: String, val symbol: ImageVector) {
     Dashboard("Dashboard", Symbols.Dashboard), Memos("Memos", Symbols.Memo), Analytics("Analytics", Symbols.Chart), Settings("Settings", Symbols.Settings), Archive("Archive", Symbols.Archive), Trash("Trash", Symbols.Trash);
@@ -112,7 +118,15 @@ enum class Place(val label: String, val symbol: ImageVector) {
 private const val PINNED = "Pinned"
 
 /** For a picture of a memo that nobody can tap. */
-private fun still(board: Board) = TileActions({}, {}, {}, {}, { _, _ -> }, {}, { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, {})
+private fun still(board: Board) = TileActions({}, {}, {}, {}, { _, _ -> }, {}, { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, {}, {})
+
+/** Where each memo stands while one of them is open. Without it, all memos below would look for new columns. */
+private class Standing {
+    val lanes = HashMap<String, Int>()
+    val heights = HashMap<String, Int>()
+    var held by mutableStateOf(false)
+    var changed by mutableIntStateOf(0)
+}
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -129,6 +143,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
     var menu by remember { mutableStateOf<String?>(null) }
     var labeling by rememberSaveable(place) { mutableStateOf(false) }
     var purging by rememberSaveable(place) { mutableStateOf(false) }
+    var unfolded by rememberSaveable(place) { mutableStateOf<List<String>>(emptyList()) }
     var typedAt by remember { mutableLongStateOf(0L) }
     var counted by rememberSaveable(place) { mutableStateOf(false) }
     val typing = WindowInsets.isImeVisible
@@ -170,14 +185,35 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                 LaunchedEffect(shown, query) { if (typedAt > 0 && query.isNotBlank()) { withFrameNanos { }; model.counting.timed(Speed.Searching, (System.nanoTime() - typedAt) / 1e6) }; typedAt = 0 }
                 // Typing and correcting is one search.
                 LaunchedEffect(query.isBlank()) { if (query.isNotBlank() && !counted) { delay(1_000); counted = true; model.counting.counted(Feature.Searches) } }
-                val actions = remember(board, selection) {
+                val standing = remember(place) { Standing() }
+                val scope = rememberCoroutineScope()
+                val ids = remember(shown) { shown.map { it.id } }
+                LaunchedEffect(grid, ids, columns) {
+                    standing.lanes.clear(); standing.heights.clear(); standing.held = false
+                    snapshotFlow { grid.layoutInfo.visibleItemsInfo }.collect { seen ->
+                        for (item in seen) {
+                            val id = (item.key as? String)?.takeIf { item.contentType == "memo" } ?: continue
+                            if (!standing.held || id !in standing.lanes) standing.lanes[id] = item.lane
+                            if (standing.heights.put(id, item.size.height) != item.size.height && standing.held) standing.changed++
+                        }
+                    }
+                }
+                fun unfold(memo: Memo) {
+                    standing.held = true
+                    val closing = memo.id in unfolded
+                    unfolded = if (closing) unfolded - memo.id else unfolded + memo.id
+                    // A long memo that gets short again must not leave somebody further down the board.
+                    val item = grid.layoutInfo.visibleItemsInfo.firstOrNull { it.key == memo.id }
+                    if (closing && item != null && item.offset.y < 0) scope.launch { grid.scrollToItem(item.index) }
+                }
+                val actions = remember(board, selection, unfolded) {
                     TileActions(
                         open = { memo -> if (selection == null) model.edit(memo, query.trim()) else choose(memo) },
                         // Holding a memo selects it right away.
                         hold = { memo -> focus.clearFocus(); choose(memo) },
                         menu = { memo -> if (selection == null) { focus.clearFocus(); menu = memo.id } },
                         pin = { memo -> if (!memo.pinned) model.guide.done(Tip.Pin); model.pin(memo) }, tick = model::tick, restore = { model.move(listOf(it), Status.Active) },
-                        titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } },
+                        titleOf = { id -> board.byId[id]?.takeIf { it.status != Status.Trashed }?.name }, openById = { id -> board.byId[id]?.let { model.edit(it) } }, unfold = ::unfold,
                     )
                 }
                 // The tip about pins shows on the first memo that has room for it.
@@ -188,9 +224,17 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                     val shownHere = memo.id == example
                     MemoTile(
                         memo, query.trim(), choices, selection != null, selection?.contains(memo.id) == true, actions,
-                        (if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier).then(if (shownHere) Modifier.spot(spots, "example") else Modifier), if (shownHere) Modifier.spot(spots, Tip.Pin.name) else Modifier,
+                        (if (landing?.landing?.memo?.id == memo.id) modifier.lands(landing) else modifier).then(if (shownHere) Modifier.spot(spots, "example") else Modifier), if (shownHere) Modifier.spot(spots, Tip.Pin.name) else Modifier, memo.id in unfolded,
                     )
                 }
+
+                val gap = with(LocalDensity.current) { 10.dp.roundToPx() }
+                val pinned = if (place == Place.Memos) shown.takeWhile { it.pinned } else emptyList()
+                val rest = shown.subList(pinned.size, shown.size)
+                val order = @Composable { memos: List<Memo> -> remember(memos, standing.held, standing.changed, columns) { memos.map { it.id }.let { if (standing.held) keepColumns(it, standing.lanes, standing.heights, columns, gap) else it.map { id -> Slot(id) } } } }
+                val pinnedOrder = order(pinned)
+                val restOrder = order(rest)
+                val byId = remember(shown) { shown.associateBy { it.id } }
 
                 LazyVerticalStaggeredGrid(
                     StaggeredGridCells.Fixed(columns), Modifier.fillMaxSize().then(if (landing != null) Modifier.onGloballyPositioned { landing.window = it.boundsInRoot() } else Modifier), grid,
@@ -229,8 +273,10 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                         return@LazyVerticalStaggeredGrid
                     }
                     if (place == Place.Memos && !searching && label == null) items(board.drafts, key = { "draft-" + it.id }, span = { StaggeredGridItemSpan.FullLine }) { Unfinished(it, model) }
-                    val pinned = if (place == Place.Memos) shown.takeWhile { it.pinned } else emptyList()
-                    val rest = shown.subList(pinned.size, shown.size)
+                    fun memos(name: String, order: List<Slot>) = items(order, key = { it.id ?: "space-$name-${it.lane}" }, contentType = { if (it.id == null) "space" else "memo" }) { slot ->
+                        val memo = byId[slot.id]
+                        if (memo == null) Spacer(Modifier.height(with(LocalDensity.current) { slot.space.toDp() })) else tile(memo, Modifier.animateItem())
+                    }
                     if (searching && shown.isNotEmpty()) full("found") { Section(if (query.isBlank()) "Memos" else if (shown.size == 1) "1 memo found" else "${shown.size} memos found") }
                     else if (pinned.isNotEmpty()) full("pinned") {
                         Row(
@@ -242,9 +288,9 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
                             Symbol(if (choices.pinsFolded) Symbols.ChevronRight else Symbols.ChevronDown, 16, colors.soft)
                         }
                     }
-                    if (searching || !choices.pinsFolded) items(pinned, key = { it.id }, contentType = { "memo" }) { tile(it, Modifier.animateItem()) }
+                    if (searching || !choices.pinsFolded) memos("pinned", pinnedOrder)
                     if (pinned.isNotEmpty() && rest.isNotEmpty() && !searching) full("rest") { Section("Everything else") }
-                    items(rest, key = { it.id }, contentType = { "memo" }) { tile(it, Modifier.animateItem()) }
+                    memos("rest", restOrder)
                     if (shown.isEmpty()) full("empty") {
                         when {
                             query.isNotBlank() -> Empty("Nothing matches", "Try fewer letters. The search looks in titles, text, lists and labels${if (place == Place.Memos) ", not in the archive or the trash" else ""}.")
@@ -257,7 +303,7 @@ fun BoardScreen(model: MemosModel, board: Board, choices: Choices, dark: Boolean
             }
         }
         // Below the bar, because that is where the memo ends.
-        if (landing != null) Flight(landing, model::landed) { MemoTile(board.byId[landing.landing.memo.id] ?: landing.landing.memo, "", choices, false, false, still(board), Modifier) }
+        if (landing != null) Flight(landing, model::landed) { MemoTile(board.byId[landing.landing.memo.id] ?: landing.landing.memo, "", choices, false, false, still(board), Modifier, unfolded = landing.landing.memo.id in unfolded) }
         // The bar leaves while somebody types, so it never covers a memo.
         // Behind the three buttons of some phones, memos step back. With gestures there are none, and this has no height.
         Box(Modifier.align(Alignment.BottomCenter).fillMaxWidth().windowInsetsBottomHeight(WindowInsets.tappableElement).background(colors.canvas.copy(alpha = .88f)))
