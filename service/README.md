@@ -1,6 +1,6 @@
 # Memos sync storage
 
-Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T00:16:44+00:00
+Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T03:01:51+00:00
 
 The [Codi core](sync.codi) handles the three [draft protocol operations](../docs/SYNC.md#one-round-of-sync) in a transaction. The caller supplies the authenticated subject separately. The [test adapter](fixture.codi) accepts two synthetic names instead of authenticating anyone. It has no listener. Never expose it or give it real data.
 
@@ -19,6 +19,8 @@ TMPDIR=/dev/shm MEMOS_FIXTURE="$PWD/../node_modules/.cache/memos-fixture" node -
 For the Kotlin integration check, rebuild the fixture above from this same revision. From the repository root, run `TMPDIR=/dev/shm gradle -p android :app:checkLocalSync` with the Android SDK and the project's Gradle version. It runs the debug unit tests and starts a synthetic collection in a new temporary directory. It checks two offline libraries, recovery after losing an acknowledgement, a new reader and conflicting words.
 
 Each request starts a fresh process in a temporary test directory. A call receives its synthetic subject and route as arguments and its JSON body on standard input. A state read uses an empty object. The result is JSON or a numeric failure status. The test runner removes its temporary directory on completion.
+
+GitHub runs the same checks on every pull request and on `main`, in the job `service`, with the Codi version named above. Change both places together.
 
 ## Data guarantees under test
 

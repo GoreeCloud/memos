@@ -52,3 +52,29 @@ jobs:
       - run: npm run e2e
         env:
           MEMOS_BROWSER: ${{ matrix.browser }}
+  # The storage core runs against the real compiler, pinned to the version in service/README.md.
+  service:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: GoreeCloud/codi
+          ref: eb1b6fed647d3bf516e88cdc8a5241828b5206eb
+          path: codi
+          persist-credentials: false
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38
+        with:
+          node-version: '24.19.0'
+      - run: cargo build --release --locked --manifest-path codi/Cargo.toml
+      - name: Check, build and test
+        working-directory: service
+        run: |
+          export PATH="$GITHUB_WORKSPACE/codi/target/release:$PATH"
+          codi check fixture.codi
+          codi format --check sync.codi fixture.codi
+          codi build fixture.codi -o "$RUNNER_TEMP/memos-fixture"
+          TMPDIR=/dev/shm MEMOS_FIXTURE="$RUNNER_TEMP/memos-fixture" node --test sync.test.ts
