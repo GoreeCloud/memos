@@ -7,11 +7,31 @@ import java.util.UUID
 
 // These rules match core/model.ts of the web app. Both apps read each other's backup files.
 
-enum class Paper(val id: String, val label: String) {
-    Neutral("neutral", "Plain"), Iris("iris", "Iris"), Moss("moss", "Moss"),
-    Sand("sand", "Sand"), Sky("sky", "Sky"), Rose("rose", "Rose");
+/** A color. A newer app can have some that this one does not know: the memo keeps its color, and this app shows it plain. */
+class Paper private constructor(val id: String, val label: String) {
+    /** The color that this app paints. */
+    val shown get() = if (this in entries) this else Neutral
+    val ordinal get() = entries.indexOf(shown)
 
-    companion object { fun of(id: String?) = entries.firstOrNull { it.id == id } }
+    override fun equals(other: Any?) = other is Paper && other.id == id
+    override fun hashCode() = id.hashCode()
+    override fun toString() = id
+
+    companion object {
+        val Neutral = Paper("neutral", "Plain")
+        val Iris = Paper("iris", "Iris")
+        val Moss = Paper("moss", "Moss")
+        val Sand = Paper("sand", "Sand")
+        val Sky = Paper("sky", "Sky")
+        val Rose = Paper("rose", "Rose")
+
+        /** The colors to choose from, in this order. */
+        val entries = listOf(Neutral, Iris, Moss, Sand, Sky, Rose)
+        private val valid = Regex("[a-z][a-z0-9-]{0,19}|#[0-9a-f]{6}")
+
+        /** Null when this cannot be a color at all. */
+        fun of(id: String?) = entries.firstOrNull { it.id == id } ?: id?.takeIf(valid::matches)?.let { Paper(it, "Another color") }
+    }
 }
 
 enum class Status(val id: String) {

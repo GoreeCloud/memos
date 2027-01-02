@@ -4,8 +4,8 @@
     "title": "Memos sync",
     "version": "1.0.0-draft",
     "description": "Proposed protocol. Authenticate every request and scope reads and writes to the current subject. Require HTTPS. No user selector, public registration, memo keys in URLs or body logging. Enforce 1 MiB requests and 4 MiB responses before parsing. Reject unknown fields, duplicate keys and invalid values. Never cache responses.",
-    "x-internal-revision": 1,
-    "x-last-edited": "2026-12-30T16:40:23+00:00"
+    "x-internal-revision": 2,
+    "x-last-edited": "2027-01-02T01:26:22+00:00"
   },
   "security": [
     {
@@ -256,7 +256,7 @@
             "maxItems": 24
           }
         },
-        "description": "At most 900000 UTF-8 bytes. Validate value by key against the sync rules. A deletion carries null and the change trail only."
+        "description": "At most 900000 UTF-8 bytes. Validate value by key against the sync rules. Accept every well-formed color, also an unknown one. A deletion carries null and the change trail only."
       },
       "State": {
         "type": "object",

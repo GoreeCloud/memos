@@ -216,6 +216,19 @@ fn has_words(t: Text) -> Bool {
     for c in t.chars() { if not SPACE.contains(c) { return true } }
     return false
 }
+// The name of a color or #rrggbb. Which names exist is up to the apps, so a newer one never has to wait for the service.
+fn color_ok(t: Text) -> Bool {
+    let custom = t.starts_with("#")
+    if t.len < 1 or t.len > 20 or (custom and t.len != 7) { return false }
+    for i in (if custom { 1 } else { 0 })..t.len {
+        let b = t.byte(i)
+        let digit = b >= 48 and b <= 57
+        if custom { if not digit and (b < 97 or b > 102) { return false } } else {
+            if (b < 97 or b > 122) and (i == 0 or (not digit and b != 45)) { return false }
+        }
+    }
+    return true
+}
 fn words(j: json.Json) -> ! {
     try shape(j, ["title", "body", "labels", "items", "color", "status", "pinned", "updatedAt"])
     let title = try string(try field(j, "title"))
@@ -224,7 +237,7 @@ fn words(j: json.Json) -> ! {
     let status = try string(try field(j, "status"))
     let pinned = try boolean(try field(j, "pinned"))
     if not ["active", "archived", "trashed"].contains(status) or (pinned and status != "active") { fail "invalid" }
-    if not ["neutral", "iris", "moss", "sand", "sky", "rose"].contains(try string(try field(j, "color"))) { fail "invalid" }
+    if not color_ok(try string(try field(j, "color"))) { fail "invalid" }
     try timestamp(try string(try field(j, "updatedAt")))
     let labels = try list(try field(j, "labels"))
     let items = try list(try field(j, "items"))

@@ -58,7 +58,7 @@ val LocalLabelColors = compositionLocalOf<Map<String, Paper>> { emptyMap() }
 @Composable
 fun labelTint(name: String, plain: Color? = null): Color {
     val color = LocalLabelColors.current[name] ?: Paper.Neutral
-    return if (color == Paper.Neutral && plain != null) plain else colors.tint(color)
+    return if (color.shown == Paper.Neutral && plain != null) plain else colors.tint(color)
 }
 
 /** Which labels a memo has, a line for a new one, and the color of each. A change counts at once. */

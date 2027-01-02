@@ -21,7 +21,7 @@ export function applyBulk(current:Memo,expected:number,action:BulkAction,now:str
   return revise(current,expected,{labels},now);
  }
  case 'color':
-  if(!colors.includes(action.color))throw Error('Invalid memo color');
+  if(!(colors as readonly string[]).includes(action.color))throw Error('Invalid memo color');
   return current.color===action.color?current:revise(current,expected,{color:action.color},now);
  case 'pin':
   if(current.status!=='active')throw Error('Only active memos can be pinned');

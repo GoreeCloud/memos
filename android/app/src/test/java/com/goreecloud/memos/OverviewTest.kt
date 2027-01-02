@@ -58,7 +58,7 @@ class OverviewTest {
         assertEquals(backup, BackupFile.decode(bytes))
         assertEquals(listOf(look), planRestore(backup, emptyMap(), emptySet()) { emptyList() }.labels)
         assertEquals(emptyList<LabelLook>(), planRestore(backup, emptyMap(), emptySet(), setOf("Home")) { emptyList() }.labels)
-        for ((from, to) in listOf("\"color\":\"sand\"" to "\"color\":\"berry\"", "\"name\":\"Home\"" to "\"name\":\"\"", "\"name\":\"Home\"" to "\"name\":7")) assertThrows(to, BackupProblem::class.java) { BackupFile.decode(String(bytes).replace(from, to).toByteArray()) }
+        for ((from, to) in listOf("\"color\":\"sand\"" to "\"color\":\"Berry!\"", "\"name\":\"Home\"" to "\"name\":\"\"", "\"name\":\"Home\"" to "\"name\":7")) assertThrows(to, BackupProblem::class.java) { BackupFile.decode(String(bytes).replace(from, to).toByteArray()) }
     }
 
     @Test fun `every label can be read in both themes, and stands out on its own paper`() {
@@ -67,5 +67,6 @@ class OverviewTest {
             assertTrue("$paper ${contrast(theme.text, theme.tint(paper))}", contrast(theme.text, theme.tint(paper)) >= 4.5f)
             assertNotEquals(theme.paper(paper), theme.tint(paper))
         }
+        for (theme in listOf(light, night)) { val newer = Paper.of("teal")!!; assertEquals(theme.paper(Paper.Neutral), theme.paper(newer)); assertEquals(theme.tint(Paper.Neutral), theme.tint(newer)) }
     }
 }

@@ -156,7 +156,7 @@ private fun ToDo(todo: Todo, titleOf: (String) -> String?, onOpen: () -> Unit, o
     }
     // The name of the list leads to the list.
     Box(Modifier.heightIn(min = 48.dp).clip(RoundedCornerShape(12.dp)).clickable(onClickLabel = "Open this list", role = Role.Button, onClick = onOpen).padding(horizontal = 6.dp), contentAlignment = Alignment.Center) {
-        val plain = todo.memo.color == Paper.Neutral
+        val plain = todo.memo.color.shown == Paper.Neutral
         Text(todo.memo.name, Modifier.widthIn(max = 120.dp).background(if (plain) colors.tonal else colors.paper(todo.memo.color), RoundedCornerShape(10.dp)).padding(horizontal = 10.dp, vertical = 5.dp), style = Type.small.copy(fontWeight = FontWeight.Medium), maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
 }

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {blank,create,revise,visible,exportJSON} from './model.ts';
+import {blank,colors,create,isColor,revise,shownColor,visible,exportJSON} from './model.ts';
 const now='2026-12-15T00:00:00Z';
 const fixture=()=>create({...blank(),title:'Shopping',labels:['family','family'],items:[{id:'1',text:'Coffee',done:false}]},'a',now);
 test('create normalizes labels and initializes private local state',()=>{const m=fixture();assert.deepEqual(m.labels,['family']);assert.equal(m.revision,1);assert.equal(m.status,'active');});
@@ -31,4 +31,16 @@ test('arranging a memo keeps its date, and rewriting it does not',()=>{
   const next=revise(memo,1,patch,later);assert.equal(next.updatedAt,first);assert.equal(next.revision,2);
  }
  for(const patch of [{title:'b'},{body:'b'},{items:[]},{items:[{id:'1',text:'y',done:false}]}])assert.equal(revise(memo,1,patch,later).updatedAt,later);
+});
+
+test('a color that only a newer app knows is kept and shown plain, and what is no color is refused',()=>{
+ for(const color of ['teal','deep-sea-2','#e66b73','a'.repeat(20)]){
+  assert.ok(isColor(color),color);assert.equal(shownColor(color),'neutral',color);
+  const memo=create({...blank(),title:'Trip',color},'a','2026-12-25T08:00:00Z');
+  assert.equal(revise(memo,1,{title:'Long trip'},'2026-12-26T08:00:00Z').color,color);
+  assert.equal(revise(memo,1,{color:'moss'},'2026-12-26T08:00:00Z').color,'moss');
+ }
+ for(const color of colors)assert.equal(shownColor(color),color);
+ for(const color of ['','Teal','7teal','-teal','deep sea','a'.repeat(21),'#E66B73','#e66b7','#e66b733','#','teal\n','"><b>','paper;x',null,1,['teal']])
+  assert.throws(()=>create({...blank(),title:'Trip',color:color as string},'a','2026-12-25T08:00:00Z'),/Invalid labels or color/,String(color));
 });
