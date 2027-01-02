@@ -112,7 +112,7 @@ test('after a restore, a change that was taken back does not hide that the serve
 
 test('what cannot be read is neither shown nor sent back',()=>{
  const device=newDevice(),trail=['x'];
- incoming(device,[{key:'memo:a',position:1,content:{value:{...memo(),color:'berry'},trail}},{key:'memo:b',position:2,content:{value:memo(),trail:[]} as Content},{key:'other:c',position:3,content:{value:{},trail}},{key:'memo:../d',position:4,content:{value:memo(),trail}},{key:'clash:e',position:5,content:{value:{memo:'a'},trail}},{key:'memo:f',position:6,content:{value:memo(),trail}}],tools);
+ incoming(device,[{key:'memo:a',position:1,content:{value:{...memo(),color:'Berry!'},trail}},{key:'memo:b',position:2,content:{value:memo(),trail:[]} as Content},{key:'other:c',position:3,content:{value:{},trail}},{key:'memo:../d',position:4,content:{value:memo(),trail}},{key:'clash:e',position:5,content:{value:{memo:'a'},trail}},{key:'memo:f',position:6,content:{value:memo(),trail}}],tools);
  assert.deepEqual([...device.entries.keys()],['memo:f']);assert.equal(device.last,6);assert.deepEqual(outgoing(device,tools),[]);
  for(const key of ['memo:','memo','labels:x','constructor','memo:a b'])assert.equal(isKey(key),false,key);
 });

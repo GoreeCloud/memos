@@ -1,8 +1,11 @@
 # Changelogs
 
-Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
+Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T01:25:18+00:00
 
 ## Sync rules, development
+
+- 2027-01-02 — A color that only a newer app knows no longer stops an older one. The web app, the Android app and the storage core keep it, in memos, versions, unfinished memos, labels and backups, and show it plain. Before, a whole page of news or a whole backup was refused.
+- 2027-01-02 — The tests of the storage core run at GitHub on every change, with the pinned Codi version.
 
 - 2027-01-02 — Fixed in that client before it was merged: a memo too long to send stopped every other memo behind it. Now it stays on the device, is reported, and the rest goes on. The storage core counted long memos in other scripts as larger than the client did, and refused the whole batch. Both now count the same.
 

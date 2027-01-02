@@ -1,6 +1,6 @@
 import {flushSync} from 'react-dom';
 import {useEffect,useLayoutEffect,useMemo,useRef,useState,type KeyboardEvent} from 'react';
-import {blank,type Draft,type Item,type Memo} from '../../core/model.ts';
+import {shownColor,blank,type Draft,type Item,type Memo} from '../../core/model.ts';
 import {AUTOSAVE_DELAY_MS,type CaptureCheckpoint} from '../../core/capture.ts';
 import {itemsToLines,linesToItems,MAX_ITEMS} from '../../core/checklist.ts';
 import {connections,memoReference,relatedMemos,type MemoLinkIndex} from '../../core/links.ts';
@@ -251,7 +251,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
  const inEditor=(label:string)=>()=>form.current?.querySelector(`[aria-label="${label}"]`),keep=()=>[body.current,form.current?.querySelector('.editor-foot .primary')??null];
  const painted=!!links.length||!!inBody.length||!!linking;
 
- return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+draft.color+(tight?' tight':'')+(linking?' linking':'')} onDismiss={()=>void save()}>
+ return <Dialog label={memo?'Edit memo':'New memo'} className={'editor paper-'+shownColor(draft.color)+(tight?' tight':'')+(linking?' linking':'')} onDismiss={()=>void save()}>
   <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
    <header className="editor-head">
     <input ref={title} className="editor-title" aria-label="Title" placeholder="Title" maxLength={240} value={draft.title} onChange={event=>update({title:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();body.current?.focus();}}}/>
@@ -317,7 +317,7 @@ function Links({memo,draft,graph,insert,follow}:{memo:Memo|null;draft:Draft;grap
  const [query,setQuery]=useState('');
  const found=useMemo(()=>{const q=query.trim().toLocaleLowerCase();return q?[...graph.visible.values()].filter(m=>m.id!==memo?.id&&!draft.body.includes(memoReference(m.id))&&(nameOf(m)+' '+m.labels.join(' ')).toLocaleLowerCase().includes(q)).slice(0,6):[];},[query,graph,memo,draft.body]);
  const linked=memo?connections(graph,memo.id):{outgoing:[],incoming:[],unavailable:0},related=memo?relatedMemos(graph,memo.id):[];
- const row=(entry:Memo,note?:string)=><li key={entry.id}><button type="button" onClick={()=>follow(entry)}><i className={'dot paper-'+entry.color}/>{nameOf(entry)}{note&&<small>{note}</small>}</button></li>;
+ const row=(entry:Memo,note?:string)=><li key={entry.id}><button type="button" onClick={()=>follow(entry)}><i className={'dot paper-'+shownColor(entry.color)}/>{nameOf(entry)}{note&&<small>{note}</small>}</button></li>;
  return <section className="panel" aria-label="Connections"><label className="field"><span>Link another memo</span><input type="search" value={query} placeholder="Find by title or label" onChange={event=>setQuery(event.target.value)}/></label>
   {query.trim()&&<ul className="rows">{found.map(entry=><li key={entry.id}><button type="button" onClick={()=>{insert(entry.id);setQuery('');}}><Icon name="plus" size={16}/>{nameOf(entry)}</button></li>)}{!found.length&&<li className="soft">No other memo matches.</li>}</ul>}
   {linked.outgoing.length>0&&<><h3>Links to</h3><ul className="rows">{linked.outgoing.map(m=>row(m))}</ul></>}

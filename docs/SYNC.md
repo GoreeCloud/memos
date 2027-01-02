@@ -1,6 +1,6 @@
 # The same memos on every device
 
-Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
+Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T01:25:18+00:00
 
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
@@ -41,6 +41,8 @@ Every content has a **trail**: random names of the last changes that led to it, 
 | Archive, trash | Who wrote in a memo keeps it where they wrote. Otherwise the board comes first |
 | Title | The same title changed twice is a clash |
 | Settings, label colors | Each entry by itself. The server stays when both changed the same one |
+
+**A color that a device does not know** comes from a newer app. The device keeps it, shows the memo plain and sends the color back unchanged, until the person picks another one. A color is a lowercase name of up to 20 letters, digits and hyphens that begins with a letter, or `#` and six lowercase hexadecimal digits. Anything else is refused. New colors therefore need no change in the service and no update on every device at once.
 
 **A clash is never decided by a clock.** The memo keeps the words of the server, and the other version is kept beside it as `clash:ID` on every device, until the person chooses one or keeps both.
 

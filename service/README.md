@@ -1,6 +1,6 @@
 # Memos sync storage
 
-Internal revision rev.2 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T02:16:56+00:00
 
 The [Codi core](sync.codi) handles the three [draft protocol operations](../docs/SYNC.md#one-round-of-sync) in a transaction. The caller supplies the authenticated subject separately. The [test adapter](fixture.codi) accepts two synthetic names instead of authenticating anyone. It has no listener. Never expose it or give it real data.
 
@@ -17,6 +17,8 @@ TMPDIR=/dev/shm MEMOS_FIXTURE="$PWD/../node_modules/.cache/memos-fixture" node -
 ```
 
 Each request starts a fresh process in a temporary test directory. A call receives its synthetic subject and route as arguments and its JSON body on standard input. A state read uses an empty object. The result is JSON or a numeric failure status. The test runner removes its temporary directory on completion.
+
+GitHub runs the same checks on every pull request and on `main`, in the job `service`, with the Codi version named above. Change both places together.
 
 ## Data guarantees under test
 
