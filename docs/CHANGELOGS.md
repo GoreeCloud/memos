@@ -1,6 +1,10 @@
 # Changelogs
 
-Internal revision rev.9 · External edition unassigned · Last edited 2027-01-02T10:59:42+00:00
+Internal revision rev.10 · External edition unassigned · Last edited 2027-01-02T12:43:45+00:00
+
+## Pictures and video
+
+- 2027-01-02 — The README shows the web app in 28 pictures and a short video, in the founder’s approved style. They show real screens with invented memos. The app itself is unchanged.
 
 ## Colors, development
 
