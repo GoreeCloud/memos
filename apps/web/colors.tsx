@@ -39,12 +39,15 @@ function Palette({value,anchor,onPick,onClose}:{value:Color|null;anchor:React.Re
   };
   put();window.addEventListener('resize',put);return ()=>window.removeEventListener('resize',put);
  },[own,anchor]);
- useEffect(()=>{
+ // Give the popover its focus before paint, so a key sent as it opens goes to its colors.
+ useLayoutEffect(()=>{
   const find=(what:string)=>ref.current!.querySelector<HTMLElement>(what);
   (find('[data-first]:is(input)')??find('[aria-pressed=true]')??find('[data-first]'))?.focus({preventScroll:true});
+ },[own]);
+ useEffect(()=>{
   const outside=(event:globalThis.PointerEvent)=>{const at=event.target as Node;if(!ref.current?.contains(at)&&!anchor.current?.contains(at))shut.current();};
   document.addEventListener('pointerdown',outside,true);return ()=>document.removeEventListener('pointerdown',outside,true);
- },[own,anchor]);
+ },[anchor]);
  const keys=(event:KeyboardEvent)=>{
   event.stopPropagation();
   if(event.key==='Escape'){event.preventDefault();if(own)setOwn(false);else shut.current();return;}
