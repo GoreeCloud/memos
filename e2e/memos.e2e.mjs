@@ -603,6 +603,8 @@ test('all twenty colors are behind the plus, with their names, and the last ones
  const plus=page.getByRole('button',{name:'All colors'});await plus.focus();await plus.press('Enter');
  const focused=name=>page.waitForFunction(name=>document.querySelector('.palette-grid button:focus')?.textContent?.trim()===name,name);
  await focused('Green');await page.keyboard.press('ArrowRight');await focused('Emerald');await page.keyboard.press('ArrowDown');await focused('Indigo');await page.keyboard.press('Enter');await palette().waitFor({state:'detached'});
+ // Closing the palette is not itself proof that React has rendered the new selection.
+ await circles().first().and(page.locator('[aria-label=Indigo][aria-pressed=true]')).waitFor();
  assert.equal(await circles().first().getAttribute('aria-label'),'Indigo','the arrow keys move through the colors');
  await page.getByRole('button',{name:'Done'}).click();await toast('Saved');assert.equal((await stored('m-1')).color,'indigo');assert.equal((await stored('m-1')).updatedAt,memo(1).updatedAt,'a new color gave the memo a new date');
  await page.reload();await page.locator('.tile.paper-indigo').waitFor();await page.getByRole('button',{name:'Open: Memo 2',exact:true}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();

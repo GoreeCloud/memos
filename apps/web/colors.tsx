@@ -17,7 +17,8 @@ export function Swatches({value,onPick,disabled,item}:{value:Color|null;onPick:(
  const {recent,used}=useContext(Recent),[row,setRow]=useState(()=>nearby(value,recent)),[open,setOpen]=useState(false),plus=useRef<HTMLButtonElement>(null);
  const now=value===null?null:sameColor(value);
  // The circles keep their places. Only a color that is not among them takes the first one.
- useEffect(()=>{if(now!==null)setRow(old=>old.includes(now)?old:[now,...old].slice(0,5));},[now]);
+ // The new selection and its recent swatch must appear in the same paint.
+ useLayoutEffect(()=>{if(now!==null)setRow(old=>old.includes(now)?old:[now,...old].slice(0,5));},[now]);
  const pick=(color:Color)=>{used(color);onPick(color);};
  return <div className="swatches" role="group" aria-label="Color">
   {row.map(color=>{const on=now===color,look=paper(color,'swatch');return <button key={color} type="button" {...look} role={item?'menuitemradio':undefined} aria-label={colorName(color)} title={colorName(color)} aria-pressed={item?undefined:on} aria-checked={item?on:undefined} disabled={disabled} onClick={()=>pick(color)}>{on&&<Icon name="check" size={16}/>}</button>;})}
