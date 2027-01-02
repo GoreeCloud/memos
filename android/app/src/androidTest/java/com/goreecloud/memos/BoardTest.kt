@@ -119,7 +119,10 @@ class BoardTest {
         val trip = app.store.all().single { it.title == "Trip" }
         assertEquals("Take what is in [[memo:packing]]", trip.body)
         open("Trip"); wait("Saved")
-        tap("Bold"); tap("Color"); tap("Rose"); picture("color"); closeSheet()
+        tap("Bold"); tap("Color"); wait("Your own color")
+        val rose = compose.onNodeWithText("Rose")
+        rose.performScrollTo().performClick(); rose.assertIsSelected()
+        picture("color"); closeSheet()
         compose.onNodeWithText("Done").performClick(); until { stored(trip.id).color == Paper.Rose }
     }
 
