@@ -146,7 +146,7 @@ class BoardTest {
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("colors-circles-dark")
     }
 
-    private fun left(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.left
+    private fun left(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().positionInRoot.x
 
     @Test fun aLongMemoOpensInPlaceAndNoneChangesItsColumn() {
         val speech = (1..9).joinToString("\n\n") { "Part $it. When we met, it was raining, and you had the only umbrella on the whole street." } + "\n\nThe very end."
@@ -167,7 +167,7 @@ class BoardTest {
         open("Tomatoes"); wait("Saved"); val undo = compose.onNodeWithContentDescription("Undo"); val redo = compose.onNodeWithContentDescription("Redo"); undo.assertIsNotEnabled(); redo.assertIsNotEnabled()
         val body = compose.onNode(hasSetTextAction() and hasContentDescription("Write something")); val start = stored("tomatoes").body
         fun words() = body.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
-        body.performTextReplacement("Seeds\nSoil"); undo.assertIsEnabled(); tap("Turn the text into a list"); wait("Add item"); tap("Color"); tap("Coral"); closeSheet(); picture("undo")
+        body.performTextReplacement("Seeds\nSoil"); undo.assertIsEnabled(); tap("Turn the text into a list"); wait("Add item"); tap("Color"); wait("Your own color"); compose.onNodeWithText("Coral").performScrollTo().performClick(); closeSheet(); picture("undo")
         undo.performClick(); undo.performClick(); until { compose.onAllNodesWithText("Add item").fetchSemanticsNodes().isEmpty() }; assertEquals("Seeds\nSoil", words())
         undo.performClick(); assertEquals(start, words()); undo.assertIsNotEnabled()
         repeat(3) { redo.performClick() }; wait("Add item"); redo.assertIsNotEnabled(); compose.onNodeWithText("Done").performClick()
