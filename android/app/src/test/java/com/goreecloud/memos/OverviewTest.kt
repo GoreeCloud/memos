@@ -67,6 +67,6 @@ class OverviewTest {
             assertTrue("$paper ${contrast(theme.text, theme.tint(paper))}", contrast(theme.text, theme.tint(paper)) >= 4.5f)
             assertNotEquals(theme.paper(paper), theme.tint(paper))
         }
-        for (theme in listOf(light, night)) { val newer = Paper.of("teal")!!; assertEquals(theme.paper(Paper.Neutral), theme.paper(newer)); assertEquals(theme.tint(Paper.Neutral), theme.tint(newer)) }
+        for (theme in listOf(light, night)) { val newer = Paper.of("future-1")!!; assertEquals(theme.paper(Paper.Neutral), theme.paper(newer)); assertEquals(theme.tint(Paper.Neutral), theme.tint(newer)) }
     }
 }

@@ -34,13 +34,13 @@ test('arranging a memo keeps its date, and rewriting it does not',()=>{
 });
 
 test('a color that only a newer app knows is kept and shown plain, and what is no color is refused',()=>{
- for(const color of ['teal','deep-sea-2','#e66b73','a'.repeat(20)]){
+ for(const color of ['future-1','deep-sea-2','#e66b73','a'.repeat(20)]){
   assert.ok(isColor(color),color);assert.equal(shownColor(color),'neutral',color);
   const memo=create({...blank(),title:'Trip',color},'a','2026-12-25T08:00:00Z');
   assert.equal(revise(memo,1,{title:'Long trip'},'2026-12-26T08:00:00Z').color,color);
   assert.equal(revise(memo,1,{color:'moss'},'2026-12-26T08:00:00Z').color,'moss');
  }
  for(const color of colors)assert.equal(shownColor(color),color);
- for(const color of ['','Teal','7teal','-teal','deep sea','a'.repeat(21),'#E66B73','#e66b7','#e66b733','#','teal\n','"><b>','paper;x',null,1,['teal']])
+ for(const color of ['','Teal','7teal','-teal','deep sea','a'.repeat(21),'#E66B73','#e66b7','#e66b733','#','teal\n','"><b>','paper;x',null,1,['future-1']])
   assert.throws(()=>create({...blank(),title:'Trip',color:color as string},'a','2026-12-25T08:00:00Z'),/Invalid labels or color/,String(color));
 });

@@ -57,7 +57,7 @@ class BackupTest {
     }
 
     @Test fun `keeps a color that only a newer app knows, in memos, versions, drafts and labels`() {
-        for (id in listOf("teal", "#e66b73", "deep-sea-2")) {
+        for (id in listOf("future-1", "#e66b73", "deep-sea-2")) {
             val paper = Paper.of(id)!!
             assertEquals(id, paper.id); assertEquals(Paper.Neutral, paper.shown); assertEquals(Paper.of(id), paper)
             val memo = create(Draft("Trip", color = paper), "a", "2026-12-20T08:00:00.000Z")

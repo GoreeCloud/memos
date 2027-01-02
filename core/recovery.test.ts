@@ -94,8 +94,8 @@ test('recovery file decoding rejects malformed UTF-8 and oversized bytes',()=>{
 });
 
 test('a backup keeps colors that this version does not know, and refuses what is no color',()=>{
- const memo=create({...blank(),title:'Trip',color:'teal'},'a','2026-12-25T08:00:00Z'),draft=makeCheckpoint({...blank(),body:'Later',color:'#e66b73'},null,'d','2026-12-25T08:00:00Z');
+ const memo=create({...blank(),title:'Trip',color:'future-1'},'a','2026-12-25T08:00:00Z'),draft=makeCheckpoint({...blank(),body:'Later',color:'#e66b73'},null,'d','2026-12-25T08:00:00Z');
  const source=encodeRecoveryBundle({memos:[memo],history:[memo],drafts:[draft]}),back=parseRecoveryBundle(source);
  assert.deepEqual(back.memos,[memo]);assert.deepEqual(back.drafts,[draft]);
- for(const [from,to] of [['"teal"','"Teal!"'],['"#e66b73"','"#nothex"']]){assert.ok(source.includes(from));assert.throws(()=>parseRecoveryBundle(source.replaceAll(from,to)),from);}
+ for(const [from,to] of [['"future-1"','"Future!"'],['"#e66b73"','"#nothex"']]){assert.ok(source.includes(from));assert.throws(()=>parseRecoveryBundle(source.replaceAll(from,to)),from);}
 });

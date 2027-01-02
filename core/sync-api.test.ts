@@ -205,13 +205,13 @@ test('a failed session check stops the round before any memo is offered',async()
 
 test('a new color does not stop an older device, and comes back from it unharmed',async()=>{
  const s=new Server(),newer=newDevice(),older=newDevice();
- write(newer,key,memo({color:'teal'}));write(newer,'memo:b',memo({color:'#e66b73'}));write(newer,'memo:c',memo());
+ write(newer,key,memo({color:'future-1'}));write(newer,'memo:b',memo({color:'#e66b73'}));write(newer,'memo:c',memo());
  await drain(newer,s);await drain(older,s);
  assert.deepEqual(shown(older),shown(newer));assert.equal(Object.keys(shown(older)).length,3);
  // The older one writes in the memo while the newer one picks another color.
- write(older,key,memo({color:'teal',title:'Cabin weekend'}));write(newer,key,memo({color:'lilac'}));
+ write(older,key,memo({color:'future-1',title:'Cabin weekend'}));write(newer,key,memo({color:'future-2'}));
  await drain(older,s);await drain(newer,s);await drain(older,s);
- for(const device of [older,newer])assert.deepEqual(shown(device)[key],memo({color:'lilac',title:'Cabin weekend'}));
+ for(const device of [older,newer])assert.deepEqual(shown(device)[key],memo({color:'future-2',title:'Cabin weekend'}));
  write(older,key,memo({color:'moss',title:'Cabin weekend'}));await drain(older,s);await drain(newer,s);
  assert.equal(shown(newer)[key].color,'moss');
 });

@@ -257,7 +257,7 @@ test('a long memo in any script is stored when it fits the limit of the client, 
 
 test('a color that the service has never heard of is stored and read back',async t=>{
  const {as}=store(t),remote=as('alpha'),a=newDevice(),b=newDevice();
- for(const [k,color] of [['memo:a','teal'],['memo:b','#e66b73'],['memo:c','deep-sea-2'],['memo:d','a'.repeat(20)]])write(a,k,memo({color}));
+ for(const [k,color] of [['memo:a','future-1'],['memo:b','#e66b73'],['memo:c','deep-sea-2'],['memo:d','a'.repeat(20)]])write(a,k,memo({color}));
  await drain(a,remote);await drain(b,remote);
  assert.deepEqual(shown(b),shown(a));assert.equal(shown(b)['memo:b'].color,'#e66b73');
 });
