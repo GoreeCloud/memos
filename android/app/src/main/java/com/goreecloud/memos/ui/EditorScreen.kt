@@ -1,5 +1,6 @@
 package com.goreecloud.memos.ui
 
+import android.os.SystemClock
 import android.text.format.DateFormat
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.background
@@ -58,6 +59,7 @@ import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.focus.onFocusChanged
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.SolidColor
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.key.Key
 import androidx.compose.ui.input.key.KeyEventType
 import androidx.compose.ui.input.key.key
@@ -114,6 +116,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     val archived = session.target?.let { board.byId[it.id]?.status } == Status.Archived
 
     LaunchedEffect(state) { snapshotFlow { state.draft() }.drop(1).collect { saved = false; model.keep(latest, it) { done -> saved = done } } }
+    LaunchedEffect(state) { snapshotFlow { state.written() }.collect { state.note(it, SystemClock.uptimeMillis()) } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.keepNow(latest, state.draft()) }
     BackHandler { if (state.finding != null) state.finding = null else finish() }
 
@@ -129,7 +132,11 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
             if (state.finding != null) FindBar(state, places.size)
             else Row(Modifier.spot(spots, "top").fillMaxWidth().padding(start = 4.dp, end = 14.dp, top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
                 RoundButton(Symbols.ArrowLeft, "Save and go back", finish, size = 24, tint = colors.text)
-                Text(when (saved) { true -> "Saved"; false -> "Saving"; null -> "" }, Modifier.weight(1f).padding(start = 2.dp), style = Type.help, color = colors.soft)
+                Text(when (saved) { true -> "Saved"; false -> "Saving"; null -> "" },
+                    // On a narrow phone there is no room for the word. Half of it would only look broken.
+                    Modifier.weight(1f).graphicsLayer { alpha = if (size.width < 46.dp.toPx()) 0f else 1f }.padding(start = 2.dp), style = Type.help, color = colors.soft, maxLines = 1, softWrap = false)
+                RoundButton(Symbols.Undo, "Undo", { state.undo(SystemClock.uptimeMillis()) }, tint = colors.text, enabled = state.canUndo)
+                RoundButton(Symbols.Redo, "Redo", { state.redo(SystemClock.uptimeMillis()) }, tint = colors.text, enabled = state.canRedo)
                 RoundButton(Symbols.Search, "Find in this memo", { state.current = 0; state.finding = "" })
                 RoundButton(Symbols.More, "More actions", { focus.clearFocus(); sheet = "more" })
                 Spacer(Modifier.size(6.dp))

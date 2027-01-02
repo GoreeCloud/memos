@@ -51,14 +51,18 @@ import com.goreecloud.memos.ui.AnalyticsScreen
 import com.goreecloud.memos.ui.BoardScreen
 import com.goreecloud.memos.ui.DashboardScreen
 import com.goreecloud.memos.ui.EditorScreen
+import com.goreecloud.memos.ui.LabelsScreen
 import com.goreecloud.memos.ui.LocalLabelColors
 import com.goreecloud.memos.ui.LocalRecent
 import com.goreecloud.memos.ui.MemosTheme
+import com.goreecloud.memos.ui.MenuScreen
 import com.goreecloud.memos.ui.Place
 import com.goreecloud.memos.ui.QuietButton
 import com.goreecloud.memos.ui.Recent
+import com.goreecloud.memos.ui.SearchScreen
 import com.goreecloud.memos.ui.SettingsScreen
 import com.goreecloud.memos.ui.Type
+import com.goreecloud.memos.ui.UnfinishedScreen
 import com.goreecloud.memos.ui.colors
 import com.goreecloud.memos.ui.WelcomeScreen
 import com.goreecloud.memos.ui.lightClock
@@ -112,12 +116,13 @@ private fun ComponentActivity.Memos(model: MemosModel) {
     var place by rememberSaveable { mutableStateOf(Place.Dashboard) }
     var label by rememberSaveable { mutableStateOf<String?>(null) }
     fun go(to: Place, with: String? = null) { place = to; label = with }
+    var filters by rememberSaveable { mutableStateOf(false) }
     val told = remember { SnackbarHostState() }
     // Setup waits when somebody came to write something, for example from a widget.
     var step by rememberSaveable { mutableIntStateOf(0) }
     val setup = !choices.welcomed && writing == null
-    // The clock is dark on the yellow of Analytics, also in the dark theme.
-    val clock = if (setup) lightClock(step, dark) else dark && !(place == Place.Analytics && writing == null)
+    // The clock is dark on the yellow of the Dashboard and of Analytics, also in the dark theme.
+    val clock = if (setup) lightClock(step, dark) else dark && !((place == Place.Analytics || place == Place.Dashboard) && writing == null)
     LaunchedEffect(board.ready, setup) { if (board.ready && !setup) { withFrameNanos { }; model.opened() } }
     // The clock and the battery stay readable when Memos looks different from the phone.
     LaunchedEffect(dark, clock) {
@@ -151,9 +156,13 @@ private fun ComponentActivity.Memos(model: MemosModel) {
             if (session != null) EditorScreen(model, session, board, choices)
             else kept.SaveableStateProvider("board") { BoardScreen(model, board, choices, dark, place, label, { label = it }, page = {
                 when (place) {
-                    Place.Dashboard -> DashboardScreen(model, board) { go(Place.Memos, it) }
-                    Place.Analytics -> AnalyticsScreen(model)
-                    else -> SettingsScreen(model, board, choices, ::go) { go(Place.Memos, it) }
+                    Place.Dashboard -> DashboardScreen(model, board, choices, onSearch = { filters = it; go(Place.Search) }) { to, pinned -> if (pinned) model.choose { it.copy(pinsFolded = false) }; go(to) }
+                    Place.Search -> SearchScreen(model, board, filters) { go(Place.Dashboard) }
+                    Place.Labels -> LabelsScreen(model, board) { go(Place.Memos, it) }
+                    Place.Unfinished -> UnfinishedScreen(model, board) { go(Place.Menu) }
+                    Place.Settings -> SettingsScreen(model, choices, ::go)
+                    Place.Analytics -> AnalyticsScreen(model) { go(Place.Settings) }
+                    else -> MenuScreen(model, board, choices, ::go)
                 }
             }, onPlace = ::go) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } } }
         }

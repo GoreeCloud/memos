@@ -19,6 +19,7 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
@@ -103,22 +104,25 @@ private val onYellow = Color(0xFF3A2A00)
 
 /** How somebody uses Memos. Off until they say yes, and only for their own eyes. */
 @Composable
-fun AnalyticsScreen(model: MemosModel) {
+fun AnalyticsScreen(model: MemosModel, onBack: () -> Unit) {
     val (consent, days) = model.numbers.collectAsState().value
     Box(Modifier.fillMaxSize()) {
-        if (!consent.on && days.isEmpty()) Before { model.counting.turn(true) } else Numbers(model)
+        if (!consent.on && days.isEmpty()) Before(onBack) { model.counting.turn(true) } else Numbers(model, onBack)
         // The clock stays readable on the same yellow while the page moves below it.
         Box(Modifier.fillMaxWidth().windowInsetsTopHeight(WindowInsets.statusBars).background(yellow))
     }
 }
 
 @Composable
-private fun Title() = Text("Analytics", Modifier.padding(start = 2.dp, top = 38.dp).semantics { heading() }, style = Type.page, color = onYellow)
+private fun Title(onBack: () -> Unit) {
+    RoundButton(Symbols.ArrowLeft, "Back to Settings", onBack, Modifier.padding(top = 10.dp).offset(x = (-12).dp), size = 24, tint = onYellow)
+    Text("Analytics", Modifier.padding(start = 2.dp, top = 8.dp).semantics { heading() }, style = Type.page, color = onYellow)
+}
 
 @Composable
-private fun Before(onStart: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
+private fun Before(onBack: () -> Unit, onStart: () -> Unit) = Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
     Column(Modifier.fillMaxWidth().background(yellow).statusBarsPadding().padding(horizontal = 22.dp)) {
-        Title()
+        Title(onBack)
         Row(Modifier.fillMaxWidth().padding(start = 2.dp, end = 2.dp, top = 76.dp).height(120.dp), horizontalArrangement = Arrangement.spacedBy(10.dp), verticalAlignment = Alignment.Bottom) {
             val papers = listOf(Paper.Lavender, Paper.Green, Paper.Neutral, Paper.Sky, Paper.Rose).map { light.paper(it) } + Color(0xFF3A2A00) + Color.White
             for ((i, height) in listOf(34, 62, 46, 88, 70, 120, 98).withIndex()) Box(Modifier.weight(1f).height(height.dp).background(papers[i], RoundedCornerShape(topStart = 10.dp, topEnd = 10.dp)))
@@ -143,7 +147,7 @@ private fun Point(symbol: ImageVector, text: String, tint: Color) = Row(Modifier
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
-private fun Numbers(model: MemosModel) {
+private fun Numbers(model: MemosModel, onBack: () -> Unit) {
     val (consent, days) = model.numbers.collectAsState().value
     var period by rememberSaveable { mutableStateOf(Period.Month) }
     var at by remember(period) { mutableIntStateOf(-1) }
@@ -158,7 +162,7 @@ private fun Numbers(model: MemosModel) {
 
     Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState())) {
         Column(Modifier.fillMaxWidth().background(yellow).statusBarsPadding().padding(start = 22.dp, end = 22.dp, bottom = 20.dp)) {
-            Title()
+            Title(onBack)
             Row(Modifier.padding(top = 14.dp).background(Color(0x1F3A2A00), CircleShape).padding(4.dp).selectableGroup()) {
                 for (one in Period.entries) Box(
                     Modifier.clip(CircleShape).background(if (one == period) Color(0xFFFFF7DF) else Color.Transparent).selectable(one == period, role = Role.RadioButton) { period = one }.heightIn(min = 40.dp).padding(horizontal = 17.dp), contentAlignment = Alignment.Center,

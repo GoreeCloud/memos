@@ -1,6 +1,19 @@
 # Changelogs
 
-Internal revision rev.9 · External edition unassigned · Last edited 2027-01-02T10:59:42+00:00
+Internal revision rev.11 · External edition unassigned · Last edited 2027-01-02T13:04:55+00:00
+
+## Navigation on Android, development
+
+- 2027-01-02 — The bar has Dashboard, Memos, New memo, Labels and Menu. Memos has tools instead of a search: what shows, the order, the size, one color, and selecting several. The search stays at the top of the new Dashboard, with filters for a label, a color, lists and the archive. It shows the line in which a word was found.
+- 2027-01-02 — Labels has its own page, and a label can be made before a memo has it. Menu has the unfinished memos, the archive, the trash, the backup, Settings, setup and tips, and About. Analytics is in Settings.
+- The approved drawing of Menu also has “All your devices”. It follows with the sync, because nothing may look available that does not work yet.
+- Unfinished memos are no longer above the board. They are first under “Carry on writing” and in Menu.
+
+## Undo and See more, development
+
+- 2027-01-02 — Undo and Redo in the editor of both apps. They take back words, ticks, lists, labels and colors, one step at a time. Ctrl+Z, Ctrl+Y and the browser's own undo do the same. When everything is taken back, no unfinished memo stays behind.
+- 2027-01-02 — A long memo stops on the board and shows “See more”. It opens in place, and every memo stays in its column. Text stops after as many lines as chosen in Settings, twelve by default, and a list after eight items. One or two more are simply shown. Before, several long paragraphs could take far more room on Android than the setting said.
+- The new navigation and text from a photo are approved and follow. Their [drawings](design/approved/next/README.md) are kept with the others.
 
 ## Colors, development
 

@@ -86,7 +86,7 @@ fun QuietButton(text: String, onClick: () -> Unit, modifier: Modifier = Modifier
 }
 
 @Composable
-fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = null, symbol: ImageVector? = null, background: Color = colors.tonal, countColor: Color = colors.soft, tinted: Boolean = false) {
+fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = null, symbol: ImageVector? = null, background: Color = colors.tonal, countColor: Color = colors.soft, tinted: Boolean = false, end: ImageVector? = null) {
     // A label keeps its color when it is chosen. A line around it and a tick say so.
     val ink = if (on && !tinted) colors.onBrand else colors.text
     Row(
@@ -96,6 +96,7 @@ fun Chip(text: String, on: Boolean = false, onClick: () -> Unit, count: Int? = n
         if (symbol != null) Symbol(symbol, 17, ink) else if (on && tinted) Symbol(Symbols.Check, 17, ink)
         Text(text, style = Type.section, color = ink, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (count != null) Text("$count", style = Type.section.copy(fontWeight = FontWeight.Medium), color = if (on) ink else countColor)
+        if (end != null) Symbol(end, 15, ink)
     }
 }
 

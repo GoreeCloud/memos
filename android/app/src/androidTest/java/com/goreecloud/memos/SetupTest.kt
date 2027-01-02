@@ -37,7 +37,7 @@ class SetupTest {
     private fun gone(text: String) = compose.waitUntil(15_000) { !there(text) }
     private fun tap(text: String) = compose.onNodeWithText(text).performClick()
     private fun picture(name: String) { compose.waitForIdle(); photograph(name) }
-    private fun board() { tap("Memos"); wait("Search memos") }
+    private fun board() { tap("Memos"); wait("All memos") }
     private fun set(next: Choices) = compose.runOnUiThread { app.choices.change(next) }
 
     /** Only these memos, as somebody has them who just began. */
@@ -65,7 +65,7 @@ class SetupTest {
     @Test fun setupCanBeLeftAndSeenAgain() {
         wait("Groceries"); set(Choices(look = Look.Light)); wait("Skip"); tap("Skip"); wait("Groceries")
         assertTrue(choices.welcomed)
-        tap("Settings"); wait("Setup and tips"); tap("Setup and tips"); wait("See the setup again"); picture("settings-help"); tap("See the setup again"); wait("Skip")
+        tap("Menu"); wait("Setup and tips"); tap("Setup and tips"); wait("See the setup again"); picture("settings-help"); tap("See the setup again"); wait("Skip")
         // With memos on the board, the last button goes to the board and does not open an empty memo.
         tap("Next"); wait("Make it yours"); tap("Next"); wait("On your home screen"); tap("Next"); wait("Start writing"); tap("Start writing"); wait("Groceries")
     }
@@ -113,10 +113,10 @@ class SetupTest {
     @Test fun theTipForTheSearchComesWithTenMemosAndLeavesWithLater() {
         wait("Groceries")
         app.store.add(Draft("Ferns", "Water them on Sunday")); app.store.add(Draft("Paint", "White"))
-        set(Choices(look = Look.Dark, welcomed = true)); board(); wait("Find anything"); picture("tip-search")
+        set(Choices(look = Look.Dark, welcomed = true)); wait("Find anything"); picture("tip-search")
         tap("Later"); gone("Find anything")
         assertFalse(choices.tipsOff); assertFalse(Tip.Search in choices.tipsDone)
         // Asking for them brings them back at once, also for what is done already.
-        compose.runOnUiThread { app.choices.change(choices.copy(pinsFolded = true)); model.guide.again() }; wait("Keep it on top")
+        compose.runOnUiThread { app.choices.change(choices.copy(pinsFolded = true)); model.guide.again() }; board(); wait("Keep it on top")
     }
 }
