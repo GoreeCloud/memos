@@ -30,8 +30,10 @@ import com.goreecloud.memos.core.toTable
 import com.goreecloud.memos.core.withLabel
 import com.goreecloud.memos.data.Choices
 import com.goreecloud.memos.data.Numbers
+import com.goreecloud.memos.data.PhotoReader
 import com.goreecloud.memos.ui.EditorState
 import com.goreecloud.memos.ui.Guide
+import com.goreecloud.memos.ui.PhotoWork
 import java.io.IOException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -110,6 +112,8 @@ class MemosModel(app: Application) : AndroidViewModel(app) {
     /** When Memos was opened, in the clock of the phone. It counts once. */
     var begun = 0L
     fun opened() { if (begun > 0) counting.timed(Speed.Opening, (SystemClock.elapsedRealtime() - begun).toDouble()); begun = 0 }
+
+    val photo = PhotoWork(PhotoReader(app), viewModelScope)
 
     fun tell(text: String) { told.trySend(Notice(text)) }
     fun used(paper: Paper) = memos.choices.used(paper)

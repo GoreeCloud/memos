@@ -9,7 +9,7 @@ export function Dialog({label,className,onDismiss,children}:{label:string;classN
   dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus();
   return ()=>{dialog.close();if(before?.isConnected)before.focus({preventScroll:true});};
  },[]);
- return <dialog ref={ref} className={className} aria-label={label} onCancel={event=>{event.preventDefault();onDismiss();}}
+ return <dialog ref={ref} className={className} aria-label={label} onCancel={event=>{if(event.target!==event.currentTarget)return;/* a file picker inside that was closed */event.preventDefault();onDismiss();}}
   onPointerDown={event=>{pressed.current=event.target===ref.current;}} onClick={event=>{if(pressed.current&&event.target===ref.current)onDismiss();}}>{children}</dialog>;
 }
 export function Confirm({title,body,action,danger,onConfirm,onCancel}:{title:string;body:string;action:string;danger?:boolean;onConfirm:()=>void;onCancel:()=>void}){

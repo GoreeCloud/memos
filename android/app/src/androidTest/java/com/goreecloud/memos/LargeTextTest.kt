@@ -46,18 +46,19 @@ class LargeTextTest {
     @Test fun everythingCanStillBeReadAndReached() {
         assertTrue(compose.activity.resources.configuration.fontScale > 1.7f)
         wait("Still to do"); picture("large-dashboard")
-        for (name in listOf("Memos", "Analytics", "Settings")) compose.onAllNodesWithText(name).onFirst().assertIsDisplayed()
-        compose.onNodeWithText("Memos").performClick(); wait("Search memos"); wait("Groceries"); picture("large-board")
+        for (name in listOf("Memos", "Labels", "Menu")) compose.onAllNodesWithText(name).onFirst().assertIsDisplayed()
+        compose.onNodeWithText("Memos").performClick(); wait("All memos"); wait("Groceries"); picture("large-board")
         compose.onNodeWithContentDescription("New memo").performClick(); wait("Done")
         compose.onNodeWithText("Done").assertIsDisplayed().assertHeightIsAtLeast(44.dp)
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextInput("Eggs\nLemons\nOlive oil"); picture("large-editor")
         for (name in listOf("Turn the text into a list", "Bold", "Link to a memo", "Color", "Labels")) compose.onNodeWithContentDescription(name).assertIsDisplayed()
         compose.onNodeWithText("Done").performClick(); wait("Groceries")
         // The bar comes back when the keyboard has left.
-        compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Settings").assertIsDisplayed() }.isSuccess }
+        compose.waitUntil(15_000) { runCatching { compose.onNodeWithText("Menu").assertIsDisplayed() }.isSuccess }
         compose.waitForIdle(); Thread.sleep(600)
-        compose.onNodeWithText("Settings").performClick(); wait("Appearance"); picture("large-settings")
-        compose.onNodeWithText("Analytics").performClick(); wait("Start counting"); picture("large-analytics"); repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = height * .7f, endY = height * .2f) } }; compose.waitForIdle(); compose.onNodeWithText("Start counting").assertIsDisplayed().performClick(); wait("What you use"); picture("large-numbers")
+        compose.onNodeWithText("Labels").performClick(); wait("New label"); picture("large-labels"); compose.onNodeWithText("Menu").performClick(); wait("Unfinished"); picture("large-menu")
+        compose.onNodeWithText("Settings").performScrollTo().performClick(); wait("Appearance"); picture("large-settings")
+        compose.onNodeWithText("Analytics").performScrollTo().performClick(); wait("Start counting"); picture("large-analytics"); repeat(3) { compose.onRoot().performTouchInput { swipeUp(startY = height * .7f, endY = height * .2f) } }; compose.waitForIdle(); compose.onNodeWithText("Start counting").assertIsDisplayed().performClick(); wait("What you use"); picture("large-numbers")
     }
 
     @Test fun setupFitsAndTheTipsDoToo() {
@@ -69,7 +70,7 @@ class LargeTextTest {
             if (step == 3) compose.onNodeWithText("Bring in a backup").performScrollTo().assertIsDisplayed()
             compose.onNodeWithText(if (step == 3) "Start writing" else "Next").assertIsDisplayed().performClick()
         }
-        wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("Search memos")
+        wait("Still to do"); compose.onNodeWithText("Memos").performClick(); wait("All memos")
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(tipsAgain = true, tipsDone = emptySet(), pinsFolded = true)) }
         wait("Keep it on top"); picture("large-tip")
         compose.onNodeWithText("No more tips").assertIsDisplayed()

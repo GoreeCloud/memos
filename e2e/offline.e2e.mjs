@@ -84,8 +84,16 @@ test('the way back to an earlier version is an ordinary update',async()=>{
 test('the kept copy answers only for the files of the app',async()=>{
  await kept(page);
  const files=await page.evaluate(async()=>{const [name]=await window.caches.keys();return (await (await window.caches.open(name)).keys()).map(request=>new URL(request.url).pathname);});
- const built=(await readdir(folder,{recursive:true,withFileTypes:true})).filter(entry=>entry.isFile()&&entry.name!=='sw.js').length;
+ const built=(await readdir(folder,{recursive:true,withFileTypes:true})).filter(entry=>entry.isFile()&&entry.name!=='sw.js'&&!entry.parentPath.endsWith('reader')).length;
  assert.equal(files.length,built);assert.ok(!files.includes('/sw.js'));
  served.length=0;const other=await context.newPage(),response=await other.goto(`http://127.0.0.1:${port}/api/memos`);
  assert.equal(response.status(),404);assert.deepEqual(served.filter(path=>path.startsWith('/api')),['/api/memos']);
+});
+test('the part that reads photos is kept on first use, outlives a new version, and a changed file is refused',async()=>{
+ const read=tab=>tab.evaluate(()=>new Promise(done=>{const worker=new Worker(new URL('reader/reader.js',document.baseURI));worker.onmessage=event=>done(event.data.failed?'failed':'read');worker.onerror=event=>{event.preventDefault();done('failed');};worker.postMessage({pixels:new Uint8Array(10_000).fill(255),width:100,height:100});}));
+ await kept(page);await page.reload();await page.locator('.empty').waitFor();assert.equal(served.filter(path=>path.startsWith('/reader')).length,0,'it was fetched before anybody asked');
+ const engine=join(folder,'reader','engine.js'),good=await readFile(engine);await writeFile(engine,good+'\n;');assert.equal(await read(page),'failed');await writeFile(engine,good);
+ assert.equal(await read(page),'read');
+ await publish('Memos two');await update(page);await page.locator('.banner').filter({hasText:'new version'}).getByRole('button',{name:'Reload'}).click();await page.waitForFunction(()=>document.title==='Memos two');
+ await offline();await page.reload();await page.locator('.empty').waitFor();assert.equal(await read(page),'read');
 });

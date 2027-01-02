@@ -1,6 +1,6 @@
 # Implemented features
 
-Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T10:59:42+00:00
+Internal revision rev.7 · External edition unassigned · Last edited 2027-01-02T13:04:55+00:00
 
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
@@ -9,8 +9,9 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 | Masonry board | Two to eight columns by width, one with wide memos on a phone. Stable columns, pinned group, drawing only near the screen. The newest memos show before the rest has been read | `core/masonry.test.ts`, browser tests at five widths and with 5,000 memos |
 | Offline | Opens and saves without a connection after one visit. New versions wait for the person, damaged ones are refused | `e2e/offline.e2e.mjs`, with the server switched off |
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
-| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, colors | Browser tests |
+| Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, colors, undo and redo | `core/steps.test.ts`, browser tests |
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
+| Text from a photo | Printed English words from a photo, a dropped or a pasted picture, shown first and then added as a list or as text. Read on the device, the photo is not kept | `core/photo-text.test.ts`, browser tests, and `PhotoTest` on Android |
 | Organizing | Pin, color, label, archive, trash, restore, undo, permanent deletion | Storage and browser tests |
 | Several at once | Up to 200 memos: label, color, pin, archive, restore, trash, export, delete | `core/bulk.test.ts`, storage and browser tests |
 | Finding | Search in titles, text, checklists and labels with highlights, and label filters. Find inside a memo, with a count, next and previous. A memo opened from a search shows the words at once | Core and browser tests |
@@ -42,6 +43,14 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 - **Speed,** measured on December 25, 2026 with `e2e/speed.mjs` in Chrome 159, until the change is on the screen, 95th percentile. The targets are 100 ms for a save and 200 ms for a search. With 50,000 made-up memos a save took 50 ms and a search 65 ms on one computer. On another one (two cores of a 2.8 GHz Xeon) the same version took 67 to 70 ms and about 300 ms, so **the search target is not met everywhere.** With the processor slowed four times both targets are missed. No real phone has been measured.
 - **Opening shows the newest memos first.** With 50,000 memos the first screen comes after about 0.2 seconds and the whole board after about 3. Before, nothing showed for those 3 seconds. With 5,000 memos on a processor slowed four times it is 0.7 to 0.9 seconds and about 1.3. Until everything is there, counts stay hidden, and search, the archive and the trash wait.
 - The very first opening after an import or a restore in a new browser, or after the browser lost its settings, waits for the whole board as before.
+
+## Navigation on Android
+
+Dashboard with a search that stays in sight, Memos with tools, Labels, and Menu. Checked with phone tests, and for the search, its filters and the colors with unit tests. In development.
+
+## Long memos on the board
+
+“See more” opens a memo in place, and “See less” closes it again. Checked in the browser on a computer and a phone width, and for the order of the columns on Android with 400 made-up boards. In development.
 
 ## Colors
 

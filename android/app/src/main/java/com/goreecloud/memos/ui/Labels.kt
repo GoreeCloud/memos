@@ -13,12 +13,15 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.triStateToggleable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.compositionLocalOf
@@ -37,6 +40,7 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.state.ToggleableState
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.goreecloud.memos.Board
@@ -65,7 +69,7 @@ fun labelTint(name: String, plain: Color? = null): Color {
 @Composable
 fun LabelSheet(start: List<String>, board: Board, onChange: (List<String>) -> Unit, onColor: (String, Paper) -> Unit, onClose: () -> Unit) {
     var chosen by rememberSaveable { mutableStateOf(start) }
-    val known = remember(board.memos, chosen) { (board.memos.flatMap { it.labels } + chosen).distinct().sortedBy { it.lowercase() } }
+    val known = remember(board.memos, board.labelColors, chosen) { (board.memos.flatMap { it.labels } + board.labelColors.keys + chosen).distinct().sortedBy { it.lowercase() } }
     Sheet(onClose) {
         LabelList("Labels", known, { ToggleableState(it in chosen) }, { null }, onColor) { label, on ->
             val next = withLabel(chosen, label, on)
@@ -78,7 +82,7 @@ fun LabelSheet(start: List<String>, board: Board, onChange: (List<String>) -> Un
 @Composable
 fun LabelsForMany(memos: List<Memo>, board: Board, onLabel: (String, Boolean) -> Unit, onColor: (String, Paper) -> Unit, onDone: () -> Unit) {
     val shared = remember(memos) { sharedLabels(memos) }
-    val known = remember(board.memos) { board.memos.flatMap { it.labels }.distinct().sortedBy { it.lowercase() } }
+    val known = remember(board.memos, board.labelColors) { (board.memos.flatMap { it.labels } + board.labelColors.keys).distinct().sortedBy { it.lowercase() } }
     fun state(label: String) = when (shared[label] ?: 0) { 0 -> ToggleableState.Off; memos.size -> ToggleableState.On; else -> ToggleableState.Indeterminate }
     Sheet(onDone) {
         LabelList("Labels for ${count(memos.size)}", known, ::state, { label ->
@@ -136,14 +140,58 @@ private fun ColumnScope.LabelList(title: String, known: List<String>, state: (St
 @Composable
 private fun Dot(color: Paper) = Box(Modifier.size(30.dp).background(colors.tint(color), CircleShape).border(1.dp, colors.outline, CircleShape))
 
-/** Settings, Labels: every label with its color. A tap opens the sheet to change it. */
+/** Every label with its color, and what is in it. A tap shows its memos, the dots change it. */
 @Composable
-fun LabelsPage(model: MemosModel, board: Board, onShow: (String) -> Unit) {
-    val all = remember(board.memos) { allLabels(board.memos) }
+fun LabelsScreen(model: MemosModel, board: Board, onShow: (String) -> Unit) {
+    val used = remember(board.memos) { allLabels(board.memos).toMap() }
+    val all = remember(used, board.labelColors) { (used.keys + board.labelColors.keys).distinct().sortedBy { it.lowercase() } }
+    val names = remember(board.memos) { board.memos.filter { it.status == Status.Active }.flatMap { memo -> memo.labels.map { it to memo.name } }.groupBy({ it.first }, { it.second }) }
     var open by rememberSaveable { mutableStateOf<String?>(null) }
-    if (all.isEmpty()) Text("You have no labels yet. Hold a memo and tap Label to make the first one.", Modifier.padding(top = 6.dp), style = Type.help, color = colors.soft)
-    for ((name, memos) in all) SettingRow(name, count(memos), Modifier.clickable(role = Role.Button) { open = name }, lead = { Dot(LocalLabelColors.current[name] ?: Paper.Neutral) }) { Symbol(Symbols.ChevronRight, 20, colors.soft) }
-    open?.let { name -> if (all.any { it.first == name }) LabelEditor(name, model, board, { open = null; onShow(name) }) { open = null } else open = null }
+    var making by rememberSaveable { mutableStateOf(false) }
+    Column(Modifier.fillMaxWidth().verticalScroll(rememberScrollState()).statusBarsPadding().padding(horizontal = 22.dp).padding(bottom = 150.dp)) {
+        Row(Modifier.fillMaxWidth().padding(start = 2.dp, top = 32.dp, bottom = 8.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text("Labels", Modifier.weight(1f).semantics { heading() }, style = Type.page)
+            Row(Modifier.heightIn(min = 48.dp).clip(CircleShape).background(colors.tonal).clickable(role = Role.Button) { making = true }.padding(start = 13.dp, end = 18.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Symbol(Symbols.Plus, 20)
+                Text("New label", style = Type.section)
+            }
+        }
+        if (board.ready && all.isEmpty()) Empty("No labels yet", "A label keeps memos together that belong together. A memo can have several.", "Make the first one") { making = true }
+        for (name in all) Column {
+            Row(Modifier.fillMaxWidth().heightIn(min = 82.dp).clip(RoundedCornerShape(16.dp)).clickable(onClickLabel = "Show these memos", role = Role.Button) { onShow(name) }, verticalAlignment = Alignment.CenterVertically) {
+                Column(Modifier.weight(1f).padding(vertical = 10.dp)) {
+                    Row(Modifier.clip(CircleShape).background(labelTint(name)).padding(horizontal = 15.dp, vertical = 7.dp), horizontalArrangement = Arrangement.spacedBy(9.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(name, Modifier.weight(1f, fill = false), style = Type.row.copy(fontWeight = FontWeight.SemiBold), maxLines = 1, overflow = TextOverflow.Ellipsis)
+                        Text("${names[name]?.size ?: 0}", style = Type.row)
+                    }
+                    val inside = names[name].orEmpty()
+                    Text(if (inside.isNotEmpty()) inside.take(5).joinToString(", ") else if ((used[name] ?: 0) > 0) "Only in the archive" else "No memo has it yet", Modifier.padding(top = 7.dp), style = Type.help, color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+                RoundButton(Symbols.More, "Change $name", { open = name })
+            }
+            Box(Modifier.fillMaxWidth().height(1.dp).background(colors.line))
+        }
+    }
+    open?.let { name -> if (name in all) LabelEditor(name, model, board, { open = null; onShow(name) }) { open = null } else open = null }
+    if (making) NewLabel(all, onMake = { name, color -> model.colorLabel(name, color); making = false }) { making = false }
+}
+
+@Composable
+private fun NewLabel(all: List<String>, onMake: (String, Paper) -> Unit, onClose: () -> Unit) = Sheet(onClose) {
+    var typed by rememberSaveable { mutableStateOf("") }
+    var color by rememberSaveable { mutableStateOf(Paper.Neutral.id) }
+    val name = cleanLabel(typed)
+    val there = all.firstOrNull { it.equals(name, ignoreCase = true) }
+    val paper = Paper.of(color) ?: Paper.Neutral
+    fun make() { if (name.isNotEmpty() && there == null) onMake(name, paper) }
+    Text("New label", Modifier.padding(bottom = 16.dp).semantics { heading() }, style = Type.thought.copy(fontSize = Type.thought.fontSize * 1.2f))
+    Column(Modifier.fillMaxWidth().border(1.5.dp, colors.line, RoundedCornerShape(18.dp)).padding(start = 16.dp, end = 16.dp, top = 8.dp, bottom = 11.dp)) {
+        Text("Name", style = Type.small, color = colors.soft)
+        LineField(typed, { typed = it }, "Name of the new label", Modifier.fillMaxWidth(), capitals = true, onAction = ::make)
+    }
+    if (there != null) Text("“$there” is there already.", Modifier.padding(top = 8.dp), style = Type.help, color = colors.danger)
+    Papers(paper, { color = it.id }, Modifier.padding(top = 18.dp, bottom = 16.dp), labels = true) { LabelSample(name.ifEmpty { "New label" }, colors.tint(paper)) }
+    YellowButton("Make this label", ::make, Modifier.align(Alignment.End), enabled = name.isNotEmpty() && there == null, height = 50)
 }
 
 @Composable

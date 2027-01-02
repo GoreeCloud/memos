@@ -9,7 +9,9 @@ import * as storage from './store.ts';
 import {Dialog} from './dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
 import {LinkPicker,optionId,PICKER} from './link-picker.tsx';
+import {dropsFile,PhotoDialog,pictureIn} from './photo-dialog.tsx';
 import {looksLikeList} from '../../core/guide.ts';
+import {changeEnd,Steps} from '../../core/steps.ts';
 import {paper,Swatches} from './colors.tsx';
 import {press,Tip,type Guide} from './tip.tsx';
 import {failed,isUnexpected} from './analytics.ts';
@@ -27,6 +29,8 @@ type Props={
 const copy=(draft:Draft):Draft=>({title:draft.title,body:draft.body,labels:[...draft.labels],items:draft.items.map(item=>({...item})),color:draft.color});
 const message=(error:unknown)=>error instanceof Error?error.message:String(error);
 const newItem=():Item=>({id:crypto.randomUUID(),text:'',done:false});
+// The fields of the memo itself, not the ones for finding or adding a label.
+const MINE='.editor-title,.editor-body,.editor-item input';
 const isEmpty=(draft:Draft)=>!draft.title.trim()&&!draft.body.trim()&&!draft.items.some(item=>item.text.trim());
 
 export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onRestored,notify}:Props){
@@ -52,6 +56,11 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
   }};
  },[graph,start.memo?.id]);
  const latest=useRef(known);latest.current=known;
+ const [steps]=useState(()=>new Steps(draft)),[can,setCan]=useState({undo:false,redo:false});
+ useLayoutEffect(()=>{
+  steps.note(draft,performance.now());
+  setCan(old=>old.undo===steps.canUndo&&old.redo===steps.canRedo?old:{undo:steps.canUndo,redo:steps.canRedo});
+ },[draft,steps]);
  const [names]=useState(()=>new LinkNames(id=>{const found=latest.current.graph.visible.get(id);return found?nameOf(found):null;},name=>latest.current.named(name)));
  const shown=useMemo(()=>names.toNames(draft.body),[names,draft.body]),links=useMemo(()=>names.links(shown),[names,shown]);
  const caret=useRef<[number,number]|null>(null);
@@ -61,6 +70,31 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
   if(names.toNames(stored)!==node.value){const at=names.toNames(names.toCodes(node.value.slice(0,node.selectionStart))).length;caret.current=[at,at];}
   update({body:stored});
  }
+
+ // The browser only knows about single fields. These steps also know ticks, lists, labels and colors.
+ function travel(back:boolean){
+  const next=back?steps.undo():steps.redo();if(!next)return;
+  if(next.body!==draft.body&&document.activeElement===body.current){const to=names.toNames(next.body),at=changeEnd(shown,to);caret.current=[at,at];}
+  setError('');setLinking(null);setDraft(next);
+ }
+ // Lines from a photo are one step. The note about them goes when something else is done.
+ const [photo,setPhoto]=useState<{first?:File}|null>(null),[added,setAdded]=useState<{text:string;draft:Draft}|null>(null);
+ const justAdded=added?.draft===draft?added:null;
+ useEffect(()=>{if(!added)return;const timer=window.setTimeout(()=>setAdded(null),9_000);return ()=>window.clearTimeout(timer);},[added]);
+ function addFromPhoto(next:Draft,count:number,list:boolean){
+  setError('');setPreview(false);setLinking(null);setDraft(next);setPhoto(null);
+  setAdded({text:list?count+(count===1?' item':' items')+' added from your photo':'Text added from your photo',draft:next});
+  requestAnimationFrame(()=>{const area=scroller.current,last=list?area?.querySelector('.add-item'):body.current;last?.scrollIntoView({block:'end'});});
+ }
+ const moved=useRef(travel);moved.current=travel;
+ // The browser's own undo, for example from its menu or by shaking a phone, takes the same way.
+ useEffect(()=>{
+  const node=form.current!,own=(event:InputEvent)=>{
+   if(event.inputType!=='historyUndo'&&event.inputType!=='historyRedo'||!(event.target as Element).matches(MINE))return;
+   event.preventDefault();moved.current(event.inputType==='historyUndo');
+  };
+  node.addEventListener('beforeinput',own);return ()=>node.removeEventListener('beforeinput',own);
+ },[]);
 
  // Two opening brackets offer memos to link.
  const [linking,setLinking]=useState<{from:number;query:string}|null>(null),[choice,setChoice]=useState(0),dismissed=useRef(-1);
@@ -139,6 +173,12 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
 
  // A pause in typing keeps a draft in this browser, so closing the tab does not lose it.
  useEffect(()=>{
+  // Everything was taken back, so there is nothing unfinished any more.
+  if(!changed&&session.current.last&&!lock.current){
+   const current=session.current;setStatus('');
+   current.tail=current.tail.then(async()=>{if(current.last&&!lock.current){await storage.removeDraft(current.last).catch(()=>{});current.last=undefined;current.generation=0;}});
+   return;
+  }
   if(!changed||isEmpty(draft)||lock.current)return;
   setStatus('Keeping a draft…');let cancelled=false;const current=session.current;
   const timer=window.setTimeout(()=>{
@@ -170,7 +210,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
  async function discard(){lock.current=true;await clearDraft();onClose();if(changed)notify('Changes discarded');}
  async function save(asNew=false,close=true):Promise<boolean>{
   if(lock.current)return false;
-  if(!changed&&!asNew&&!start.checkpoint){if(close)onClose();return true;}
+  if(!changed&&!asNew&&!start.checkpoint){lock.current=close;await clearDraft();if(close)onClose();return true;}
   if(isEmpty(draft)&&!memo){lock.current=true;await clearDraft();if(close)onClose();return true;}
   const began=performance.now();lock.current=true;setSaving(true);setError('');
   try{
@@ -239,6 +279,10 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
   if(key==='enter'||key==='s'){event.preventDefault();void save();}
   // Pressed again in its own field, the browser's own search still opens.
   else if(key==='f'&&!event.shiftKey&&!event.altKey&&event.target!==findField.current){event.preventDefault();openFind();}
+  else if((key==='z'||key==='y'&&event.ctrlKey&&!event.shiftKey)&&!event.altKey){
+   const at=event.target as Element;if(at.matches('input[type=text],input[type=search],textarea')&&!at.matches(MINE))return;
+   event.preventDefault();travel(key==='z'&&!event.shiftKey);
+  }
   else if(event.target===body.current&&(key==='b'||key==='i')){event.preventDefault();wrap(key==='b'?'**':'*');}
  }
  const tool=(label:string,icon:IconName,run:()=>void,pressed?:boolean,disabled?:boolean)=><button type="button" className="icon-button" title={label} aria-label={label} aria-pressed={pressed} disabled={disabled} onClick={run}><Icon name={icon}/></button>;
@@ -247,14 +291,17 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
  // Doing it is enough, with or without the tip.
  useEffect(()=>{if(draft.items.length)guide.done('checklist');},[draft.items.length>0,guide]);
  useEffect(()=>{if(links.length||panel==='links')guide.done('link');},[links.length>0,panel,guide]);
- const calm=!preview&&panel==='none'&&!find&&!linking&&!error,listTip=calm&&guide.open('checklist')&&!draft.items.length&&looksLikeList(draft.body),linkTip=calm&&!listTip&&guide.open('link')&&graph.visible.size>3&&!!draft.body.trim();
+ const calm=!preview&&panel==='none'&&!find&&!linking&&!error&&!photo,listTip=calm&&guide.open('checklist')&&!draft.items.length&&looksLikeList(draft.body),linkTip=calm&&!listTip&&guide.open('link')&&graph.visible.size>3&&!!draft.body.trim();
  const inEditor=(label:string)=>()=>form.current?.querySelector(`[aria-label="${label}"]`),keep=()=>[body.current,form.current?.querySelector('.editor-foot .primary')??null];
  const painted=!!links.length||!!inBody.length||!!linking;
 
  return <Dialog label={memo?'Edit memo':'New memo'} {...paper(draft.color,'editor'+(tight?' tight':'')+(linking?' linking':''))} onDismiss={()=>void save()}>
-  <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
+  <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}
+   onPaste={event=>{const first=pictureIn(event.clipboardData);if(first&&!event.clipboardData.types.includes('text/plain')){event.preventDefault();setPhoto({first});}}}
+   onDragOver={event=>{if(dropsFile(event.dataTransfer))event.preventDefault();}} onDrop={event=>{if(!dropsFile(event.dataTransfer))return;event.preventDefault();const first=pictureIn(event.dataTransfer);if(first)setPhoto({first});else setError('Only a picture can be dropped here.');}}>
    <header className="editor-head">
     <input ref={title} className="editor-title" aria-label="Title" placeholder="Title" maxLength={240} value={draft.title} onChange={event=>update({title:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();body.current?.focus();}}}/>
+    {tool('Undo','undo',()=>travel(true),undefined,!can.undo)}{tool('Redo','redo',()=>travel(false),undefined,!can.redo)}
     {!find&&<button ref={findButton} type="button" className="icon-button" title="Find in this memo" aria-label="Find in this memo" onClick={openFind}><Icon name="search"/></button>}
    </header>
    {find&&<div className="find" role="search" aria-label="In this memo" onKeyDown={event=>{if(event.key==='Escape'){event.preventDefault();event.stopPropagation();closeFind();}}}>
@@ -280,6 +327,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     }}/>}
    </div>
    {error&&<div className="editor-error" role="alert"><Icon name="alert" size={18}/><p>{error}</p>{conflict&&<button type="button" className="button" onClick={()=>{setConflict(false);setMemo(null);void save(true);}}>Save as a new memo</button>}</div>}
+   <div className="editor-note" role="status">{justAdded&&<div className="toast"><span>{justAdded.text}</span><button type="button" onClick={()=>{setAdded(null);travel(true);}}>Undo</button></div>}</div>
    {linking&&<LinkPicker ref={picker} found={suggestions} query={linking.query} current={choice} choose={choose}/>}
    <p className="unseen" role="status">{linking?suggestions.length?suggestions.length+(suggestions.length===1?' memo':' memos')+' to link':'No memo has that name':''}</p>
    <footer className="editor-foot">
@@ -290,6 +338,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     </div>
     <div className="editor-tools">
      {tool('Connections','link',()=>setPanel(panel==='links'?'none':'links'),panel==='links')}
+     {tool('Text from a photo','scan',()=>setPhoto({}))}
      {memo&&tool('Version history','clock',()=>setPanel(panel==='history'?'none':'history'),panel==='history')}
     </div>
     <Swatches value={draft.color} onPick={color=>update({color})}/>
@@ -298,6 +347,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     <button type="submit" className="button primary" disabled={saving}>Done</button>
    </footer>
   </form>
+  {photo&&<PhotoDialog draft={draft} first={photo.first} onAdd={addFromPhoto} onCancel={()=>setPhoto(null)}/>}
   <Tip when={listTip} guide={guide} title="Make it a checklist" target={inEditor('Turn text into checklist')} keep={keep}>{press()} here and every line becomes something to tick off.</Tip>
   <Tip when={linkTip} guide={guide} title="Link your memos" target={inEditor('Connections')} keep={keep}>Type <kbd>[[</kbd> and pick a memo by its name, or open Connections here.</Tip>
  </Dialog>;

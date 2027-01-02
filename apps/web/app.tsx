@@ -205,6 +205,8 @@ export function App(){
   if(route.label)first.draft.labels=[route.label];
   edit(first);
  },[edit,route.label]);
+ const [unfolded,setUnfolded]=useState<ReadonlySet<string>>(()=>new Set());
+ const unfold=useCallback((memo:Memo)=>setUnfolded(old=>{const next=new Set(old);if(!next.delete(memo.id))next.add(memo.id);return next;}),[]);
  const openById=useCallback((id:string)=>{const memo=byId.current.get(id);if(memo)open(memo);},[open]);
  const toggle=useCallback((memo:Memo)=>{setSelection(old=>{if(old.length>=MAX_BULK_MEMOS&&!old.some(x=>x.id===memo.id)){notify('You can select up to '+MAX_BULK_MEMOS+' memos at a time');return old;}return toggleMemoSelection(old,memo);});},[notify]);
  const remove=useCallback((targets:MemoSelection[])=>setQuestion({title:targets.length===1?'Delete this memo forever?':`Delete ${targets.length} memos forever?`,body:'All saved versions are deleted too. This cannot be undone.',action:'Delete forever',danger:true,run:()=>{void commit(()=>storage.purge(targets),targets.length===1?'Memo deleted':targets.length+' memos deleted').then(()=>{setSelection([]);setReading(null);});}}),[commit]);
@@ -215,7 +217,7 @@ export function App(){
  },[notify,memoTitle]);
 
  const actions=useMemo<TileActions>(()=>({
-  open:memo=>open(memo,searched.current),select:toggle,openById,memoTitle,
+  open:memo=>open(memo,searched.current),select:toggle,openById,memoTitle,unfold,
   pin:memo=>{if(!memo.pinned)guide.done('pin');void patch(memo,{pinned:!memo.pinned},memo.pinned?'Unpinned':'Pinned');},
   archive:memo=>void patch(memo,{status:'archived'},'Archived'),
   restore:memo=>void patch(memo,{status:'active'},memo.status==='trashed'?'Restored':'Back on the board'),
@@ -230,7 +232,7 @@ export function App(){
    ];
    setMenu({...at,label:'Actions for '+nameOf(memo),items,returnTo:from,...(trashed?{}:{color:memo.color,onColor:(color:Color)=>{if(sameColor(memo.color)!==color)void patch(memo,{color},'Color changed');}})});
   },
- }),[open,toggle,openById,patch,memoTitle,copyMemo,remove,guide]);
+ }),[open,toggle,openById,unfold,patch,memoTitle,copyMemo,remove,guide]);
 
  async function bulk(action:BulkAction,done:(count:number)=>string){
   let targets:MemoSelection[];
@@ -298,7 +300,7 @@ export function App(){
 
  const lines=previewLines[preferences.preview],minTile=(width:number)=>minimumTileFor(preferences.tileSize,width);
  const board=(list:readonly Memo[],label:string)=><MasonryBoard memos={list} label={label} minTile={minTile} layoutKey={preferences.tileSize+preferences.preview+preferences.tickedLast} estimate={(memo,width)=>estimate(memo,width,lines)}
-  render={memo=><MemoTile memo={memo} query={shownQuery} selected={selected.has(memo.id)} selecting={selecting} lines={lines} tickedLast={preferences.tickedLast} actions={actions}/>}/>;
+  render={memo=><MemoTile memo={memo} query={shownQuery} selected={selected.has(memo.id)} selecting={selecting} lines={lines} unfolded={unfolded.has(memo.id)} tickedLast={preferences.tickedLast} actions={actions}/>}/>;
  useEffect(()=>{
   if(route.view==='settings'&&!route.page&&wasOn.current){const section=document.getElementById('settings-'+wasOn.current);section?.scrollIntoView({block:'center'});section?.querySelector('summary')?.focus({preventScroll:true});}
   wasOn.current=route.page;
