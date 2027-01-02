@@ -1,4 +1,4 @@
-import {colors,validate,isMemoId,isUTCTimestamp,type Memo,type Draft} from './model.ts';
+import {isColor,validate,isMemoId,isUTCTimestamp,type Memo,type Draft} from './model.ts';
 import {makeCheckpoint,MAX_DRAFTS,type CaptureCheckpoint,type DraftTarget} from './capture.ts';
 
 export const MAX_BACKUP_BYTES=32*1024*1024;
@@ -29,7 +29,7 @@ function parseRecords(raw:unknown):Memo[]{
  if(!isMemoId(id)||ids.has(id))throw Error("Invalid or duplicate memo ID");ids.add(id);
  if(!Number.isSafeInteger(m.revision)||Number(m.revision)<1)throw Error("Invalid revision");
  if(typeof m.status!=="string"||!["active","archived","trashed"].includes(m.status)||typeof m.pinned!=="boolean"||(m.status!=="active"&&m.pinned))throw Error("Invalid memo state");
- if(!Array.isArray(m.labels)||!Array.isArray(m.items)||!colors.includes(m.color as Draft["color"]))throw Error("Invalid memo content");
+ if(!Array.isArray(m.labels)||!Array.isArray(m.items)||!isColor(m.color))throw Error("Invalid memo content");
  if(!isUTCTimestamp(updatedAt))throw Error('Invalid memo timestamp');
  const rawDraft:Draft={title:text(m.title,240),body:text(m.body,100000),labels:m.labels.map(x=>text(x,80)),items:m.items.map(x=>{const i=object(x);if(typeof i.done!=="boolean")throw Error("Invalid checklist state");return {id:text(i.id,80),text:text(i.text,1000),done:i.done};}),color:m.color as Draft["color"]};
  const draft=validate(rawDraft);
@@ -55,7 +55,7 @@ function parseDrafts(raw:unknown):CaptureCheckpoint[]{
   const row=object(value),id=text(row.id,80),createdAt=text(row.createdAt,40),draft=object(row.draft);
   if(ids.has(id))throw Error('Duplicate draft checkpoint ID');ids.add(id);
  if(!isUTCTimestamp(createdAt))throw Error('Invalid draft timestamp');
-  if(!Array.isArray(draft.labels)||!Array.isArray(draft.items)||!colors.includes(draft.color as Draft['color']))throw Error('Invalid draft content');
+  if(!Array.isArray(draft.labels)||!Array.isArray(draft.items)||!isColor(draft.color))throw Error('Invalid draft content');
   let target:DraftTarget|null=null;
   if(row.target!==null){
    const t=object(row.target);

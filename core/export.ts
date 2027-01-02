@@ -2,7 +2,7 @@
 // it can never become a path outside the zip, or markup and script in the page.
 import {itemsToLines,orderItems} from './checklist.ts';
 import {parseMarkdown,type Inline} from './markdown.ts';
-import {compareUTC,type Memo,type Status} from './model.ts';
+import {shownColor,compareUTC,type Memo,type Status} from './model.ts';
 import {NOT_AVAILABLE} from './names.ts';
 import type {ZipFile} from './zip.ts';
 
@@ -33,7 +33,7 @@ export function memoToMarkdown(memo:Memo,titleOf:(id:string)=>string|null,pathOf
   const name=titleOf(id),path=pathOf(id);
   return name===null?NOT_AVAILABLE:path?`[${linkText(name)}](${encodeURI(up+path).replace(/[()#?]/g,c=>'%'+c.charCodeAt(0).toString(16).toUpperCase())})`:name;
  });
- const about=['updated: '+memo.updatedAt,...(memo.labels.length?['labels: '+JSON.stringify(memo.labels)]:[]),...(memo.pinned?['pinned: true']:[]),...(memo.status!=='active'?[memo.status+': true']:[]),...(memo.color!=='neutral'?['color: '+memo.color]:[])];
+ const about=['updated: '+memo.updatedAt,...(memo.labels.length?['labels: '+JSON.stringify(memo.labels)]:[]),...(memo.pinned?['pinned: true']:[]),...(memo.status!=='active'?[memo.status+': true']:[]),...(memo.color!=='neutral'?['color: '+(memo.color.startsWith('#')?JSON.stringify(memo.color):memo.color)]:[])];
  return ['---\n'+about.join('\n')+'\n---',memo.title&&'# '+memo.title,links(memo.body).trimEnd(),links(itemsToLines(memo.items))].filter(part=>part.trim()).join('\n\n')+'\n';
 }
 export function markdownFiles(memos:readonly Memo[],nameOf:Naming,titleOf:(id:string)=>string|null):ZipFile[]{
@@ -92,7 +92,7 @@ export function memosToPage(memos:readonly Memo[],{heading,titleOf,date,now,tick
  const plain=(text:string)=>{let at=0,html='';for(const match of text.matchAll(code)){html+=escape(text.slice(at,match.index))+link(match[1]);at=match.index+match[0].length;}return html+escape(text.slice(at));};
  const article=(memo:Memo)=>{
   const thought=!memo.title&&!memo.items.length&&memo.body.length<=70&&!memo.body.includes('\n'),done=memo.items.filter(item=>item.done).length;
-  return `<article id="memo-${memo.id}" class="paper-${memo.color}${thought?' thought':''}">`+(memo.title?`<h3>${escape(memo.title)}</h3>`:'')+(memo.body.trim()?`<div class="text">${body(memo.body,link)}</div>`:'')
+  return `<article id="memo-${memo.id}" class="paper-${shownColor(memo.color)}${thought?' thought':''}">`+(memo.title?`<h3>${escape(memo.title)}</h3>`:'')+(memo.body.trim()?`<div class="text">${body(memo.body,link)}</div>`:'')
   +(memo.items.length?`<ul class="items">${orderItems(memo.items,tickedLast).map(item=>`<li${item.done?' class="done"':''}><i role="img" aria-label="${item.done?'Done':'Not done'}"></i><span>${plain(item.text)}</span></li>`).join('')}</ul>`:'')
   +(memo.labels.length?`<ul class="labels" aria-label="Labels">${memo.labels.map(label=>`<li>${escape(label)}</li>`).join('')}</ul>`:'')
   +`<p class="when"><time datetime="${memo.updatedAt}">${escape(date(memo.updatedAt))}</time>${memo.items.length?`<span>${done} of ${memo.items.length} done</span>`:''}</p></article>`;

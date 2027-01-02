@@ -73,7 +73,7 @@ class SyncTest {
         val memo = Words(Draft(title = "Cabin"), pinned = false, status = Status.Active, updatedAt = "2026-12-20T08:00:00.000Z").json()
         fun content(value: JsonElement, vararg trail: String) = Content(value, trail.toList()).json()
         device.incoming(listOf(
-            Row("memo:a", 1, content(JsonObject(memo + ("color" to JsonPrimitive("berry"))), "x")), Row("memo:b", 2, content(memo)), Row("other:c", 3, content(memo, "x")),
+            Row("memo:a", 1, content(JsonObject(memo + ("color" to JsonPrimitive("Berry!"))), "x")), Row("memo:b", 2, content(memo)), Row("other:c", 3, content(memo, "x")),
             Row("memo:../d", 4, content(memo, "x")), Row("clash:e", 5, content(JsonObject(mapOf("memo" to JsonPrimitive("a"))), "x")), Row("memo:g", 6, JsonPrimitive("text")), Row("memo:f", 7, content(memo, "x")),
         ))
         assertEquals(setOf("memo:f"), device.entries.keys)

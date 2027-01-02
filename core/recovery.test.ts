@@ -92,3 +92,10 @@ test('recovery file decoding rejects malformed UTF-8 and oversized bytes',()=>{
  assert.throws(()=>decodeRecoveryFile(new Uint8Array([0xc3,0x28])));
  assert.throws(()=>decodeRecoveryFile(new Uint8Array(3),2),/byte limit/);
 });
+
+test('a backup keeps colors that this version does not know, and refuses what is no color',()=>{
+ const memo=create({...blank(),title:'Trip',color:'future-1'},'a','2026-12-25T08:00:00Z'),draft=makeCheckpoint({...blank(),body:'Later',color:'#e66b73'},null,'d','2026-12-25T08:00:00Z');
+ const source=encodeRecoveryBundle({memos:[memo],history:[memo],drafts:[draft]}),back=parseRecoveryBundle(source);
+ assert.deepEqual(back.memos,[memo]);assert.deepEqual(back.drafts,[draft]);
+ for(const [from,to] of [['"future-1"','"Future!"'],['"#e66b73"','"#nothex"']]){assert.ok(source.includes(from));assert.throws(()=>parseRecoveryBundle(source.replaceAll(from,to)),from);}
+});
