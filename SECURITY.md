@@ -1,6 +1,6 @@
 # Security
 
-Memos is development software. Report problems through GitHub issues without private memo text, or through a private security advisory if the details would put people at risk.
+Memos is development software. Report security problems to GoreeCloud Support, as described under [Report a problem](#report-a-problem). Other problems can go into a GitHub issue, without private memo text.
 
 ## Protections in place
 
@@ -25,3 +25,13 @@ Memos is development software. Report problems through GitHub issues without pri
 ## Later
 
 A future server must check every request, separate each person's data, limit uploads, support sign-out everywhere, and never be public by default. None of that exists yet.
+
+## Report a problem
+
+Security problems in Memos go to **GoreeCloud Support**, like those of every GoreeCloud product. Please don't open a public issue.
+
+1. Open the [private form](https://github.com/GoreeCloud/support/security/advisories/new). Only GoreeCloud can read what you write there. You need a GitHub account.
+2. Write "Memos", and the version or the commit.
+3. Say what happens and how to make it happen again. Leave out passwords, keys and personal data, yours and those of other people.
+
+Support has no server of its own yet. Until it has, this form on GitHub takes its place.
