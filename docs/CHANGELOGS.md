@@ -1,6 +1,10 @@
 # Changelogs
 
-Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T01:25:18+00:00
+Internal revision rev.6 · External edition unassigned · Last edited 2027-01-02T08:48:27+00:00
+
+## Web backup compatibility, development
+
+The web app now keeps Android label colors and timestamps through a full backup and restore. Selected exports exclude unrelated appearances. This change preserves backup data and adds no color editor. The browser database advances to version 4. See [storage and rollback](../ARCHITECTURE.md#storage).
 
 ## Sync rules, development
 

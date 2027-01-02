@@ -285,7 +285,7 @@ test('multipart recovery rejects orphan history rather than silently excluding i
  const name='orphan-'+crypto.randomUUID(),s=createMemoStore(name);
  try{
   await s.add({...blank(),title:'valid'});await s.close();
-  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open(name,3);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
+  const db=await new Promise<IDBDatabase>((resolve,reject)=>{const req=indexedDB.open(name,4);req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);});
   try{
    await new Promise<void>((resolve,reject)=>{
     const tx=db.transaction('history','readwrite');tx.objectStore('history').add(create({...blank(),title:'orphan'},'orphan','2026-12-15T08:00:00Z'));tx.oncomplete=()=>resolve();tx.onabort=()=>reject(tx.error);

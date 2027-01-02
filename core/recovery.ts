@@ -71,14 +71,28 @@ function parseDrafts(raw:unknown):CaptureCheckpoint[]{
   return checkpoint;
  });
 }
-export type RecoveryBundle={memos:Memo[];history:Memo[];drafts?:CaptureCheckpoint[]};
+export const MAX_LABEL_LOOKS=10_000;
+export type LabelLook={name:string;color:Draft['color'];updatedAt:string};
+function parseLooks(value:unknown):LabelLook[]{
+ if(!Array.isArray(value)||value.length>MAX_LABEL_LOOKS)throw Error('Invalid label appearance list');
+ const names=new Set<string>();
+ return value.map(raw=>{
+  const row=object(raw),name=text(row.name,80),updatedAt=text(row.updatedAt,40);
+  if(!name||name.trim()!==name||names.has(name)||!isColor(row.color)||!isUTCTimestamp(updatedAt))
+   throw Error('Invalid or duplicate label appearance');
+  names.add(name);
+  return {name,color:row.color,updatedAt};
+ });
+}
+export type RecoveryBundle={labels?:LabelLook[];memos:Memo[];history:Memo[];drafts?:CaptureCheckpoint[]};
 export function encodeRecoveryBundle(bundle:RecoveryBundle):string{
- const source=JSON.stringify({format:'goreecloud-memos-history',version:bundle.drafts===undefined?1:2,memos:bundle.memos,history:bundle.history,...(bundle.drafts===undefined?{}:{drafts:bundle.drafts})});
+ const source=JSON.stringify({format:'goreecloud-memos-history',version:bundle.drafts===undefined&&!bundle.labels?1:2,labels:bundle.labels,memos:bundle.memos,history:bundle.history,drafts:bundle.drafts??(bundle.labels?[]:undefined)});
  parseRecoveryBundle(source);
  return source;
 }
 export function parseRecoveryBundle(source:string):RecoveryBundle{
  const envelope=parseEnvelope(source);
+ if(envelope.labels!==undefined&&envelope.version!==2)throw Error('Label appearances require version 2');
  if(envelope.format==='goreecloud-memos-local'&&envelope.version===1){
   if(envelope.drafts!==undefined)throw Error('Draft collection requires recovery format version 2');
   const memos=parseRecords(envelope.memos);return {memos,history:memos};
@@ -96,7 +110,7 @@ export function parseRecoveryBundle(source:string):RecoveryBundle{
   const last=latest.get(note.id);
   if(!last||JSON.stringify(last)!==JSON.stringify(note))throw Error('Current memo does not match latest history revision');
  }
- if(envelope.version===2)return {memos,history,drafts:parseDrafts(envelope.drafts)};
+ if(envelope.version===2)return {memos,history,drafts:parseDrafts(envelope.drafts),...(envelope.labels===undefined?{}:{labels:parseLooks(envelope.labels)})};
  if(envelope.drafts!==undefined)throw Error('Draft collection requires recovery format version 2');
  return {memos,history};
 }
@@ -106,12 +120,13 @@ const recoveryPrefix='{"format":"goreecloud-memos-history","version":2,"memos":[
 const historyPrefix='],"history":[';
 const draftsPrefix='],"drafts":[';
 const recoverySuffix=']}';
-type RecoverySection='memos'|'history'|'drafts';
+const labelsPrefix='],"labels":[';
+type RecoverySection='memos'|'history'|'drafts'|'labels';
 export function createRecoveryWriter(maxBytes=MAX_BACKUP_BYTES){
  if(!Number.isSafeInteger(maxBytes)||maxBytes<1||maxBytes>MAX_BACKUP_BYTES)throw Error('Invalid recovery byte limit');
  const encoder=new TextEncoder();
- const sections:Record<RecoverySection,string[]>={memos:[],history:[],drafts:[]};
- const limits={memos:MAX_BACKUP_MEMOS,history:MAX_HISTORY_RECORDS,drafts:MAX_DRAFTS};
+ const sections:Record<RecoverySection,string[]>={memos:[],history:[],drafts:[],labels:[]};
+ const limits={memos:MAX_BACKUP_MEMOS,history:MAX_HISTORY_RECORDS,drafts:MAX_DRAFTS,labels:MAX_LABEL_LOOKS};
  let bytes=encoder.encode(recoveryPrefix+historyPrefix+draftsPrefix+recoverySuffix).length;
  if(bytes>maxBytes)throw Error('Backup exceeds byte limit');
  function append(section:RecoverySection,record:unknown){
@@ -119,31 +134,31 @@ export function createRecoveryWriter(maxBytes=MAX_BACKUP_BYTES){
   if(rows.length>=limits[section])throw Error('Recovery record limit exceeded: '+section);
   const serialized=JSON.stringify(record);
   if(typeof serialized!=='string')throw Error('Invalid recovery record');
-  const next=bytes+encoder.encode(serialized).length+(rows.length?1:0);
+  const next=bytes+encoder.encode(serialized).length+(rows.length?1:section==='labels'?labelsPrefix.length:0);
   if(next>maxBytes)throw Error('Backup exceeds byte limit');
   rows.push(serialized);bytes=next;
  }
  function finish(){
-  const source=recoveryPrefix+sections.memos.join(',')+historyPrefix+sections.history.join(',')+draftsPrefix+sections.drafts.join(',')+recoverySuffix;
+  const source=recoveryPrefix+sections.memos.join(',')+historyPrefix+sections.history.join(',')+draftsPrefix+sections.drafts.join(',')+(sections.labels.length?labelsPrefix+sections.labels.join(','):'')+recoverySuffix;
   parseRecoveryBundle(source);
   return source;
  }
  // Add a complete memo/history group atomically; do not split a memo's revisions.
  function tryAppendBundle(bundle:RecoveryBundle):boolean{
-  const pending={memos:bundle.memos,history:bundle.history,drafts:bundle.drafts??[]};
-  const staged:Record<RecoverySection,string[]>={memos:[],history:[],drafts:[]};
+  const pending={memos:bundle.memos,history:bundle.history,drafts:bundle.drafts??[],labels:bundle.labels??[]};
+  const staged:Record<RecoverySection,string[]>={memos:[],history:[],drafts:[],labels:[]};
   let next=bytes;
-  for(const section of ['memos','history','drafts'] as const){
+  for(const section of ['memos','history','drafts','labels'] as const){
    const rows=sections[section];
    if(rows.length+pending[section].length>limits[section])return false;
    for(const record of pending[section]){
     const serialized=JSON.stringify(record);
-    next+=encoder.encode(serialized).length+(rows.length+staged[section].length?1:0);
+    next+=encoder.encode(serialized).length+(rows.length+staged[section].length?1:section==='labels'?labelsPrefix.length:0);
     if(next>maxBytes)return false;
     staged[section].push(serialized);
    }
   }
-  for(const section of ['memos','history','drafts'] as const)for(const row of staged[section])sections[section].push(row);
+  for(const section of ['memos','history','drafts','labels'] as const)for(const row of staged[section])sections[section].push(row);
   bytes=next;return true;
  }
  return {append,finish,tryAppendBundle,size:()=>bytes};
