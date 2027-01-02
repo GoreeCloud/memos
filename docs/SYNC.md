@@ -1,6 +1,6 @@
 # The same memos on every device
 
-Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:19:35+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T00:10:39+00:00
 
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
@@ -14,7 +14,7 @@ This is the agreement between a device and the Memos service. A person writes on
 | `clash:ID` | The version that lost its place when two devices changed the same words. `memo` names the memo, `words` holds the version |
 | `draft:ID` | Something unfinished |
 | `labels` | The colors of labels, one entry for each label |
-| `settings` | Choices that are the same everywhere |
+| `settings` | Choices that are the same everywhere. Open Sync carries them separately |
 
 Widgets and the number of columns stay on each device. Earlier versions of memos and the numbers of Analytics are not in this first agreement. They follow once the memos themselves work.
 
@@ -60,6 +60,22 @@ When both sides went on from a version that nobody has any more, different words
 - Numbers of one person have no gaps that fill up later: whoever saw 8 has everything up to 8.
 - It limits size, count and rate, and says when to try again.
 - It writes no content, title, label or key of a memo into its logs.
+
+## One round of sync
+
+The [draft OpenAPI contract](sync.openapi.json) describes three calls. The client in `core/sync-api.ts` takes an exchange function. Tests supply it in memory. No app has network access through this code.
+
+1. Read `GET /v1/sync/state`. Compare the epoch with the account’s saved epoch. A new epoch starts the read at zero.
+2. Send `POST /v1/sync/read` with the epoch, cursor and page limit. Apply a complete, validated page in increasing order. If more rows remain, read again before writing.
+3. Send `POST /v1/sync/write` with up to 200 changes. Each names its own base. The server must check the epoch and base at commit, serialize positions per person and return results in input order. A stale epoch rejects the request with 409. Read state again. A changed item requires another read. Pause on refusal and keep unsent work.
+
+An accepted write updates that item’s base. Only reads advance the page cursor, so an intervening change to a different item cannot be skipped. A lost reply leaves the sent trail available for reconciliation. Preserve a deletion’s trail separately if the storage engine clears content. Never use an unconditional delete. Check the version even when deleting.
+
+Use a separate store for each account. Keep settings with Open Sync. The adapter must bind each round to one authenticated session, cancel it on sign-out, pass its abort signal to the round and transport, and discard late replies. Enforce HTTPS, origin checks for browser writes and per-person authorization on every call. Reject ambiguous credentials. Do not log bodies, tokens or memo keys.
+
+Bound decoded response bytes before parsing. Reject duplicate JSON fields. Limit requests to 1 MiB, responses to 4 MiB and each content record to 900,000 UTF-8 bytes. A page can end early to stay in bounds. On 429, wait for Retry-After. A record over the limit stays on the device and is reported as refused. The client sends everything else first, so one long memo never holds up the others. What still waits after that is what the person has to shorten. Store a page and its cursor atomically, and persist sent trails before transmission.
+
+These are requirements for the service and storage adapters. Tests cover the protocol in memory. Live authentication, persistence, rate enforcement and recovery still need integration tests.
 
 ## How it is tested
 
