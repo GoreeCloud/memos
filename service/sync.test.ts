@@ -164,7 +164,7 @@ test('large content pages stop before the response byte cap',async t=>{
 test('the service refuses words that the client would reject or normalize',async t=>{
  const {alpha}=store(t),{epoch}=await alpha(state);
  for(const patch of [{title:'\u00a0Cabin'},{labels:['Rain\u3000']},{title:'',body:'\u2002',items:[]},
-  {title:'😀'.repeat(121)},{updatedAt:'2025-02-29T00:00:00Z'},{updatedAt:'2026-00-01T00:00:00Z'}]){
+  {title:'😀'.repeat(121)},{color:''},{color:'Teal'},{color:'7teal'},{color:'-teal'},{color:'deep sea'},{color:'a'.repeat(21)},{color:'#E66B73'},{color:'#e66b7'},{color:'#e66b733'},{color:'#'},{color:'téal'},{updatedAt:'2025-02-29T00:00:00Z'},{updatedAt:'2026-00-01T00:00:00Z'}]){
   assert.equal(await alpha(send,{epoch,changes:[change(key,memo(patch))]}),400);
  }
  assert.deepEqual((await alpha(read,{epoch,after:0,limit:10})).rows,[]);
@@ -253,4 +253,11 @@ test('a long memo in any script is stored when it fits the limit of the client, 
   const answer=await alpha(send,{epoch,changes:[change('draft:edge'+over+Buffer.from(sign).toString('hex'),{text})]});
   if(over)assert.equal(answer,413,sign);else assert.equal(answer.results[0].ok,true,sign);
  }
+});
+
+test('a color that the service has never heard of is stored and read back',async t=>{
+ const {as}=store(t),remote=as('alpha'),a=newDevice(),b=newDevice();
+ for(const [k,color] of [['memo:a','future-1'],['memo:b','#e66b73'],['memo:c','deep-sea-2'],['memo:d','a'.repeat(20)]])write(a,k,memo({color}));
+ await drain(a,remote);await drain(b,remote);
+ assert.deepEqual(shown(b),shown(a));assert.equal(shown(b)['memo:b'].color,'#e66b73');
 });

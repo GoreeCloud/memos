@@ -60,3 +60,11 @@ test('the page has the colors of the app',()=>{
   for(const [key,value] of Object.entries(pageColors[theme]))assert.ok(block.includes(`--${names[key]??'paper-'+key}:${value};`),`${theme} ${key}`);
  }
 });
+
+test('a color that this version does not know is plain on the page and keeps its name in the files',()=>{
+ const [teal,own]=[note('a',{title:'Trip',color:'future-1'}),note('b',{title:'Own',color:'#e66b73'})];
+ const page=memosToPage([teal,own],{heading:'x',titleOf:()=>null,date:v=>v,now:'n'});
+ assert.equal(page.match(/class="paper-neutral"/g)?.length,2);assert.ok(!page.includes('future-1')&&!page.includes('e66b73'));
+ assert.ok(memoToMarkdown(teal,()=>null).includes('\ncolor: future-1\n'));
+ assert.ok(memoToMarkdown(own,()=>null).includes('\ncolor: "#e66b73"\n'),'a # without quotes begins a comment');
+});

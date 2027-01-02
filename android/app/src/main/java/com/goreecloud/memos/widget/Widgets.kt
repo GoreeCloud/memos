@@ -277,8 +277,8 @@ object Widgets {
     fun choose(context: Context, widget: Int, provider: Class<*>): Intent = Intent(AppWidgetManager.ACTION_APPWIDGET_CONFIGURE, Uri.parse("memos://choose/$widget"), context, ChooseActivity::class.java)
         .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widget).putExtra(AppWidgetManager.EXTRA_APPWIDGET_PROVIDER, ComponentName(context, provider)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 
-    private fun widgetPaper(paper: Paper) = when (paper) { Paper.Neutral -> R.drawable.widget_neutral; Paper.Iris -> R.drawable.widget_iris; Paper.Moss -> R.drawable.widget_moss; Paper.Sand -> R.drawable.widget_sand; Paper.Sky -> R.drawable.widget_sky; Paper.Rose -> R.drawable.widget_rose; Paper.Peach -> R.drawable.widget_peach; Paper.Teal -> R.drawable.widget_teal; Paper.Lilac -> R.drawable.widget_lilac; Paper.Slate -> R.drawable.widget_slate }
-    private fun tilePaper(paper: Paper) = when (paper) { Paper.Neutral -> R.drawable.tile_neutral; Paper.Iris -> R.drawable.tile_iris; Paper.Moss -> R.drawable.tile_moss; Paper.Sand -> R.drawable.tile_sand; Paper.Sky -> R.drawable.tile_sky; Paper.Rose -> R.drawable.tile_rose; Paper.Peach -> R.drawable.tile_peach; Paper.Teal -> R.drawable.tile_teal; Paper.Lilac -> R.drawable.tile_lilac; Paper.Slate -> R.drawable.tile_slate }
+    private fun widgetPaper(paper: Paper) = when (paper) { Paper.Iris -> R.drawable.widget_iris; Paper.Moss -> R.drawable.widget_moss; Paper.Sand -> R.drawable.widget_sand; Paper.Sky -> R.drawable.widget_sky; Paper.Rose -> R.drawable.widget_rose; Paper.Peach -> R.drawable.widget_peach; Paper.Teal -> R.drawable.widget_teal; Paper.Lilac -> R.drawable.widget_lilac; Paper.Slate -> R.drawable.widget_slate; else -> R.drawable.widget_neutral }
+    private fun tilePaper(paper: Paper) = when (paper) { Paper.Iris -> R.drawable.tile_iris; Paper.Moss -> R.drawable.tile_moss; Paper.Sand -> R.drawable.tile_sand; Paper.Sky -> R.drawable.tile_sky; Paper.Rose -> R.drawable.tile_rose; Paper.Peach -> R.drawable.tile_peach; Paper.Teal -> R.drawable.tile_teal; Paper.Lilac -> R.drawable.tile_lilac; Paper.Slate -> R.drawable.tile_slate; else -> R.drawable.tile_neutral }
 
     // Measuring
 

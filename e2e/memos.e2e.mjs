@@ -605,3 +605,18 @@ test('extended palette stays within a narrow phone and survives reload',async()=
  await editor.getByRole('button',{name:'Done'}).tap();
  await page.locator('.tile.paper-teal').waitFor();
 });
+
+test('a color that only a newer app knows is shown plain and stays with the memo',async()=>{
+ for(const colorScheme of ['light','dark']){
+  await open({colorScheme});await fill([memo(1,{color:'future-1'}),memo(2),memo(3,{color:'#e66b73'}),memo(4,{color:'moss'})]);
+  const paper=async n=>tile('Memo '+n).evaluate(node=>getComputedStyle(node).backgroundColor),plain=await paper(2);
+  assert.equal(await paper(1),plain);assert.equal(await paper(3),plain);assert.notEqual(await paper(4),plain);
+ }
+ await page.getByRole('button',{name:'Open: Memo 1',exact:true}).click();await page.getByRole('dialog',{name:'Edit memo'}).waitFor();
+ const swatches=page.getByRole('dialog',{name:'Edit memo'}).getByRole('group',{name:'Color'}).getByRole('button');
+ assert.ok(await swatches.count()>=6);assert.ok(await swatches.evaluateAll(all=>all.every(one=>one.getAttribute('aria-pressed')==='false')),'no color is marked as chosen');
+ await page.getByLabel('Title').fill('Memo one');await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ assert.equal((await stored('m-1')).color,'future-1');assert.equal((await stored('m-1')).title,'Memo one');
+ await page.getByRole('button',{name:'Open: Memo one',exact:true}).click();await swatches.nth(2).click();await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ assert.equal((await stored('m-1')).color,'moss');
+});

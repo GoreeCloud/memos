@@ -1,5 +1,9 @@
 export const colors = ['neutral','iris','moss','sand','sky','rose','peach','teal','lilac','slate'] as const;
-export type Color = typeof colors[number];
+export type KnownColor = typeof colors[number];
+// A newer app can have colors that this one does not know. The memo keeps its color, and this app shows it plain.
+export type Color = KnownColor | (string&{});
+export const isColor = (value:unknown):value is Color => typeof value==='string'&&/^(?:[a-z][a-z0-9-]{0,19}|#[0-9a-f]{6})$/.test(value);
+export const shownColor = (color:Color):KnownColor => (colors as readonly string[]).includes(color)?color as KnownColor:'neutral';
 export type Status = 'active' | 'archived' | 'trashed';
 export type Item = {id:string; text:string; done:boolean};
 export type Memo = {id:string; title:string; body:string; labels:string[]; items:Item[]; color:Color; pinned:boolean; status:Status; revision:number; updatedAt:string};
@@ -21,7 +25,7 @@ export function compareUTC(a:string,b:string):number {
 }
 export function validate(draft:Draft):Draft {
  if (typeof draft.title !== 'string' || typeof draft.body !== 'string' || draft.title.length>240 || draft.body.length>100000) throw Error('Memo text exceeds limits');
- if (!colors.includes(draft.color) || !Array.isArray(draft.labels) || draft.labels.length>32 || draft.labels.some(x=>typeof x!=='string'||x.length>80)) throw Error('Invalid labels or color');
+ if (!isColor(draft.color) || !Array.isArray(draft.labels) || draft.labels.length>32 || draft.labels.some(x=>typeof x!=='string'||x.length>80)) throw Error('Invalid labels or color');
  if (!Array.isArray(draft.items) || draft.items.length>300 || draft.items.some(x=>!x||typeof x.id!=='string'||!x.id||x.id.length>80||typeof x.text!=='string'||x.text.length>1000||typeof x.done!=='boolean') || new Set(draft.items.map(x=>x.id)).size!==draft.items.length) throw Error('Invalid checklist');
  if (!draft.title.trim()&&!draft.body.trim()&&!draft.items.some(x=>x.text.trim())) throw Error('Enter a title, note or checklist');
  return {title:draft.title.trim(),body:draft.body,labels:[...new Set(draft.labels.map(x=>x.trim()).filter(Boolean))],items:draft.items.map(x=>({...x})),color:draft.color};

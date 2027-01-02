@@ -46,7 +46,7 @@ class BackupTest {
     @Test fun `refuses a damaged file as a whole`() {
         val good = String(file("web-backup.json"))
         for ((from, to) in listOf(
-            "\"version\":2" to "\"version\":3", "\"revision\":2" to "\"revision\":0", "\"color\":\"sky\"" to "\"color\":\"berry\"", "\"done\":true" to "\"done\":\"true\"",
+            "\"version\":2" to "\"version\":3", "\"revision\":2" to "\"revision\":0", "\"color\":\"sky\"" to "\"color\":\"Berry!\"", "\"done\":true" to "\"done\":\"true\"",
             "2026-12-19T08:00:00Z" to "2026-02-30T08:00:00Z", "\"id\":\"old-1\"" to "\"id\":\"../old\"", "\"title\":\"Packing\"" to "\"title\":\" Packing\"", "\"pinned\":true" to "\"pinned\":1", "\"history\":[" to "\"history\":[{},",
         )) {
             assertTrue(from, from in good)
@@ -54,6 +54,21 @@ class BackupTest {
         }
         for (bad in listOf("", "[]", "{", "{'format':1}", "\u0000", "{\"format\":\"goreecloud-memos-local\",\"version\":1,\"memos\":{}}")) assertThrows(bad, BackupProblem::class.java) { BackupFile.decode(bad.toByteArray()) }
         assertThrows(BackupProblem::class.java) { BackupFile.decode(byteArrayOf(0x7b, 0xC3.toByte(), 0x28)) }
+    }
+
+    @Test fun `keeps a color that only a newer app knows, in memos, versions, drafts and labels`() {
+        for (id in listOf("future-1", "#e66b73", "deep-sea-2")) {
+            val paper = Paper.of(id)!!
+            assertEquals(id, paper.id); assertEquals(Paper.Neutral, paper.shown); assertEquals(Paper.of(id), paper)
+            val memo = create(Draft("Trip", color = paper), "a", "2026-12-20T08:00:00.000Z")
+            val longer = revise(memo, 1, "2026-12-21T08:00:00.000Z", memo.draft.copy(title = "Long trip"))
+            assertEquals(paper, longer.color)
+            assertEquals(Paper.Moss, revise(memo, 1, "2026-12-21T08:00:00.000Z", memo.draft.copy(color = Paper.Moss)).color)
+            val backup = Backup(listOf(longer), listOf(memo, longer), listOf(KeptDraft("d", memo.updatedAt, Draft("Later", color = paper), null)), listOf(LabelLook("Travel", paper, memo.updatedAt)))
+            assertEquals(backup, BackupFile.decode(BackupFile.encode(backup)))
+        }
+        for (bad in listOf(null, "", "Teal", "7teal", "-teal", "deep sea", "a".repeat(21), "#E66B73", "#e66b7", "#", "teal\n")) assertEquals(bad, null, Paper.of(bad))
+        for (paper in Paper.entries) { assertEquals(paper, paper.shown); assertEquals(paper, Paper.of(paper.id)) }
     }
 
     @Test fun `restoring adds, updates, and never replaces what it does not know`() {

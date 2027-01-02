@@ -1,11 +1,11 @@
-import {colors,isMemoId,isUTCTimestamp,type Draft,type Memo} from './model.ts';
+import {isColor,isMemoId,isUTCTimestamp,type Draft,type Memo} from './model.ts';
 
 export const MAX_DRAFTS=50;
 export type DraftTarget=Pick<Memo,'id'|'revision'>;
 export type CaptureCheckpoint={id:string;createdAt:string;draft:Draft;target:DraftTarget|null;automatic?:true;generation?:number};
 export function makeCheckpoint(draft:Draft,target:DraftTarget|null,id:string,createdAt:string):CaptureCheckpoint{
  if(!isMemoId(id)||!isUTCTimestamp(createdAt))throw Error('Invalid checkpoint identity');
- if(typeof draft.title!=='string'||draft.title.length>240||typeof draft.body!=='string'||draft.body.length>100000||!colors.includes(draft.color))throw Error('Invalid draft content');
+ if(typeof draft.title!=='string'||draft.title.length>240||typeof draft.body!=='string'||draft.body.length>100000||!isColor(draft.color))throw Error('Invalid draft content');
  if(!Array.isArray(draft.labels)||draft.labels.length>32||draft.labels.some(l=>typeof l!=='string'||l.length>80))throw Error('Invalid draft labels');
  if(!Array.isArray(draft.items)||draft.items.length>300||draft.items.some(i=>!i||typeof i.id!=='string'||!i.id||i.id.length>80||typeof i.text!=='string'||i.text.length>1000||typeof i.done!=='boolean')||new Set(draft.items.map(i=>i.id)).size!==draft.items.length)throw Error('Invalid draft checklist');
  if(target&&(!isMemoId(target.id)||!Number.isSafeInteger(target.revision)||target.revision<1))throw Error('Invalid original memo revision');

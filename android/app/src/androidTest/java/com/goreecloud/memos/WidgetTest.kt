@@ -102,8 +102,8 @@ class WidgetTest {
         for ((look, dark) in listOf(light to false, night to true)) {
             same("canvas", R.color.canvas, look.canvas, dark); same("text", R.color.text, look.text, dark); same("soft", R.color.soft, look.soft, dark); same("mark", R.color.mark, look.mark, dark)
             same("on mark", R.color.on_mark, look.onMark, dark); same("shade", R.color.shade, look.shade, dark); same("tonal", R.color.tonal, look.tonal, dark); same("brand", R.color.sunflower, look.brand, dark); same("on brand", R.color.on_brand, look.onBrand, dark)
-            // Match by name rather than ordinal. A future Paper must add its own resource here
-            // before this test compiles, and every paper is compared in both appearances.
+            // Match by name rather than ordinal. A future Paper fails here until it has its own
+            // resource, and every paper is compared in both appearances.
             for (paper in Paper.entries) {
                 val resource = when (paper) {
                     Paper.Neutral -> R.color.paper_neutral
@@ -116,6 +116,7 @@ class WidgetTest {
                     Paper.Teal -> R.color.paper_teal
                     Paper.Lilac -> R.color.paper_lilac
                     Paper.Slate -> R.color.paper_slate
+                    else -> error("$paper has no color here")
                 }
                 same(paper.id, resource, look.paper(paper), dark)
             }
