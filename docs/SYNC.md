@@ -1,6 +1,6 @@
 # The same memos on every device
 
-Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:10:39+00:00
+Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
 
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 

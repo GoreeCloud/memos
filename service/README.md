@@ -1,6 +1,6 @@
 # Memos sync storage
 
-Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+Internal revision rev.2 · External edition unassigned · Last edited 2027-01-02T00:12:19+00:00
 
 The [Codi core](sync.codi) handles the three [draft protocol operations](../docs/SYNC.md#one-round-of-sync) in a transaction. The caller supplies the authenticated subject separately. The [test adapter](fixture.codi) accepts two synthetic names instead of authenticating anyone. It has no listener. Never expose it or give it real data.
 
@@ -26,4 +26,4 @@ Each request starts a fresh process in a temporary test directory. A call receiv
 
 ## Limits
 
-The fixture reads all of standard input before checking size. A future transport must bound input before allocation. Codi serializes non-ASCII characters as escapes, so the 900,000-byte storage ceiling can reject a large record earlier than the client. Draft and label payloads currently have structural checks only. SQLite storage is unencrypted. These tests do not qualify physical erasure, production backup recovery, real authentication, HTTP, rate limiting, mobile migration or a hosted database. No service is deployed.
+The fixture reads all of standard input before checking size. A future transport must bound input before allocation. The 900,000-byte limit of a record is counted in UTF-8, as the client counts it. Codi stores characters outside ASCII as escapes, so a stored record can take up to three times as much. Draft and label payloads currently have structural checks only. SQLite storage is unencrypted. These tests do not qualify physical erasure, production backup recovery, real authentication, HTTP, rate limiting, mobile migration or a hosted database. No service is deployed.
