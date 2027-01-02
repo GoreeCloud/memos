@@ -1,6 +1,6 @@
 # Architecture
 
-Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+Internal revision rev.2 · External edition unassigned · Last edited 2027-01-02T08:48:27+00:00
 
 ## Now
 
@@ -40,7 +40,7 @@ The app runs entirely in the browser. There is no server.
 
 ## Storage
 
-IndexedDB database `goreecloud-memos-development`, version 3: `memos` by `id`, `history` by `id` and `revision`, `drafts` by `id`. Preferences are one validated entry in local storage.
+IndexedDB database `goreecloud-memos-development`, version 4 stores `memos` by `id`, `history` by `id` and `revision`, `drafts` by `id` and `labelLooks` by name. The upgrade adds a store without rewriting notes. Older builds that explicitly open version 3 cannot reopen an upgraded database. Back up before upgrading. To go back, verify a full export and restore it in a separate clean profile. Keep the upgraded profile because older builds omit label appearances. Preferences are one validated entry in local storage.
 
 Analytics are kept apart from the memos, so no backup can carry them: one entry in local storage for the consent, and one per day with totals. The consent is read again for every number, so a no in one tab stops all of them. Fields that are not known are dropped when a day is read. `core/analytics.ts` holds the rules.
 

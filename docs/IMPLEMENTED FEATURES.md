@@ -1,6 +1,6 @@
 # Implemented features
 
-Internal revision rev.4 · External edition unassigned · Last edited 2027-01-02T09:00:30+00:00
+Internal revision rev.5 · External edition unassigned · Last edited 2027-01-02T10:59:42+00:00
 
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
@@ -17,6 +17,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 | Links | `[[` offers memos by name. Names are shown and fixed codes are stored, so a new title never breaks a link. Backlinks, and memos with shared labels | `core/names.test.ts`, `core/links.test.ts`, browser tests |
 | Version history | See and restore earlier versions | Storage and browser tests |
 | Two tabs | A stale change is refused and can be saved as a new memo | Storage and browser tests |
+| Label colors in backups | Preserves Android label colors and timestamps on restore and export. A selection carries only appearances referenced by the selected history. Local colors win. | `core/label-recovery.test.ts` |
 | Backup | Encrypted file or set, readable file or set, drafts only, selected memos | Recovery and storage tests. The encrypted file is also tested in the browser |
 | Labels | Rename, merge and remove on every memo and kept draft in one step, with undo. Archived memos and the trash are included | `core/labels.test.ts`, storage and browser tests |
 | Export | Markdown, one file per memo in a zip, or one web page without scripts, for a selection, a label or everything. Archived memos have their own section | `core/export.test.ts`, browser tests that open the files again |

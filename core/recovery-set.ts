@@ -1,4 +1,4 @@
-import {MAX_BACKUP_BYTES,parseRecoveryBundle,type RecoveryBundle} from './recovery.ts';
+import {MAX_LABEL_LOOKS,MAX_BACKUP_BYTES,parseRecoveryBundle,type RecoveryBundle} from './recovery.ts';
 import {MAX_PARTITION_BYTES,MAX_RECOVERY_PARTS,type RecoveryPart} from './partition.ts';
 import {MAX_DRAFTS} from './capture.ts';
 import {isMemoId} from './model.ts';
@@ -60,7 +60,8 @@ export async function verifyRecoverySet(manifestSource:string,files:readonly Rec
  if(files.length!==manifest.parts.length)throw Error('Incomplete or extra recovery parts');
  const byName=new Map(files.map(f=>[f.name,f.source]));
  if(byName.size!==files.length)throw Error('Duplicate recovery part names');
- const result:Required<RecoveryBundle>={memos:[],history:[],drafts:[]};
+ const names=new Set<string>();
+ const result:RecoveryBundle & {drafts:NonNullable<RecoveryBundle['drafts']>}={memos:[],history:[],drafts:[]};
  const ids=new Set<string>(),draftIds=new Set<string>();
  for(const entry of manifest.parts){
   const source=byName.get(entry.name);
@@ -69,6 +70,10 @@ export async function verifyRecoverySet(manifestSource:string,files:readonly Rec
   if(data.length!==entry.bytes||await digest(data)!==entry.sha256)throw Error('Recovery part checksum or size mismatch: '+entry.name);
   const bundle=parseRecoveryBundle(source),drafts=bundle.drafts??[];
   if(bundle.memos.length!==entry.memos||bundle.history.length!==entry.revisions||drafts.length!==entry.drafts)throw Error('Recovery part count mismatch');
+  for(const look of bundle.labels??[]){
+   if(names.has(look.name)||names.size>=MAX_LABEL_LOOKS)throw Error('Duplicate or excess label appearance across parts');
+   names.add(look.name);(result.labels??=[]).push(look);
+  }
   for(const memo of bundle.memos){if(ids.has(memo.id))throw Error('Duplicate memo across recovery parts');ids.add(memo.id);result.memos.push(memo);}
   for(const row of bundle.history)result.history.push(row);
   for(const draft of drafts){if(draftIds.has(draft.id))throw Error('Duplicate draft across recovery parts');draftIds.add(draft.id);result.drafts.push(draft);}
