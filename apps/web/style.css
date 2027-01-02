@@ -144,7 +144,9 @@ dialog::backdrop{background:var(--gc-scrim)}dialog[open]{animation:rise var(--gc
 .chip{display:inline-flex;align-items:center;gap:4px;color:var(--gc-text);font-size:13.5px;padding-right:4px}.chip button{display:grid;place-items:center;width:24px;height:24px;border-radius:50%}@media(hover:hover){.chip button:hover{background:var(--shade)}}
 .editor-error{display:flex;align-items:center;gap:10px;margin:0 16px 10px;padding:10px 14px;border-radius:16px;background:var(--gc-negative);color:var(--gc-on-negative)}.editor-error p{flex:1}
 .editor-foot{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px;padding:10px 16px 14px;border-top:1px solid var(--edge)}.editor-tools{display:flex}.editor-status{flex:1;min-width:120px;font-size:13px;color:var(--gc-text-soft);padding-left:10px}
-.editor-foot>.swatches{margin-left:auto}
+/* Two rows of five stay beside the tools. One long row would push Done to the other side. */
+.editor-foot>.swatches{margin-left:auto;max-width:182px}
+.editor-foot::before{content:'';order:1;flex-basis:100%;margin-top:-6px}
 .editor-foot .button{min-height:42px}.editor-foot .editor-status{order:1}.editor-foot .button{order:2}.editor-foot .editor-status{flex-basis:120px;min-width:0}
 .swatches{display:flex;flex-wrap:wrap;gap:8px}.swatch{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:var(--paper);box-shadow:inset 0 0 0 1.5px color-mix(in srgb,var(--gc-text),transparent 72%);transition:transform var(--gc-motion-fast)}@media(hover:hover){.swatch:hover{transform:scale(1.12)}}.swatch:is([aria-pressed=true],[aria-checked=true]){box-shadow:inset 0 0 0 2px var(--mark-ink);color:var(--mark-ink)}
 .panel{padding:16px 18px;border-radius:var(--gc-radius-md);background:var(--shade);display:flex;flex-direction:column;gap:10px}.panel h3{font-size:14px;font-weight:650}
@@ -220,7 +222,7 @@ summary{cursor:pointer;list-style:none;border-radius:12px}summary::-webkit-detai
 @media(max-width:599px){
  .editor-form{padding-bottom:var(--keyboard,0)}.editor-head .icon-button{margin-right:-6px}.find{margin:6px 14px 8px}.find .icon-button{width:40px}
  .picker{position:static;width:auto;margin:0 10px 10px;flex:none}.picker li{min-height:48px}.picker-tip{display:none}.editor.tight.linking .editor-foot{display:none}.editor.tight .picker{max-height:166px;overflow-y:auto}
- .editor{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}.editor-form{max-height:none}.editor-head{padding:18px 18px 4px}.editor-scroll{padding:4px 18px 18px}.editor-foot{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}.editor-foot>.swatches{margin:4px 8px;order:0}.editor-item .icon-button{opacity:1}
+ .editor{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border-radius:0}.editor-form{max-height:none}.editor-head{padding:18px 18px 4px}.editor-scroll{padding:4px 18px 18px}.editor-foot{padding:8px 10px calc(12px + env(safe-area-inset-bottom))}.editor-foot>.swatches{margin:4px 8px;max-width:none;order:0}.editor-foot::before{content:none}.editor-item .icon-button{opacity:1}
  .tile{--inset:13px;padding:14px var(--inset) 6px;gap:6px}.tile h3{font-size:16px}.tile.thought .tile-body{font-size:18px;line-height:24px}.tile footer{min-height:34px;margin-top:2px}.tile-meta{flex-wrap:wrap;column-gap:8px;line-height:1.3}.tile-body{font-size:14.5px}.tile-items .item{font-size:14.5px}.icon-button{width:44px;height:44px}.swatch{width:36px;height:36px}.editor-tools .icon-button{width:42px}
  .selection-row .button{padding:0 10px}.segments span{padding:9px 14px}
 }

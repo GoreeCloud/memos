@@ -606,6 +606,13 @@ test('extended palette stays within a narrow phone and survives reload',async()=
  await page.locator('.tile.paper-teal').waitFor();
 });
 
+test('on a computer, the colors stay beside the tools and Done stays on the right',async()=>{
+ await open();await page.keyboard.press('c');await page.getByLabel('Title').fill('Shop');await page.getByRole('button',{name:'Discard'}).waitFor();await page.waitForTimeout(400);
+ const box=selector=>page.locator(selector).first().boundingBox(),[foot,tools,colors,done]=await Promise.all(['.editor-foot','.editor-tools','.editor-foot .swatches','.editor-foot .primary'].map(box));
+ const right=one=>one.x+one.width;
+ assert.ok(colors.x>right(tools)&&colors.y<tools.y+tools.height,'the colors left the row of the tools');
+ assert.ok(right(foot)-right(done)<=17&&right(foot)-right(colors)<=17,'Done or the colors left the right side');
+});
 test('a color that only a newer app knows is shown plain and stays with the memo',async()=>{
  for(const colorScheme of ['light','dark']){
   await open({colorScheme});await fill([memo(1,{color:'future-1'}),memo(2),memo(3,{color:'#e66b73'}),memo(4,{color:'moss'})]);
