@@ -7,7 +7,7 @@ import {referenceIds} from '../../core/links.ts';
 import {decryptRecoverySet} from '../../core/encrypted-set.ts';
 import {verifyRecoverySet,type RecoveryFile} from '../../core/recovery-set.ts';
 import {createPartitionWriter,type RecoveryPart} from '../../core/partition.ts';
-import {createRecoveryWriter,parseRecoveryBundle,recoveryPatch,type RecoveryBundle} from '../../core/recovery.ts';
+import {MAX_LABEL_LOOKS,createRecoveryWriter,parseRecoveryBundle,recoveryPatch,type RecoveryBundle} from '../../core/recovery.ts';
 const PART=2_000;
 export const CHANGED='goreecloud-memos-changed';
 export function createMemoStore(name='goreecloud-memos-development'){
@@ -23,12 +23,13 @@ export function createMemoStore(name='goreecloud-memos-development'){
  function database():Promise<IDBDatabase>{
   if(opened)return opened;
   const attempt=new Promise<IDBDatabase>((resolve,reject)=>{
-   const request=indexedDB.open(name,3);let blocked=false;
+   const request=indexedDB.open(name,4);let blocked=false;
    const clear=()=>{if(opened===attempt)opened=undefined;};
    request.onupgradeneeded=()=>{
     const db=request.result,tx=request.transaction!;
     // A request rejected at the blocked event must not migrate later.
     if(blocked){tx.abort();return;}
+    if(!db.objectStoreNames.contains('labelLooks'))db.createObjectStore('labelLooks',{keyPath:'name'});
     const memos=db.objectStoreNames.contains('memos')?tx.objectStore('memos'):db.createObjectStore('memos',{keyPath:'id'});
     if(!db.objectStoreNames.contains('drafts'))db.createObjectStore('drafts',{keyPath:'id'});
     if(!db.objectStoreNames.contains('history')){
@@ -235,9 +236,20 @@ export function createMemoStore(name='goreecloud-memos-development'){
  async function restoreEncryptedSet(files:readonly {name:string;data:Uint8Array}[],passphrase:string):Promise<void>{return restoreBundle(await decryptRecoverySet(files,passphrase));}
  async function restoreBundle(bundle:RecoveryBundle):Promise<void>{
   const db=await database();return new Promise((resolve,reject)=>{
-   const tx=db.transaction(['memos','history','drafts'],'readwrite',{durability:'strict'});
+   const tx=db.transaction(['memos','history','drafts','labelLooks'],'readwrite',{durability:'strict'});
    const draftStore=tx.objectStore('drafts');let failure:unknown;
    tx.oncomplete=()=>{wrote(null);resolve();};tx.onabort=()=>reject(failure||tx.error||Error('Recovery import aborted'));
+   // Check capacity inside this same transaction. Existing local colors win.
+   const looks=tx.objectStore('labelLooks');
+   if(bundle.labels?.length){
+    const keys=looks.getAllKeys(undefined,MAX_LABEL_LOOKS+1);
+    keys.onsuccess=()=>{try{
+     const existing=new Set(keys.result);
+     const additions=bundle.labels!.filter(row=>!existing.has(row.name));
+     if(existing.size+additions.length>MAX_LABEL_LOOKS)throw Error('Too many label appearances');
+     for(const look of additions)looks.add(look);
+    }catch(e){failure=e;tx.abort();}};
+   }
    const count=draftStore.count();count.onsuccess=()=>{try{
     const drafts=bundle.drafts??[];
     if(count.result+drafts.length>MAX_DRAFTS)throw Error('Recovery exceeds local draft checkpoint limit');
@@ -250,18 +262,31 @@ export function createMemoStore(name='goreecloud-memos-development'){
  type ExportScope={kind:'all'}|{kind:'selected';targets:MemoSelection[]}|{kind:'drafts'};
  async function exportRecovery(scope:ExportScope):Promise<string>{
   const db=await database();return new Promise((resolve,reject)=>{
-   const writer=createRecoveryWriter(),tx=db.transaction(['memos','history','drafts'],'readonly');
+   const writer=createRecoveryWriter(),tx=db.transaction(['memos','history','drafts','labelLooks'],'readonly');
    let failure:unknown,failed=false;
    tx.oncomplete=()=>{try{resolve(writer.finish());}catch(e){reject(e);}};
    tx.onabort=()=>reject(failure||tx.error||Error('Snapshot read aborted'));
    function abort(error:unknown){if(!failed){failed=true;failure=error;tx.abort();}}
-   function appendCursor(section:'memos'|'history'|'drafts',request:IDBRequest<IDBCursorWithValue|null>){
+   const seen=new Set<string>();
+   function includeLooks(names:string[]){
+    if(scope.kind==='all')return;
+    for(const name of names){
+     if(seen.has(name))continue;
+     seen.add(name);
+     const req=tx.objectStore('labelLooks').get(name);
+     req.onsuccess=()=>{if(!failed&&req.result)try{writer.append('labels',req.result);}catch(e){abort(e);}};
+    }
+   }
+   function appendCursor(section:'memos'|'history'|'drafts'|'labels',request:IDBRequest<IDBCursorWithValue|null>){
     request.onsuccess=()=>{if(failed)return;try{
      const cursor=request.result;if(!cursor)return;
+     if(section==='drafts')includeLooks(cursor.value.draft.labels);
+     if(section==='history')includeLooks(cursor.value.labels);
      writer.append(section,cursor.value);cursor.continue();
     }catch(e){abort(e);}};
    }
    if(scope.kind==='all'){
+    appendCursor('labels',tx.objectStore('labelLooks').openCursor());
     for(const section of ['memos','history','drafts'] as const)appendCursor(section,tx.objectStore(section).openCursor());
    }else if(scope.kind==='drafts'){
     appendCursor('drafts',tx.objectStore('drafts').openCursor());
@@ -287,7 +312,7 @@ export function createMemoStore(name='goreecloud-memos-development'){
  async function exportDraftBackup():Promise<string>{return exportRecovery({kind:'drafts'});}
  async function exportPartitionedBackup():Promise<RecoveryPart[]>{
   const db=await database();return new Promise((resolve,reject)=>{
-   const writer=createPartitionWriter(),tx=db.transaction(['memos','history','drafts'],'readonly');
+   const writer=createPartitionWriter(),tx=db.transaction(['memos','history','drafts','labelLooks'],'readonly');
    let failure:unknown,failed=false,historyCount=0,visited=0;
    function abort(error:unknown){if(!failed){failed=true;failure=error;tx.abort();}}
    tx.onabort=()=>reject(failure||tx.error||Error('Multipart recovery read aborted'));
@@ -301,6 +326,12 @@ export function createMemoStore(name='goreecloud-memos-development'){
    memos.onsuccess=()=>{if(failed)return;try{
     const cursor=memos.result;
     if(!cursor){
+     const looks=tx.objectStore('labelLooks').openCursor(),metadata=createRecoveryWriter();
+     looks.onsuccess=()=>{if(failed)return;try{
+      const row=looks.result;
+      if(row){metadata.append('labels',row.value);row.continue();}
+      else writer.appendGroup(metadata.finish());
+     }catch(e){abort(e);}};
      const group=createRecoveryWriter(),request=tx.objectStore('drafts').openCursor();
      request.onsuccess=()=>{if(failed)return;try{
       const draft=request.result;
