@@ -1,5 +1,7 @@
 # GoreeCloud Memos
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+
 **Capture everything. Remember effortlessly.**
 
 Private quick notes on a masonry board. Memos keeps thoughts, checklists and links in your browser, without an account and without sending anything anywhere.
@@ -28,7 +30,7 @@ The full list, with evidence and limits, is in [implemented features](docs/IMPLE
 
 ## What it does not do yet
 
-There is no sync, server, sharing, attachments, reminders, AI or desktop app. An [Android app](android/README.md) is in development and not released. Memos in the browser are not encrypted, and clearing browser data removes them. Keep a backup. See [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md).
+The apps do not yet connect to the [local sync test harness](service/README.md). There is no live sync, server, sharing, attachments, reminders, AI or desktop app. An [Android app](android/README.md) is in development and not released. Memos in the browser are not encrypted, and clearing browser data removes them. Keep a backup. See [planned features](docs/PLANNED%20FEATURES.md) and the [roadmap](docs/ROADMAP.md).
 
 ## Run it
 

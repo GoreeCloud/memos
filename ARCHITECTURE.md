@@ -1,5 +1,7 @@
 # Architecture
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+
 ## Now
 
 The app runs entirely in the browser. There is no server.
@@ -50,7 +52,7 @@ The rules for keeping devices the same are written and tested in `core/merge.ts`
 
 - The Memos service owns memos and their sync. Open Sync carries only settings.
 
-The service will be written in Codi, which already runs web services, databases and Identity sign-in in its own tests. No Use Memos engine will be imported. Its archive format will be read with our own code. The earlier review stays in [IMPORTS](IMPORTS.md).
+The [Codi sync core](service/README.md) implements state, reads and conditional writes with SQLite in local tests. A network service, Identity and the hosted database adapter are still planned. No Use Memos engine will be imported. Its archive format will be read with our own code. The earlier review stays in [IMPORTS](IMPORTS.md).
 
 **Language.** GoreeCloud Codi is the default for code beneath the interface and becomes required for Stable once Codi reaches Candidate. `core/` is TypeScript today and has no interface or browser storage code, so it can move to Codi in parts. No engine is imported, so there is no engine to assess.
 

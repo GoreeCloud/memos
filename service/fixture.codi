@@ -1,0 +1,29 @@
+// Synthetic integration test only. No listener, tokens or real identities.
+// Run in the private temporary directory created by the test suite.
+use std.sqlite
+use sync
+
+fn request() -> Text! uses io, env, fs {
+    let a = args()
+    if a.len != 2 { fail "invalid" }
+    if not ["alpha", "beta"].contains(a[0]) { fail "denied" }
+    let raw = try read_input()
+    return sqlite.open("fixture.sqlite", fn(db) -> Text! {
+        try sync.prepare(db)
+        return sync.handle(db, a[0], a[1], raw)
+    })
+}
+
+fn main() uses io, env, fs {
+    let reply = request() catch why {
+        match why {
+            "denied" => print("401")
+            "invalid" => print("400")
+            "stale" => print("409")
+            "large" => print("413")
+            _ => print("503")
+        }
+        return
+    }
+    print(reply)
+}
