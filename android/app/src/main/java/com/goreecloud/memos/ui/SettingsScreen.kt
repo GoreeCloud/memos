@@ -218,7 +218,7 @@ private fun About() {
     Text("This is a development version. It has not been released.", Modifier.padding(vertical = 10.dp), style = Type.help)
     LinkRow("Source on GitHub", "Opens in your browser") { links.openUri("https://github.com/GoreeCloud/memos") }
     LinkRow("Report a problem or suggest a feature", "Opens in your browser") { links.openUri("https://github.com/GoreeCloud/memos/issues") }
-    Text("Built with Jetpack Compose, Kotlin (Apache-2.0) and GoreeCloud UI (MIT). Features inspired by Google Keep and Use Memos. No code or artwork from either is included, and Memos is not connected with them.", Modifier.padding(top = 18.dp), style = Type.small, color = colors.soft)
+    Text("Built with Jetpack Compose, Kotlin, Tesseract (Apache-2.0) and GoreeCloud UI (MIT). Features inspired by Google Keep and Use Memos. No code or artwork from either is included, and Memos is not connected with them.", Modifier.padding(top = 18.dp), style = Type.small, color = colors.soft)
 }
 
 /** The approved icon with its own round corners. */

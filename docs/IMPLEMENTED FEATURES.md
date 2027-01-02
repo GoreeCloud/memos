@@ -11,6 +11,7 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 | Capture | New memo, new checklist, paste onto the board, automatic drafts, resume after a closed tab | `core/capture.test.ts`, storage and browser tests |
 | Editor | Title, Markdown, preview, toolbar, checklist with keyboard control, labels, colors, undo and redo | `core/steps.test.ts`, browser tests |
 | Markdown | Headings, nested bullets and numbers, quotes, code, rules, links, bold, italic, strikethrough | `core/markdown.test.ts`, including hostile input |
+| Text from a photo | Printed English words from a photo, a dropped or a pasted picture, shown first and then added as a list or as text. Read on the device, the photo is not kept | `core/photo-text.test.ts`, browser tests, and `PhotoTest` on Android |
 | Organizing | Pin, color, label, archive, trash, restore, undo, permanent deletion | Storage and browser tests |
 | Several at once | Up to 200 memos: label, color, pin, archive, restore, trash, export, delete | `core/bulk.test.ts`, storage and browser tests |
 | Finding | Search in titles, text, checklists and labels with highlights, and label filters. Find inside a memo, with a count, next and previous. A memo opened from a search shows the words at once | Core and browser tests |

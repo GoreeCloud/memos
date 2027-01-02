@@ -32,3 +32,19 @@ Candidate provenance: corrected revision 4f2cf482e073c5638489f3108b69173e574464e
 The Use Memos export engine will not be imported, because the service will be written in Codi. The review above is kept as a description of the format, which Memos will read with its own code.
 
 No upstream code has been imported. This version adds GoreeCloud UI 1.3.0 (MIT, first-party), pinned by hash from its release, and three test tools that are not shipped: playwright-core (Apache-2.0), axe-core (MPL-2.0) and fake-indexeddb (Apache-2.0). `npm audit` reported no known vulnerabilities on this date. Notices for React and GoreeCloud UI still have to be packaged before anything is distributed.
+
+## January 2, 2027, text from a photo
+
+The web app and the Android app read the words in a photo on the device, with one shared engine in `public/reader/`. Nothing in it was changed.
+
+| What | Version | License | SHA-256 |
+| --- | --- | --- | --- |
+| `engine.js`, `tesseract-core-simd-lstm.js` of the npm package [tesseract.js-core](https://github.com/naptha/tesseract.js-core) | 6.1.2 | Apache-2.0 | `be3504705d7111d1d1f3f7f9dff326c26d334031ede36e31c4d3cf883027e982` |
+| `engine.wasm`, from the same package | 6.1.2 | Apache-2.0, with the libraries in `NOTICE` | `187d76742dfc0d8929f0b49a619f145bb6370730776c7bd0d3e20c6b2098808d` |
+| `eng.traineddata`, English, from [tessdata_fast](https://github.com/tesseract-ocr/tessdata_fast) | 4.1.0 | Apache-2.0 | `7d4322bd2a7749724879683fc3912cb542f19906c83bcc1a52132556427170b2` |
+
+- **Why it is needed.** The founder asked for the text of a photo in a memo. Recognizing print needs a trained model. The ways that Android and some browsers bring along are closed, missing on many devices, or send the photo away.
+- **Can it be smaller?** This is the smallest build that fits: one of several in the package, without the older method, and the small model instead of the accurate one (4 MB instead of 15 MB). The larger project around it, tesseract.js, is not used. A build without the picture formats would be smaller still and is a later step.
+- **Can we build it ourselves?** The part around it is ours: `reader.js` evens out shadows, turns the page, joins prices with their line and keeps the lines. The recognizing itself is years of work, so not now.
+- **What was checked.** The two engine files were compared with the package on npm, and the model with the tagged file on GitHub. The engine contains older copies of libraries for picture files. Memos never gives it a picture file, only gray dots that the browser or Android has drawn. In the web app it runs without any way to the network or to stored memos. `core/photo-text.test.ts` refuses a file with another hash.
+- **Not checked.** The source of the engine was not reviewed or built here.

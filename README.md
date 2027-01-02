@@ -13,6 +13,7 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 ## What it does
 
 - **A board that stays put.** Memos of any height pack into two to eight columns, with two on a phone. Ticking an item or changing a color never moves a memo to another column.
+- **Reads a photo for you.** Words from a recipe or a receipt become a list or text. Your device reads them by itself, and the photo is not kept.
 - **Works without a connection.** After the first visit the board opens offline. A new version waits until you ask for it.
 - **Quick capture.** Press `C`, or paste onto the board. Unfinished writing is kept as a draft if the tab closes.
 - **Formatting and checklists.** Markdown for headings, lists, quotes, code, links, bold, italic and strikethrough. Text turns into a checklist and back.

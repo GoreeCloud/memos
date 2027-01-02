@@ -183,3 +183,12 @@ fun LineField(value: String, onChange: (String) -> Unit, hint: String, modifier:
         decorator = { field -> Box(contentAlignment = Alignment.CenterStart) { if (text.text.isEmpty()) Text(hint, style = Type.row.copy(fontWeight = FontWeight.Normal), color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis); field() } },
     )
 }
+
+/** One line that says what just happened, and how to take it back. */
+@Composable
+fun Message(text: String, action: String?, onAction: () -> Unit) = Row(
+    Modifier.padding(horizontal = 16.dp).background(if (colors.dark) colors.text else colors.onBrand.copy(red = .13f, green = .12f, blue = .06f), CircleShape).heightIn(min = 48.dp).padding(start = 20.dp, end = if (action == null) 20.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
+) {
+    Text(text, Modifier.weight(1f, fill = false).padding(vertical = 10.dp), style = Type.help, color = colors.canvas)
+    if (action != null) QuietButton(action, onAction, color = if (colors.dark) colors.canvas else colors.brand)
+}

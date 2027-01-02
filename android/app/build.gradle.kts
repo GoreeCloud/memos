@@ -25,6 +25,8 @@ android {
         }
         debug { manifestPlaceholders["source"] = "development" }
     }
+    // The part that reads photos is the same as in the web app. Where it comes from is in IMPORTS.md.
+    sourceSets["main"].assets.srcDir("../../public/reader")
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

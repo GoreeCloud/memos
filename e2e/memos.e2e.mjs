@@ -672,3 +672,55 @@ test('a color that only a newer app knows is shown plain and stays with the memo
  await openFirst();await page.getByLabel('Title').fill('Memo one');await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
  assert.equal((await stored('m-1')).color,'future-1');assert.equal((await stored('m-1')).title,'Memo one');
 });
+
+// A page of a recipe as a camera would see it: on wood, a little askew, half in a shadow.
+const paper=(lines,turns=0)=>page.evaluate(async({lines,turns})=>{
+ const canvas=document.createElement('canvas');canvas.width=900;canvas.height=1100;const c=canvas.getContext('2d');c.translate(450,550);c.rotate(turns*Math.PI/2);
+ const w=turns%2?1100:900,h=turns%2?900:1100;c.fillStyle='#7d5334';c.fillRect(-w/2,-h/2,w,h);c.rotate(-.03);c.fillStyle='#f6f0e2';c.fillRect(-340,-400,680,800);c.fillStyle='#2f2a20';
+ lines.forEach((line,i)=>{c.font=(i?'30px':'bold 38px')+' serif';c.fillText(line,-280,-310+i*58);});
+ const shade=c.createLinearGradient(-340,-400,340,400);shade.addColorStop(.45,'rgba(0,0,0,0)');shade.addColorStop(.6,'rgba(0,0,0,.5)');c.fillStyle=shade;c.fillRect(-340,-400,680,800);
+ const blob=await new Promise(done=>canvas.toBlob(done,'image/png'));return [...new Uint8Array(await blob.arrayBuffer())];
+},{lines,turns}).then(bytes=>({name:'photo.png',mimeType:'image/png',buffer:Buffer.from(bytes)}));
+const cake=['LEMON CAKE','200 g flour','150 g sugar','3 eggs','2 lemons','120 g butter'];
+const lineFields=()=>page.locator('.photo-rows input').evaluateAll(nodes=>nodes.map(node=>node.value));
+const photo=()=>page.getByRole('dialog',{name:'Found in your photo'});
+test('words from a photo are shown first and then go into the memo, without the photo',async()=>{
+ const recipe=await paper(cake);await page.keyboard.press('c');await page.getByLabel('Title').fill('Lemon cake');await page.getByRole('textbox',{name:'Memo'}).fill('For Sunday, when Ana comes.');
+ await page.getByRole('button',{name:'Text from a photo'}).click();await page.getByText('It is not sent anywhere.').waitFor();assert.equal(await page.getByText('Take a photo').count(),0,'a computer offers a camera');
+ await accessible('choosing a photo');await shoot('photo-choose');
+ await page.getByLabel('Choose a photo').setInputFiles({name:'notes.txt',mimeType:'text/plain',buffer:Buffer.from('words')});await page.getByText('This file cannot be opened as a picture.').waitFor();
+ await page.getByLabel('Choose a photo').setInputFiles(recipe);await photo().waitFor({timeout:60_000});
+ assert.deepEqual(await lineFields(),cake.slice(1),'the name of the memo is said twice, or a line is missing');await photo().getByText('5 of 6 lines').waitFor();assert.equal(await page.locator('.photo-picture rect').count(),6);
+ await accessible('what was found');await shoot('photo-found');
+ await photo().getByLabel('Line 3',{exact:true}).fill('4 eggs');await photo().getByRole('button',{name:'Leave out line 5'}).click();await photo().getByText('4 of 6 lines').waitFor();
+ await photo().getByRole('radio',{name:'Text'}).check();assert.equal(await photo().getByRole('textbox',{name:'Text'}).inputValue(),'200 g flour\n150 g sugar\n4 eggs\n2 lemons');await photo().getByRole('radio',{name:'List'}).check();
+ await photo().getByRole('button',{name:'Add to memo'}).click();await page.getByText('4 items added from your photo').waitFor();await shoot('photo-added');
+ const items=()=>page.locator('.editor-item input[type=text]').evaluateAll(nodes=>nodes.map(node=>node.value));
+ assert.deepEqual(await items(),['200 g flour','150 g sugar','4 eggs','2 lemons']);assert.equal(await page.getByRole('textbox',{name:'Memo'}).inputValue(),'For Sunday, when Ana comes.');
+ await page.locator('.editor-note').getByRole('button',{name:'Undo'}).click();assert.deepEqual(await items(),[]);assert.equal(await page.getByText('added from your photo').count(),0);
+ await page.getByRole('button',{name:'Redo'}).click();assert.equal((await items()).length,4);await page.getByRole('button',{name:'Done'}).click();await toast('Saved');
+ const stored=await page.evaluate(async()=>{const db=await new Promise(done=>{const r=indexedDB.open('goreecloud-memos-development');r.onsuccess=()=>done(r.result);}),rows=await new Promise(done=>{const r=db.transaction('memos').objectStore('memos').getAll();r.onsuccess=()=>done(r.result);});db.close();return JSON.stringify(rows);});
+ assert.ok(stored.includes('4 eggs')&&!/image|blob:|base64/.test(stored)&&stored.length<1500,'more than words was stored');
+});
+test('a photo on its side is turned, a pasted picture is read, and an empty one says so',async()=>{
+ const side=await paper(cake,1),empty=await paper([]);await page.keyboard.press('c');
+ const paste=file=>page.evaluate(bytes=>{const data=new DataTransfer();data.items.add(new File([new Uint8Array(bytes)],'picture.png',{type:'image/png'}));const event=new Event('paste',{bubbles:true,cancelable:true});Object.defineProperty(event,'clipboardData',{value:data});(document.querySelector('.photo-body')??document.querySelector('.editor-body')).dispatchEvent(event);},[...file.buffer]);
+ await paste(side);await photo().waitFor({timeout:60_000});assert.deepEqual(await lineFields(),cake);await shoot('photo-side');
+ await photo().getByLabel('Another photo').setInputFiles(empty);await page.getByText('No words were found in this photo.').waitFor({timeout:60_000});
+ await page.keyboard.press('Escape');assert.equal(await page.getByRole('dialog',{name:'New memo'}).count(),1,'the memo closed too');
+});
+test('the part that reads photos is no way out of the browser',async()=>{
+ const starting=page.waitForEvent('worker');
+ const found=await page.evaluate(()=>new Promise((done,fail)=>{const worker=window.reading=new Worker(new URL('reader/reader.js',document.baseURI));worker.onmessage=event=>done(event.data);worker.onerror=()=>fail(Error('no reader'));worker.postMessage({pixels:new Uint8Array(10_000).fill(255),width:100,height:100});}));
+ assert.deepEqual(found,{lines:[],turns:0});
+ const open=await (await starting).evaluate(()=>['fetch','XMLHttpRequest','WebSocket','EventSource','WebTransport','BroadcastChannel','Worker','importScripts','indexedDB','caches'].filter(name=>typeof self[name]!=='undefined'));
+ assert.deepEqual(open,[]);await page.evaluate(()=>window.reading.terminate());
+});
+test('a phone offers its camera for the photo, and everything fits',async()=>{
+ await open({viewport:{width:390,height:844},isMobile:true,hasTouch:true,deviceScaleFactor:2});const recipe=await paper(cake);
+ await page.getByRole('button',{name:'New memo'}).first().click();await page.getByRole('button',{name:'Text from a photo'}).click();await page.getByText('It is not sent anywhere.').waitFor();
+ if(await page.evaluate(()=>matchMedia('(pointer:coarse)').matches)){assert.equal(await page.getByLabel('Take a photo').getAttribute('capture'),'environment');}
+ await shoot('photo-phone-choose');await page.getByLabel('Choose a photo').setInputFiles(recipe);await photo().waitFor({timeout:60_000});await shoot('photo-phone-found');
+ const box=await photo().getByRole('button',{name:'Add to memo'}).boundingBox();assert.ok(box.y+box.height<=844&&box.x+box.width<=390);assert.equal(await page.evaluate(()=>document.querySelector('.photo').scrollWidth<=innerWidth),true);
+ await photo().getByRole('button',{name:'Add to memo'}).click();await page.getByText('6 items added from your photo').waitFor();await shoot('photo-phone-added');
+});

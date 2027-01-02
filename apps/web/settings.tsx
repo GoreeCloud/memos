@@ -112,5 +112,5 @@ function About({notify}:{notify:(message:string)=>void}){
   <p>This is a development version. It has not been released.</p>
   {newVersion?<div className="row"><strong>A new version is ready.</strong><button type="button" className="button primary" onClick={openNewVersion}>Reload</button></div>:copy==='ready'&&<button type="button" className="button" disabled={checking} onClick={()=>void check()}>{checking?'Checking…':'Check for a new version'}</button>}
   <p className="link-row">{link('','Source on GitHub')}{link('/blob/main/docs/CHANGELOGS.md','Changes')}{link('/issues','Known issues')}{link('/releases','Updates')}{link('/blob/main/LICENSE','License')}</p>
-  <p className="soft">Built with React (MIT) and GoreeCloud UI (MIT). Google Keep and Use Memos inspired features. No code or artwork from either is included, and Memos is not connected with them.</p></>;
+  <p className="soft">Built with React (MIT), GoreeCloud UI (MIT) and Tesseract (Apache-2.0), which reads photos. Google Keep and Use Memos inspired features. No code or artwork from either is included, and Memos is not connected with them.</p></>;
 }

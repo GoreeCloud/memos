@@ -43,6 +43,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
@@ -50,6 +51,7 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.snapshotFlow
+import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -98,6 +100,7 @@ import com.goreecloud.memos.core.orderItems
 import com.goreecloud.memos.core.plainNames
 import com.goreecloud.memos.core.suggestLinks
 import com.goreecloud.memos.data.Choices
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.drop
 
 @OptIn(ExperimentalLayoutApi::class)
@@ -111,12 +114,18 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
     val latest by rememberUpdatedState(session)
     var saved by remember { mutableStateOf<Boolean?>(if (session.target != null || session.generation > 0) true else null) }
     var sheet by rememberSaveable { mutableStateOf<String?>(null) }
+    // What just came out of a photo. The line about it goes when something else is done.
+    var added by remember { mutableStateOf<Pair<String, Draft>?>(null) }
+    val photo = model.photo
+    val ways = rememberPhotoWays(state, photo)
     val finish = { focus.clearFocus(); model.finish(latest, state.draft(), state.pinned, shown = true) }
+    var toEnd by remember { mutableIntStateOf(0) }
     val spots = rememberSpots()
     val archived = session.target?.let { board.byId[it.id]?.status } == Status.Archived
 
     LaunchedEffect(state) { snapshotFlow { state.draft() }.drop(1).collect { saved = false; model.keep(latest, it) { done -> saved = done } } }
-    LaunchedEffect(state) { snapshotFlow { state.written() }.collect { state.note(it, SystemClock.uptimeMillis()) } }
+    LaunchedEffect(state) { snapshotFlow { state.written() }.collect { state.note(it, SystemClock.uptimeMillis()); if (added?.second != it) added = null } }
+    LaunchedEffect(added) { if (added != null) { delay(9_000); added = null } }
     LifecycleEventEffect(Lifecycle.Event.ON_STOP) { model.keepNow(latest, state.draft()) }
     BackHandler { if (state.finding != null) state.finding = null else finish() }
 
@@ -167,10 +176,11 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
             }
             val linking = state.linking
             if (linking != null) LinkPicker(suggestLinks(board.memos, linking.query, session.target?.id), board) { state.link(it); model.guide.done(Tip.Link) }
-            Tools(state, linking != null, spots, onList = { if (!state.toggleList()) model.tell("This text is too long for a checklist. An item can hold 1,000 characters.") else if (state.isList) model.guide.done(Tip.Checklist) }, onSheet = { sheet = it })
+            added?.let { (text, _) -> Box(Modifier.fillMaxWidth().padding(top = 6.dp), contentAlignment = Alignment.Center) { Message(text, "Undo") { added = null; state.undo(SystemClock.uptimeMillis()) } } }
+            Tools(state, linking != null, spots, onPhoto = { focus.clearFocus(); photo.start() }, onList = { if (!state.toggleList()) model.tell("This text is too long for a checklist. An item can hold 1,000 characters.") else if (state.isList) model.guide.done(Tip.Checklist) }, onSheet = { sheet = it })
         }
         val body = state.body.text
-        val calm = sheet == null && state.finding == null && state.linking == null && !state.isList && body.isNotBlank()
+        val calm = sheet == null && !photo.open && photo.found == null && state.finding == null && state.linking == null && !state.isList && body.isNotBlank()
         val tip = when {
             !calm -> null
             model.guide.open(Tip.Checklist, choices) && looksLikeList(body.toString()) -> Tip.Checklist
@@ -178,8 +188,14 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
             else -> null
         }
         TipNote(tip, model.guide, tip?.let { spots[it.name] }, listOfNotNull(spots["top"], spots["words"]))
+        photo.found?.let { found -> FoundScreen(state, photo, found) { next, text ->
+            state.take(next, SystemClock.uptimeMillis()); added = text to state.written(); photo.end()
+            toEnd++
+        } }
     }
 
+    LaunchedEffect(toEnd) { if (toEnd > 0) { withFrameNanos { }; withFrameNanos { }; scroll.animateScrollTo(scroll.maxValue) } }
+    if (photo.open) PhotoSheet(photo, ways)
     when (sheet) {
         "color" -> PaperSheet(state.color, { recent.used(it); state.color = it }, { MemoSample(state.draft()) { board.byId[it]?.name } }) { sheet = null }
         "labels" -> LabelSheet(state.labels, board, { state.labels = it }, model::colorLabel) { sheet = null }
@@ -199,7 +215,7 @@ fun EditorScreen(model: MemosModel, session: Writing, board: Board, choices: Cho
 }
 
 /** Keeps a text within its limit. With [onEnter], the text stays one paragraph and Enter goes on elsewhere. */
-private class Limit(private val most: Int, private val onEnter: (() -> Unit)?) : InputTransformation {
+internal class Limit(private val most: Int, private val onEnter: (() -> Unit)?) : InputTransformation {
     override fun TextFieldBuffer.transformInput() {
         if (onEnter != null && '\n' in asCharSequence()) {
             if (length == originalText.length + 1) { revertAllChanges(); onEnter() } else for (i in length - 1 downTo 0) if (asCharSequence()[i] == '\n') replace(i, i + 1, " ")
@@ -248,11 +264,11 @@ internal fun ItemRow(state: EditorState, item: EditItem, query: String = "", at:
 }
 
 @Composable
-private fun Tools(state: EditorState, linking: Boolean, spots: Spots, onList: () -> Unit, onSheet: (String) -> Unit) = Row(
+private fun Tools(state: EditorState, linking: Boolean, spots: Spots, onPhoto: () -> Unit, onList: () -> Unit, onSheet: (String) -> Unit) = Row(
     Modifier.padding(horizontal = 10.dp, vertical = 8.dp).fillMaxWidth().shadow(if (colors.dark) 0.dp else 6.dp, CircleShape, ambientColor = Color(0x4023200F), spotColor = Color(0x5023200F)).clip(CircleShape).background(colors.bar).border(1.dp, colors.edge, CircleShape).padding(horizontal = 3.dp, vertical = 3.dp),
     horizontalArrangement = Arrangement.SpaceBetween, verticalAlignment = Alignment.CenterVertically,
 ) {
-    // Eight tools share the width of any phone.
+    // Nine tools share the width of any phone.
     val each = Modifier.weight(1f)
     RoundButton(Symbols.Checklist, if (state.isList) "Turn the list into text" else "Turn the text into a list", onList, each.spot(spots, Tip.Checklist.name), on = state.isList)
     RoundButton(Symbols.Bold, "Bold", { state.wrap("**") }, each, enabled = state.canFormat)
@@ -260,6 +276,7 @@ private fun Tools(state: EditorState, linking: Boolean, spots: Spots, onList: ()
     RoundButton(Symbols.Heading, "Heading", { state.prefix("# ") }, each, enabled = state.canFormat)
     RoundButton(Symbols.Bullets, "Bullets", { state.prefix("- ") }, each, enabled = state.canFormat)
     RoundButton(Symbols.Link, "Link to a memo", { state.startLink() }, each.spot(spots, Tip.Link.name), on = linking, enabled = state.canLink)
+    RoundButton(Symbols.Scan, "Text from a photo", onPhoto, each)
     RoundButton(Symbols.Palette, "Color", { onSheet("color") }, each)
     RoundButton(Symbols.Tag, "Labels", { onSheet("labels") }, each)
 }

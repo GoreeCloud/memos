@@ -1,10 +1,10 @@
 name: Android
 on:
   pull_request:
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "public/reader/**", ".github/workflows/android.yml"]
   push:
     branches: [main]
-    paths: ["android/**", ".github/workflows/android.yml"]
+    paths: ["android/**", "public/reader/**", ".github/workflows/android.yml"]
 concurrency:
   group: memos-android-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true

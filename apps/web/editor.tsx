@@ -9,6 +9,7 @@ import * as storage from './store.ts';
 import {Dialog} from './dialog.tsx';
 import {Icon,type IconName} from './icons.tsx';
 import {LinkPicker,optionId,PICKER} from './link-picker.tsx';
+import {dropsFile,PhotoDialog,pictureIn} from './photo-dialog.tsx';
 import {looksLikeList} from '../../core/guide.ts';
 import {changeEnd,Steps} from '../../core/steps.ts';
 import {paper,Swatches} from './colors.tsx';
@@ -75,6 +76,15 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
   const next=back?steps.undo():steps.redo();if(!next)return;
   if(next.body!==draft.body&&document.activeElement===body.current){const to=names.toNames(next.body),at=changeEnd(shown,to);caret.current=[at,at];}
   setError('');setLinking(null);setDraft(next);
+ }
+ // Lines from a photo are one step. The note about them goes when something else is done.
+ const [photo,setPhoto]=useState<{first?:File}|null>(null),[added,setAdded]=useState<{text:string;draft:Draft}|null>(null);
+ const justAdded=added?.draft===draft?added:null;
+ useEffect(()=>{if(!added)return;const timer=window.setTimeout(()=>setAdded(null),9_000);return ()=>window.clearTimeout(timer);},[added]);
+ function addFromPhoto(next:Draft,count:number,list:boolean){
+  setError('');setPreview(false);setLinking(null);setDraft(next);setPhoto(null);
+  setAdded({text:list?count+(count===1?' item':' items')+' added from your photo':'Text added from your photo',draft:next});
+  requestAnimationFrame(()=>{const area=scroller.current,last=list?area?.querySelector('.add-item'):body.current;last?.scrollIntoView({block:'end'});});
  }
  const moved=useRef(travel);moved.current=travel;
  // The browser's own undo, for example from its menu or by shaking a phone, takes the same way.
@@ -281,12 +291,14 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
  // Doing it is enough, with or without the tip.
  useEffect(()=>{if(draft.items.length)guide.done('checklist');},[draft.items.length>0,guide]);
  useEffect(()=>{if(links.length||panel==='links')guide.done('link');},[links.length>0,panel,guide]);
- const calm=!preview&&panel==='none'&&!find&&!linking&&!error,listTip=calm&&guide.open('checklist')&&!draft.items.length&&looksLikeList(draft.body),linkTip=calm&&!listTip&&guide.open('link')&&graph.visible.size>3&&!!draft.body.trim();
+ const calm=!preview&&panel==='none'&&!find&&!linking&&!error&&!photo,listTip=calm&&guide.open('checklist')&&!draft.items.length&&looksLikeList(draft.body),linkTip=calm&&!listTip&&guide.open('link')&&graph.visible.size>3&&!!draft.body.trim();
  const inEditor=(label:string)=>()=>form.current?.querySelector(`[aria-label="${label}"]`),keep=()=>[body.current,form.current?.querySelector('.editor-foot .primary')??null];
  const painted=!!links.length||!!inBody.length||!!linking;
 
  return <Dialog label={memo?'Edit memo':'New memo'} {...paper(draft.color,'editor'+(tight?' tight':'')+(linking?' linking':''))} onDismiss={()=>void save()}>
-  <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}>
+  <form ref={form} className="editor-form" onSubmit={event=>{event.preventDefault();void save();}} onKeyDown={keys}
+   onPaste={event=>{const first=pictureIn(event.clipboardData);if(first&&!event.clipboardData.types.includes('text/plain')){event.preventDefault();setPhoto({first});}}}
+   onDragOver={event=>{if(dropsFile(event.dataTransfer))event.preventDefault();}} onDrop={event=>{if(!dropsFile(event.dataTransfer))return;event.preventDefault();const first=pictureIn(event.dataTransfer);if(first)setPhoto({first});else setError('Only a picture can be dropped here.');}}>
    <header className="editor-head">
     <input ref={title} className="editor-title" aria-label="Title" placeholder="Title" maxLength={240} value={draft.title} onChange={event=>update({title:event.target.value})} onKeyDown={event=>{if(event.key==='Enter'&&!event.ctrlKey&&!event.metaKey){event.preventDefault();body.current?.focus();}}}/>
     {tool('Undo','undo',()=>travel(true),undefined,!can.undo)}{tool('Redo','redo',()=>travel(false),undefined,!can.redo)}
@@ -315,6 +327,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     }}/>}
    </div>
    {error&&<div className="editor-error" role="alert"><Icon name="alert" size={18}/><p>{error}</p>{conflict&&<button type="button" className="button" onClick={()=>{setConflict(false);setMemo(null);void save(true);}}>Save as a new memo</button>}</div>}
+   <div className="editor-note" role="status">{justAdded&&<div className="toast"><span>{justAdded.text}</span><button type="button" onClick={()=>{setAdded(null);travel(true);}}>Undo</button></div>}</div>
    {linking&&<LinkPicker ref={picker} found={suggestions} query={linking.query} current={choice} choose={choose}/>}
    <p className="unseen" role="status">{linking?suggestions.length?suggestions.length+(suggestions.length===1?' memo':' memos')+' to link':'No memo has that name':''}</p>
    <footer className="editor-foot">
@@ -325,6 +338,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     </div>
     <div className="editor-tools">
      {tool('Connections','link',()=>setPanel(panel==='links'?'none':'links'),panel==='links')}
+     {tool('Text from a photo','scan',()=>setPhoto({}))}
      {memo&&tool('Version history','clock',()=>setPanel(panel==='history'?'none':'history'),panel==='history')}
     </div>
     <Swatches value={draft.color} onPick={color=>update({color})}/>
@@ -333,6 +347,7 @@ export function Editor({guide,start,graph,allLabels,onClose,onSaved,openMemo,onR
     <button type="submit" className="button primary" disabled={saving}>Done</button>
    </footer>
   </form>
+  {photo&&<PhotoDialog draft={draft} first={photo.first} onAdd={addFromPhoto} onCancel={()=>setPhoto(null)}/>}
   <Tip when={listTip} guide={guide} title="Make it a checklist" target={inEditor('Turn text into checklist')} keep={keep}>{press()} here and every line becomes something to tick off.</Tip>
   <Tip when={linkTip} guide={guide} title="Link your memos" target={inEditor('Connections')} keep={keep}>Type <kbd>[[</kbd> and pick a memo by its name, or open Connections here.</Tip>
  </Dialog>;

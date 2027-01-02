@@ -17,6 +17,7 @@ The app runs entirely in the browser. There is no server.
 | `core/recovery*.ts`, `core/partition.ts`, `core/encrypted-*.ts` | Backup formats |
 | `apps/web/store.ts` | The only code that writes to IndexedDB |
 | `apps/web/service-worker.js`, `scripts/offline.js` | The copy of the app that opens offline |
+| `public/reader/`, `apps/web/photo-reader.ts` | Reads the words in a photo. The Android app uses the same engine and the same `reader.js` |
 | `apps/web/offline.ts` | Tells the interface about that copy and about new versions |
 | `apps/web/*.tsx` | Interface |
 
@@ -32,7 +33,7 @@ The app runs entirely in the browser. There is no server.
 
 **Memo text stays data.** The Markdown reader returns a small tree and React draws it as text. Glyphs are the only markup inserted directly, and they are constants.
 
-**Offline means a complete, checked copy.** The build lists every file with its SHA-256 hash. The service worker fetches them all and keeps them only if every hash matches. If one file is missing or different, the update is dropped and the version in use carries on. The worker answers only for those files, and it never sees a memo.
+**Offline means a complete, checked copy.** The build lists every file with its SHA-256 hash. The service worker fetches them all and keeps them only if every hash matches. If one file is missing or different, the update is dropped and the version in use carries on. The worker answers only for those files, and it never sees a memo. The part that reads photos is large and not everybody needs it. It is kept with the same check the first time it is used, and stays through new versions until it changes itself.
 
 **A new version waits.** It starts when the person presses Reload. Other open tabs keep running with whatever is being written in them, and say that they can be reloaded. Going back to an earlier version works the same way as going forward. A host must deliver the files unchanged, because an altered page does not match its hash and then offline opening stays off.
 
@@ -67,5 +68,7 @@ The [Codi sync core](service/README.md) implements state, reads and conditional 
 **Widgets, the small sheet and the board share one store and one lane.** The store counts what was saved. When a widget ticks an item, the open board reads again, and an editor that shows the same list takes over the tick without losing what was typed. A tap on an old picture of a widget names the state it wants, so a second tap changes nothing.
 
 **Other apps can open the small sheet, but not save with it.** Shared text is cleaned, cut to the size of a memo and shown first. The taps of a widget go to a receiver that no other app can reach.
+
+**Words from a photo are read on the phone.** The engine is WebAssembly, so a web view without a screen of its own runs it. Memos hands it every file and the gray dots of the photo itself, and nothing in it can reach the internet. The camera and the gallery are other apps, so no permission is needed. The photo from the camera is deleted once it was read.
 
 **The app has no internet permission,** and Android is told not to copy its data to a cloud or a new phone.

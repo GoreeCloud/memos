@@ -67,6 +67,9 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     fun undo(time: Long) { note(written(), time); go(steps.undo()) }
     fun redo(time: Long) { note(written(), time); go(steps.redo()) }
 
+    /** Takes over a whole new content, for example with lines from a photo, as one step. */
+    fun take(next: Draft, time: Long) { note(written(), time); go(next); note(written(), time) }
+
     private fun go(to: Draft?) {
         canUndo = steps.canUndo; canRedo = steps.canRedo
         if (to == null) return

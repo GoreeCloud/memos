@@ -1,6 +1,12 @@
 # Changelogs
 
-Internal revision rev.11 · External edition unassigned · Last edited 2027-01-02T13:04:55+00:00
+Internal revision rev.12 · External edition unassigned · Last edited 2027-01-02T13:25:31+00:00
+
+## Text from a photo, development
+
+- 2027-01-02 — A photo with words becomes text in a memo, in both apps. Take one or choose one, or drop or paste one on a computer. What was found is shown first: correct a word, leave a line out, and keep it as a list or as text. It goes behind what is there already, as one step for Undo. Only the words go into the memo, never the photo.
+- The phone or the computer reads the photo by itself. Nothing is sent anywhere. The [engine](../IMPORTS.md#january-2-2027-text-from-a-photo) is Tesseract. Shadows are evened out, and a page on its side is turned.
+- It reads printed English. Handwriting, blurred photos and other languages are not reliable. On a phone it needs Android System WebView 97 or newer.
 
 ## Navigation on Android, development
 
@@ -13,7 +19,7 @@ Internal revision rev.11 · External edition unassigned · Last edited 2027-01-0
 
 - 2027-01-02 — Undo and Redo in the editor of both apps. They take back words, ticks, lists, labels and colors, one step at a time. Ctrl+Z, Ctrl+Y and the browser's own undo do the same. When everything is taken back, no unfinished memo stays behind.
 - 2027-01-02 — A long memo stops on the board and shows “See more”. It opens in place, and every memo stays in its column. Text stops after as many lines as chosen in Settings, twelve by default, and a list after eight items. One or two more are simply shown. Before, several long paragraphs could take far more room on Android than the setting said.
-- The new navigation and text from a photo are approved and follow. Their [drawings](design/approved/next/README.md) are kept with the others.
+- The new navigation and text from a photo are approved. Their [drawings](design/approved/next/README.md) are kept with the others.
 
 ## Colors, development
 

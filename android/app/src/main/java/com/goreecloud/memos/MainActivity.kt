@@ -18,19 +18,14 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.SnackbarDuration
 import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.SnackbarResult
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -56,14 +51,12 @@ import com.goreecloud.memos.ui.LocalLabelColors
 import com.goreecloud.memos.ui.LocalRecent
 import com.goreecloud.memos.ui.MemosTheme
 import com.goreecloud.memos.ui.MenuScreen
+import com.goreecloud.memos.ui.Message
 import com.goreecloud.memos.ui.Place
-import com.goreecloud.memos.ui.QuietButton
 import com.goreecloud.memos.ui.Recent
 import com.goreecloud.memos.ui.SearchScreen
 import com.goreecloud.memos.ui.SettingsScreen
-import com.goreecloud.memos.ui.Type
 import com.goreecloud.memos.ui.UnfinishedScreen
-import com.goreecloud.memos.ui.colors
 import com.goreecloud.memos.ui.WelcomeScreen
 import com.goreecloud.memos.ui.lightClock
 import com.goreecloud.memos.ui.isDark
@@ -168,12 +161,4 @@ private fun ComponentActivity.Memos(model: MemosModel) {
         }
         if (writing != null) Box(Modifier.fillMaxSize().statusBarsPadding().padding(top = 64.dp), contentAlignment = Alignment.TopCenter) { SnackbarHost(told) { data -> Message(data.visuals.message, data.visuals.actionLabel) { data.performAction() } } }
     } }
-}
-
-@Composable
-private fun Message(text: String, action: String?, onAction: () -> Unit) = Row(
-    Modifier.padding(horizontal = 16.dp).background(if (colors.dark) colors.text else colors.onBrand.copy(red = .13f, green = .12f, blue = .06f), CircleShape).heightIn(min = 48.dp).padding(start = 20.dp, end = if (action == null) 20.dp else 4.dp), verticalAlignment = Alignment.CenterVertically,
-) {
-    Text(text, Modifier.weight(1f, fill = false).padding(vertical = 10.dp), style = Type.help, color = colors.canvas)
-    if (action != null) QuietButton(action, onAction, color = if (colors.dark) colors.canvas else colors.brand)
 }
