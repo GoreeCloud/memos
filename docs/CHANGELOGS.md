@@ -1,10 +1,11 @@
 # Changelogs
 
-Internal revision rev.2 · External edition unassigned · Last edited 2026-12-30T16:43:36+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T00:10:39+00:00
 
 ## Sync rules, development
 
 - 2026-12-30 — Added a draft sync contract and a client that checks a page or batch before applying it. Tests run against a server in memory. No app connects to a service.
+- 2027-01-02 — Fixed in that client before it was merged: a memo too long to send stopped every other memo behind it. Now it stays on the device, is reported, and the rest goes on.
 
 - 2026-12-30 — Fixed a restore case on Android and the web. A device that first saw a deletion could bring back the old memo after a server restore. Both clients now remember the deletion without keeping the text.
 
