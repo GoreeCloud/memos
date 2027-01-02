@@ -69,7 +69,8 @@ class BoardTest {
         picture("board-light")
         // The row of labels is off until somebody switches it on.
         compose.onAllNodesWithText("All").assertCountEquals(0)
-        tap("Use the dark theme"); compose.onNodeWithContentDescription("Use the light theme").assertIsDisplayed()
+        // The switch is beside the search on the Dashboard.
+        compose.onNodeWithText("Dashboard").performClick(); wait("Still to do"); tap("Use the dark theme"); compose.onNodeWithContentDescription("Use the light theme").assertIsDisplayed(); compose.onNodeWithText("Memos").performClick(); wait("All memos")
         assertEquals(Look.Dark, app.choices.choices.value.look)
         picture("board-dark")
     }
@@ -95,19 +96,20 @@ class BoardTest {
         // No search here. It is on the Dashboard.
         compose.onAllNodesWithText("Search memos").assertCountEquals(0); compose.onAllNodesWithText("Search all memos").assertCountEquals(0); picture("memos-tools")
         compose.onNodeWithText("All memos").performClick(); wait("Organize"); picture("organize")
-        compose.onNodeWithText("Lists").performClick(); gone("Tomatoes"); compose.onNodeWithText("By name").performClick(); until { app.choices.choices.value.memoOrder == MemoOrder.Title }
+        compose.onNodeWithText("Lists").performClick(); gone("Books"); compose.onNodeWithText("By name").performClick(); until { app.choices.choices.value.memoOrder == MemoOrder.Title }
         compose.onNodeWithText("One wide").performScrollTo().performClick(); until { app.choices.choices.value.columns == com.goreecloud.memos.data.Columns.Wide }; closeSheet(); wait("Groceries"); picture("memos-lists")
         tap("Show two beside each other"); until { app.choices.choices.value.columns == com.goreecloud.memos.data.Columns.Comfortable }
-        tap("Show all memos"); wait("All memos"); wait("Tomatoes")
-        tap("Find by color"); wait("Find by color"); picture("find-by-color"); compose.onNodeWithText("Green").performClick(); gone("Tomatoes"); wait("Groceries")
+        // By name, Tomatoes is below the edge. Books is in sight.
+        tap("Show all memos"); wait("All memos"); wait("Books")
+        tap("Find by color"); wait("Find by color"); picture("find-by-color"); compose.onNodeWithText("Green").performClick(); gone("Books"); wait("Groceries")
         // The way back first ends what is chosen here, then it leaves.
-        back(); wait("All memos"); wait("Tomatoes")
+        back(); wait("All memos"); wait("Books")
         tap("Select several"); wait("Tap what you want"); compose.onNodeWithText("Books").performClick(); wait("1 selected"); tap("Stop selecting"); wait("All memos")
         back(); wait("Still to do")
     }
 
     @Test fun aLabelShowsItsMemosAndTheRowComesBackWithASwitch() {
-        compose.onNodeWithText("Labels").performClick(); wait("New label"); compose.onNodeWithText("Travel").performClick(); wait("Cabin weekend"); gone("Groceries"); compose.onNodeWithText("Travel", useUnmergedTree = false).assertExists()
+        compose.onNodeWithText("Labels").performClick(); wait("New label"); compose.onNodeWithText("Travel").performClick(); wait("Cabin weekend"); gone("Groceries"); compose.onNode(hasText("Travel") and hasText("2")).assertExists()
         tap("Show all memos"); wait("Groceries")
         compose.onNodeWithText("Menu").performClick(); wait("Unfinished"); compose.onNodeWithText("Settings").performClick(); wait("Appearance")
         compose.onNodeWithText("Board").performClick(); wait("Labels above the board")
@@ -155,7 +157,7 @@ class BoardTest {
         compose.runOnUiThread { app.choices.change(app.choices.choices.value.copy(look = Look.Dark)) }; picture("colors-circles-dark")
     }
 
-    private fun left(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().boundsInRoot.left
+    private fun left(title: String) = compose.onNodeWithText(title).fetchSemanticsNode().positionInRoot.x
 
     @Test fun aLongMemoOpensInPlaceAndNoneChangesItsColumn() {
         val speech = (1..9).joinToString("\n\n") { "Part $it. When we met, it was raining, and you had the only umbrella on the whole street." } + "\n\nThe very end."
@@ -176,7 +178,7 @@ class BoardTest {
         open("Tomatoes"); wait("Saved"); val undo = compose.onNodeWithContentDescription("Undo"); val redo = compose.onNodeWithContentDescription("Redo"); undo.assertIsNotEnabled(); redo.assertIsNotEnabled()
         val body = compose.onNode(hasSetTextAction() and hasContentDescription("Write something")); val start = stored("tomatoes").body
         fun words() = body.fetchSemanticsNode().config[androidx.compose.ui.semantics.SemanticsProperties.EditableText].text
-        body.performTextReplacement("Seeds\nSoil"); undo.assertIsEnabled(); tap("Turn the text into a list"); wait("Add item"); tap("Color"); tap("Coral"); closeSheet(); picture("undo")
+        body.performTextReplacement("Seeds\nSoil"); undo.assertIsEnabled(); tap("Turn the text into a list"); wait("Add item"); tap("Color"); wait("Your own color"); compose.onNodeWithText("Coral").performScrollTo().performClick(); closeSheet(); picture("undo")
         undo.performClick(); undo.performClick(); until { compose.onAllNodesWithText("Add item").fetchSemanticsNodes().isEmpty() }; assertEquals("Seeds\nSoil", words())
         undo.performClick(); assertEquals(start, words()); undo.assertIsNotEnabled()
         repeat(3) { redo.performClick() }; wait("Add item"); redo.assertIsNotEnabled(); compose.onNodeWithText("Done").performClick()

@@ -1,6 +1,6 @@
 # GoreeCloud Memos
 
-Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T21:45:25+00:00
+Internal revision rev.2 · External edition unassigned · Last edited 2027-01-02T12:43:45+00:00
 
 **Capture everything. Remember effortlessly.**
 
@@ -8,7 +8,12 @@ Private quick notes on a masonry board. Memos keeps thoughts, checklists and lin
 
 > **Status:** version 0.1.0, development. Nothing has been released or deployed. The [screens are approved](docs/design/README.md). So is the icon, in four versions.
 
-![The Memos board on a computer, with memos of different heights in four columns](docs/design/approved/computer-light.png)
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="docs/media/web-0.1.0/computer-dark-1-board.png">
+  <img src="docs/media/web-0.1.0/computer-light-1-board.png" alt="Everything on one board: the Memos board on a computer, with pinned memos and others in many colors.">
+</picture>
+
+[Watch a 25-second video](docs/media/web-0.1.0/memos-video.mp4), or [see all pictures](docs/media/web-0.1.0/README.md) on a computer and a phone, in light and dark.
 
 ## What it does
 

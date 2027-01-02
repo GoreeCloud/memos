@@ -78,7 +78,8 @@ class DashboardTest {
         // No title above the memos.
         compose.onAllNodesWithText("Memos").assertCountEquals(1)
         tap("Dashboard"); wait("Still to do")
-        compose.onNodeWithText("Tomatoes").performScrollTo().performClick(); wait("Saved"); tap("Done"); wait("Still to do")
+        // The bar would take the tap if the card were only just in sight.
+        compose.onNodeWithText("Tomatoes").performScrollTo(); compose.onRoot().performTouchInput { swipeUp(startY = height * .7f, endY = height * .2f) }; compose.onNodeWithText("Tomatoes").performClick(); wait("Saved"); tap("Done"); wait("Still to do")
         compose.onNodeWithContentDescription("New memo").performClick(); wait("Write something")
         compose.onNode(hasSetTextAction() and hasContentDescription("Write something")).performTextReplacement("Half"); tap("Done"); wait("Still to do"); wait("Half")
     }
