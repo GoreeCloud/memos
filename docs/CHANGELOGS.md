@@ -1,6 +1,6 @@
 # Changelogs
 
-Internal revision rev.11 · External edition unassigned · Last edited 2027-01-02T13:04:55+00:00
+Internal revision rev.12 · External edition unassigned · Last edited 2027-01-02T13:41:26+00:00
 
 ## Navigation on Android, development
 
@@ -14,6 +14,10 @@ Internal revision rev.11 · External edition unassigned · Last edited 2027-01-0
 - 2027-01-02 — Undo and Redo in the editor of both apps. They take back words, ticks, lists, labels and colors, one step at a time. Ctrl+Z, Ctrl+Y and the browser's own undo do the same. When everything is taken back, no unfinished memo stays behind.
 - 2027-01-02 — A long memo stops on the board and shows “See more”. It opens in place, and every memo stays in its column. Text stops after as many lines as chosen in Settings, twelve by default, and a list after eight items. One or two more are simply shown. Before, several long paragraphs could take far more room on Android than the setting said.
 - The new navigation and text from a photo are approved and follow. Their [drawings](design/approved/next/README.md) are kept with the others.
+
+## Pictures and video
+
+- 2027-01-02 — The README shows the web app in 28 pictures and a short video, in the founder’s approved style. They show real screens with invented memos. The app itself is unchanged.
 
 ## Colors, development
 
