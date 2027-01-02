@@ -18,6 +18,7 @@ import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.selection.selectableGroup
@@ -174,7 +175,7 @@ fun MemoSample(color: Paper, title: String, text: String, labels: List<String>) 
         Text(title, style = Type.tileTitle, maxLines = 1, overflow = TextOverflow.Ellipsis)
         if (text.isNotEmpty()) Text(text, Modifier.padding(top = 2.dp), style = Type.help, color = colors.soft, maxLines = 1, overflow = TextOverflow.Ellipsis)
     }
-    labels.firstOrNull()?.let { LabelSample(it, labelTint(it, colors.shade), Modifier.weight(.5f, fill = false)) }
+    labels.firstOrNull()?.let { LabelSample(it, labelTint(it, colors.shade), Modifier.widthIn(max = 130.dp)) }
 }
 
 @Composable

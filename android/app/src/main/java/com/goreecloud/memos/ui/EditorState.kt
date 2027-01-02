@@ -16,6 +16,8 @@ import com.goreecloud.memos.core.LinkTyping
 import com.goreecloud.memos.core.MAX_ITEM
 import com.goreecloud.memos.core.MAX_ITEMS
 import com.goreecloud.memos.core.Memo
+import com.goreecloud.memos.core.Steps
+import com.goreecloud.memos.core.changeEnd
 import com.goreecloud.memos.core.itemsToLines
 import com.goreecloud.memos.core.linesToItems
 import com.goreecloud.memos.core.linkTyping
@@ -51,6 +53,33 @@ class EditorState(writing: Writing, private val names: LinkNames) {
     var current by mutableStateOf(0)
 
     init { if (isList && (items.isEmpty() || writing.adding)) addItem() }
+
+    private val steps = Steps(written())
+    var canUndo by mutableStateOf(false)
+        private set
+    var canRedo by mutableStateOf(false)
+        private set
+
+    /** What stands on the screen, with the names of linked memos. */
+    fun written() = Draft(title.words, body.words, labels, if (isList) items.map { Item(it.id, it.text.words, it.done) } else emptyList(), color)
+
+    fun note(now: Draft, time: Long) { steps.note(now, time); canUndo = steps.canUndo; canRedo = steps.canRedo }
+    fun undo(time: Long) { note(written(), time); go(steps.undo()) }
+    fun redo(time: Long) { note(written(), time); go(steps.redo()) }
+
+    private fun go(to: Draft?) {
+        canUndo = steps.canUndo; canRedo = steps.canRedo
+        if (to == null) return
+        title.become(to.title); body.become(to.body); labels = to.labels; color = to.color
+        // Lines that stay keep their field, and with it the keyboard.
+        val there = items.associateBy { it.id }
+        val lines = to.items.map { item -> (there[item.id] ?: EditItem(item.id, item.text, item.done)).also { it.text.become(item.text); it.done = item.done } }
+        if (lines != items.toList()) { items.clear(); items.addAll(lines) }
+        isList = lines.isNotEmpty()
+        if (cursorIn != null && cursorIn != TITLE && (if (isList) cursorIn != BODY && lines.none { it.id == cursorIn } else cursorIn != BODY)) wanted = if (isList) (lines.lastOrNull { !it.done } ?: lines.last()).id else BODY
+    }
+
+    private fun TextFieldState.become(text: String) { val old = words; if (old != text) edit { replace(0, length, text); selection = TextRange(changeEnd(old, text)) } }
 
     fun draft() = Draft(title.words, names.toCodes(body.words), labels, if (isList) items.map { Item(it.id, names.toCodes(it.text.words), it.done) } else emptyList(), color)
 

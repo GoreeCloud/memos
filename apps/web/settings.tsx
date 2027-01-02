@@ -24,7 +24,7 @@ type Props={
  opened?:string;
 };
 type Section={id:string;group:string;title:string;icon:IconName;words:string;body:ReactNode};
-export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Ctrl or ⌘ + F','Find in the memo'],['[[','Link another memo'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
+export const shortcuts:[string,string][]=[['C','New memo'],['L','New checklist'],['/','Search'],['Arrow keys, J or K','Move between memos'],['Enter','Open the memo'],['P','Pin or unpin'],['E','Archive or restore'],['X','Select'],['Delete','Move to the trash'],['Shift F10','Open the memo menu'],['Ctrl or ⌘ + Enter','Save and close'],['Ctrl or ⌘ + B, I','Bold, italic'],['Ctrl or ⌘ + Z, Shift Z','Undo, redo'],['Ctrl or ⌘ + F','Find in the memo'],['[[','Link another memo'],['Alt + Up or Down','Move a checklist item'],['?','Show these shortcuts']];
 
 function Choice<T extends string>({label,hint,value,options,onChange}:{label:string;hint?:string;value:T;options:[T,string][];onChange:(value:T)=>void}){
  return <fieldset className="setting choice"><legend>{label}</legend>{hint&&<p className="soft">{hint}</p>}<div className="segments">{options.map(([option,name])=><label key={option}><input type="radio" name={label} checked={value===option} onChange={()=>onChange(option)}/><span>{name}</span></label>)}</div></fieldset>;
