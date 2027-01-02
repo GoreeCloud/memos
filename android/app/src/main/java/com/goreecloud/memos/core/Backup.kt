@@ -153,7 +153,7 @@ object BackupFile {
         return KeptDraft(id, createdAt, content, target, if (automatic) row.count("generation") else null)
     }
 
-    private fun content(draft: Draft): Array<Pair<String, JsonElement>> = arrayOf(
+    internal fun content(draft: Draft): Array<Pair<String, JsonElement>> = arrayOf(
         "title" to JsonPrimitive(draft.title),
         "body" to JsonPrimitive(draft.body),
         "labels" to JsonArray(draft.labels.map(::JsonPrimitive)),

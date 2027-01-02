@@ -90,7 +90,8 @@ export function incoming(device:Device,rows:readonly Row[],tools:Tools):void{
   // Something that this version cannot read is left alone. It is neither shown nor sent back.
   if(!content)continue;
   const server:Known={position:row.position,content},entry=device.entries.get(row.key);
-  if(!entry){if(content.value!==null)device.entries.set(row.key,{here:content.value,server,sent:[],waiting:false});continue;}
+  // A new device may be the only one left that saw a deletion before a restore.
+  if(!entry){device.entries.set(row.key,{here:content.value,server,sent:[],waiting:false});continue;}
   if((entry.server?.position??0)>=row.position)continue;
   if(!entry.waiting){entry.here=content.value;settle(device,row.key,entry,server);continue;}
   combine(device,row.key,entry,server,tools);

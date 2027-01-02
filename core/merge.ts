@@ -1,4 +1,4 @@
-import {compareUTC,validate,type Item,type Memo} from './model.ts';
+import {compareUTC,isUTCTimestamp,validate,type Item,type Memo} from './model.ts';
 
 // Two devices changed the same thing. Everything here is decided from three versions: the one both
 // started from, the one on this device, and the one of the server. No clock decides about words.
@@ -96,7 +96,8 @@ export function mergeMemo(base:Words|null,mine:Words,theirs:Words):Merged{
  const labels=mergeLabels(base.labels,mine.labels,theirs.labels);
  const clash=title===null||body===null||items.clash||body.length>100_000||items.items.length>300||labels.length>32;
  // Whoever wrote in a memo wants to find it again, so writing brings it back from the trash or the archive of the other device.
- const status=wrote(base,mine)&&!wrote(base,theirs)&&mine.status!==theirs.status?mine.status:wrote(base,theirs)&&!wrote(base,mine)&&mine.status!==theirs.status?theirs.status:pick(base.status,mine.status,theirs.status)??(mine.status==='active'||theirs.status==='active'?'active':'archived');
+ const here=wrote(base,mine),there=wrote(base,theirs);
+ const status=mine.status===theirs.status?mine.status:here!==there?(here?mine:theirs).status:pick(base.status,mine.status,theirs.status)??(mine.status==='active'||theirs.status==='active'?'active':'archived');
  const memo:Words={
   title:clash?theirs.title:title!,body:clash?theirs.body:body!,items:clash?theirs.items:items.items,labels:clash?theirs.labels:labels,
   color:pick(base.color,mine.color,theirs.color)??theirs.color,pinned:status==='active'&&(pick(base.pinned,mine.pinned,theirs.pinned)??theirs.pinned),status,updatedAt,
@@ -118,6 +119,6 @@ export function mergeEntries(base:Record<string,unknown>|null,mine:Record<string
 export function readWords(value:unknown):Words|null{
  if(!value||typeof value!=='object')return null;
  const row=value as Record<string,unknown>;
- if(!['active','archived','trashed'].includes(row.status as string)||typeof row.pinned!=='boolean'||typeof row.updatedAt!=='string'||!/^\d{4}-\d\d-\d\dT\d\d:\d\d:\d\d(\.\d{1,3})?Z$/.test(row.updatedAt)||!Number.isFinite(Date.parse(row.updatedAt)))return null;
+ if(!['active','archived','trashed'].includes(row.status as string)||typeof row.pinned!=='boolean'||!isUTCTimestamp(row.updatedAt))return null;
  try{const {title,body,labels,items,color}=validate(row as unknown as Words);return {title,body,labels,items:items.map(({id,text,done})=>({id,text,done})),color,status:row.status as Words['status'],pinned:row.pinned&&row.status==='active',updatedAt:row.updatedAt};}catch{return null;}
 }

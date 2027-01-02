@@ -505,22 +505,24 @@ async function useEverything(mark){
  await page.goto(origin+'#/settings');await page.locator('#settings-export>summary').click();await page.getByRole('button',{name:'Export all memos'}).click();await Promise.all([page.waitForEvent('download'),save()]);await toast('exported');await page.goto(origin+'#/');
 }
 const counting=()=>page.getByRole('switch',{name:'Count how I use Memos'});
+// Coming from another page, a key that is pressed before the board is there does nothing.
+const toBoard=async()=>{await page.goto(origin+'#/');await page.locator('.empty,.tile').first().waitFor();};
 const openSetting=async()=>{await page.goto(origin+'#/settings');await page.locator('#settings-analytics').evaluate(section=>{section.open=true;});};
 test('nothing at all is counted until it is turned on, and nothing after it is turned off',async()=>{
  await useEverything('one');assert.deepEqual(await numbers(),{},'something was kept without a yes');
  await openSetting();assert.ok(!await counting().isChecked());assert.equal(await page.getByRole('link',{name:'See your numbers'}).count(),0);
  await page.goto(origin+'#/settings/analytics');await page.getByText('Counting is off, and there are no numbers.').waitFor();assert.deepEqual(await numbers(),{});
  await openSetting();await counting().check();const only=await numbers();assert.deepEqual(Object.keys(only),[NUMBERS],'what happened before was counted');
- await page.goto(origin+'#/');await useEverything('two');
+ await toBoard();await useEverything('two');
  assert.deepEqual(await counts(),{memos:3,ticked:1,searches:1,checklists:1,pinned:2,links:1,files:1});
  const kept=JSON.stringify(await numbers());for(const word of ['Quokka','Private','Zebra','Shopping','Saffron','two','one'])assert.ok(!kept.includes(word),word+' was kept');
  const ids=await page.locator('[data-tile]').evaluateAll(all=>all.map(one=>one.dataset.tile));for(const id of ids)assert.ok(!kept.includes(id));
  assert.match(kept.replaceAll('\\',''),/^[{}\[\]":,.a-z0-9-]+$/);
- await openSetting();await counting().uncheck();const last=await numbers();await page.goto(origin+'#/');await useEverything('three');
+ await openSetting();await counting().uncheck();const last=await numbers();await toBoard();await useEverything('three');
  const {[NUMBERS]:before,...rest}=last,{[NUMBERS]:after,...same}=await numbers();assert.deepEqual(same,rest);assert.equal(after,before);
 });
 test('a no in one tab stops the other at once, and damaged consent means no',async()=>{
- await openSetting();await counting().check();await page.goto(origin+'#/');await write('First','a');assert.equal((await counts()).memos,1);
+ await openSetting();await counting().check();await toBoard();await write('First','a');assert.equal((await counts()).memos,1);
  const other=await context.newPage();await other.goto(origin+'#/settings/analytics');await other.getByRole('switch',{name:'Count how I use Memos'}).uncheck();await page.bringToFront();
  await write('Second','b');assert.equal((await counts()).memos,1,'the other tab went on counting');await other.close();
  for(const bad of ['{','{"on":true}','{"on":"true","since":"2026-12-01"}','null']){await page.evaluate(([name,bad])=>localStorage.setItem(name,bad),[NUMBERS,bad]);await page.reload();await page.locator('.tile').first().waitFor();await write('More '+bad.length,'c');assert.equal((await counts()).memos,1,bad);}

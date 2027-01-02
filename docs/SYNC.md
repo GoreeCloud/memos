@@ -1,8 +1,10 @@
 # The same memos on every device
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:19:35+00:00
+
 This is the agreement between a device and the Memos service. A person writes on any device, with or without a connection, and finds the same memos, labels and settings on all of them.
 
-**State: the rules are written and tested. No service exists yet, and no app uses them.** `core/merge.ts` and `core/sync.ts` hold the rules. Nothing in them needs a network, a clock or a disk.
+**State: the rules are written and tested, for the web app and for the Android app. No service exists yet, and no app uses them.** `core/merge.ts` and `core/sync.ts` hold the rules, and `Merge.kt` and `Sync.kt` are the same rules in the Android app. Nothing in them needs a network, a clock or a disk.
 
 ## What travels
 
@@ -48,6 +50,8 @@ Every content has a **trail**: random names of the last changes that led to it, 
 
 The service has an **epoch**, a random value that changes after every restore from a backup. A device that sees a new one reads everything again and offers everything it has. The trails show which side is newer. So the devices bring back what the backup did not have, and a deleted memo stays deleted.
 
+A device that first sees a deletion keeps the key, position and trail without any memo text. It sends nothing on receipt. After a restore it reapplies the deletion only if the restored change is in that trail. An unfamiliar edit survives.
+
 When both sides went on from a version that nobody has any more, different words are kept twice.
 
 ## What the service promises
@@ -60,3 +64,5 @@ When both sides went on from a version that nobody has any more, different words
 ## How it is tested
 
 `core/sync.test.ts` checks each rule. It also builds 3,000 small worlds by chance on every run: three devices write, tick, move, label and delete, the connection breaks before or after a request arrives, and in half of them the server comes back from old backups. In the end every device must show the same, nothing may wait, and every word that nobody deleted must still be somewhere. On December 27, 2026, 120,000 such worlds passed. Leaving out one of five central rules on purpose made the tests fail each time.
+
+**Two apps, one set of rules.** `core/android-sync.test.ts` writes what the web app answers into `sync-examples.json`: single cases, and everything that happened to 26 devices in eight of these worlds and one special case. The Android app has to give the same answers in its own tests. After a change on purpose, the file is made again with `UPDATE_EXAMPLES=1`. On December 27, 2026, both also agreed on 60,000 single cases and 1,200 worlds that are too large to keep here.

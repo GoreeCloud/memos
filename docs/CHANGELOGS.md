@@ -1,8 +1,14 @@
 # Changelogs
 
+Internal revision rev.1 · External edition unassigned · Last edited 2026-12-30T16:19:35+00:00
+
 ## Sync rules, development
 
+- 2026-12-30 — Fixed a restore case on Android and the web. A device that first saw a deletion could bring back the old memo after a server restore. Both clients now remember the deletion without keeping the text.
+
 - The rules for the same memos on every device, as tested code and as an [agreement](SYNC.md) for the service and the apps. No service exists yet, and no app uses them.
+- The same rules for the Android app, kept equal by shared examples.
+- Fixed in the rules: a memo that both devices put in the trash stays there, also when one of them changed its color. A date that does not exist is refused, as on the phone.
 
 ## Android 0.3.0-dev, development
 
