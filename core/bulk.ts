@@ -1,4 +1,4 @@
-import {colors,revise,type Color,type Memo} from './model.ts';
+import {isColor,revise,type Color,type Memo} from './model.ts';
 
 export const MAX_BULK_MEMOS=200;
 export type BulkAction={kind:'add-label'|'remove-label';label:string}|{kind:'color';color:Color}|{kind:'pin';pinned:boolean}|{kind:'archive'|'restore'|'trash'};
@@ -21,7 +21,7 @@ export function applyBulk(current:Memo,expected:number,action:BulkAction,now:str
   return revise(current,expected,{labels},now);
  }
  case 'color':
-  if(!(colors as readonly string[]).includes(action.color))throw Error('Invalid memo color');
+  if(!isColor(action.color))throw Error('Invalid memo color');
   return current.color===action.color?current:revise(current,expected,{color:action.color},now);
  case 'pin':
   if(current.status!=='active')throw Error('Only active memos can be pinned');

@@ -1,6 +1,6 @@
 # Implemented features
 
-Internal revision rev.2 · External edition unassigned · Last edited 2027-01-02T01:25:18+00:00
+Internal revision rev.3 · External edition unassigned · Last edited 2027-01-02T08:35:15+00:00
 
 Version 0.1.0, development. This list is about the web app. The [Android app](../android/README.md) has a list of its own. Nothing is released or deployed.
 
@@ -42,9 +42,9 @@ Version 0.1.0, development. This list is about the web app. The [Android app](..
 - **Opening shows the newest memos first.** With 50,000 memos the first screen comes after about 0.2 seconds and the whole board after about 3. Before, nothing showed for those 3 seconds. With 5,000 memos on a processor slowed four times it is 0.7 to 0.9 seconds and about 1.3. Until everything is there, counts stay hidden, and search, the archive and the trash wait.
 - The very first opening after an import or a restore in a new browser, or after the browser lost its settings, waits for the whole board as before.
 
-## Colors of newer versions
+## Colors
 
-A memo with a color that this version does not know is shown plain and keeps its color, also in backups and exports. Checked by unit tests, and in the browser in light and dark.
+Twenty named colors, plain, and a color of your own by dragging or as HEX, RGB or HSL, in the editor, the menu of a memo and for several memos. Every shade keeps words at 4.5:1 or better. That is tested with the twenty colors, the most extreme ones and 4,000 others. A name that this version does not know is shown plain and kept, also in backups and exports. In development, web app only so far.
 
 ## Sync development
 

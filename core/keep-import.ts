@@ -14,8 +14,8 @@ export const MAX_KEEP_FILES=20_000;
 export const MAX_KEEP_FILE_BYTES=2*1024*1024;
 
 const palette:Record<string,Color>={
- RED:'rose',PINK:'rose',ORANGE:'sand',YELLOW:'sand',BROWN:'sand',GREEN:'moss',TEAL:'moss',
- BLUE:'sky',CERULEAN:'sky',PURPLE:'iris',GRAY:'neutral',DEFAULT:'neutral',
+ RED:'red',PINK:'pink',ORANGE:'orange',YELLOW:'yellow',BROWN:'sand',GREEN:'green',TEAL:'teal',
+ BLUE:'blue',CERULEAN:'sky',PURPLE:'purple',GRAY:'gray',DEFAULT:'neutral',
 };
 
 export function readKeepFiles(files:readonly KeepFile[],existing:ReadonlySet<string>=new Set()):KeepReport{

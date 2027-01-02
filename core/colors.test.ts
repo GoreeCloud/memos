@@ -10,6 +10,7 @@ const channel=(value:number)=>value<=.04045?value/12.92:((value+.055)/1.055)**2.
 const light=(hex:string)=>.2126*channel(parseInt(hex.slice(1,3),16)/255)+.7152*channel(parseInt(hex.slice(3,5),16)/255)+.0722*channel(parseInt(hex.slice(5,7),16)/255);
 const contrast=(a:string,b:string)=>{const [low,high]=[light(a),light(b)].sort((x,y)=>x-y) as [number,number];return (high+.05)/(low+.05);};
 import {colors} from './model.ts';
+import {shadesOf} from './palette.ts';
 const papers=colors.map(name=>'--paper-'+name);
 const surfaces=['--gc-canvas','--gc-surface','--gc-surface-tonal'];
 
@@ -19,6 +20,13 @@ for(const [theme,start] of [['light',':root{\n'],['dark',':root[data-gc-theme=da
   ['--field-text','--field'],['--field-soft','--field'],['--field-bar','--field'],['--on-field-choice','--field-choice'],
   ...[...papers,...surfaces].flatMap(back=>[['--gc-text',back],['--mark-ink',back],['--gc-text-soft',back]] as [string,string][]),...surfaces.map(back=>['--gc-focus-ring',back] as [string,string])];
  for(const [front,back] of pairs){const value=contrast(get(front),get(back));assert.ok(value>=4.5,`${front} on ${back} is ${value.toFixed(2)}, and 4.5 is needed`);}
+});
+
+test('the style sheet has the shades of the palette, and each color has its class',()=>{
+ for(const name of colors){
+  for(const [start,key] of [[':root{\n','paper'],[':root[data-gc-theme=dark]{\n','paperDark']] as const)assert.equal(tokens(block(start)).get('--paper-'+name),shadesOf(name)[key],name+' '+key);
+  assert.ok(css.includes(`.paper-${name}{--paper:var(--paper-${name})}`),name);
+ }
 });
 
 test('yellow is only a fill, never a mark or a letter',()=>{

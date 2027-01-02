@@ -2,7 +2,8 @@
 // it can never become a path outside the zip, or markup and script in the page.
 import {itemsToLines,orderItems} from './checklist.ts';
 import {parseMarkdown,type Inline} from './markdown.ts';
-import {shownColor,compareUTC,type Memo,type Status} from './model.ts';
+import {compareUTC,type Memo,type Status} from './model.ts';
+import {shadesOf,shownColor,sources} from './palette.ts';
 import {NOT_AVAILABLE} from './names.ts';
 import type {ZipFile} from './zip.ts';
 
@@ -43,9 +44,10 @@ export function markdownFiles(memos:readonly Memo[],nameOf:Naming,titleOf:(id:st
 
 const escape=(text:string)=>text.replace(/[&<>"']/g,c=>`&#${c.charCodeAt(0)};`);
 type Page={heading:string;titleOf:(id:string)=>string|null;date:(value:string)=>string;now:string;tickedLast?:boolean};
-export const pageColors={
- light:{canvas:'#f7f5ef',text:'#23200f','text-soft':'#5d5847',ink:'#7d5700','on-ink':'#fff',edge:'rgba(35,32,15,.09)',shade:'rgba(35,32,15,.06)',neutral:'#fff',iris:'#e9e3fb',moss:'#dcefdd',sand:'#fbeac0',sky:'#d7e8fa',rose:'#fbdce4',peach:'#ffe1cb',teal:'#ccefea',lilac:'#f5dff8',slate:'#e2e7ef'},
- dark:{canvas:'#151410',text:'#f5f2e8','text-soft':'#c1bba8',ink:'#ffcf4d','on-ink':'#2a1e00',edge:'rgba(255,255,255,.09)',shade:'rgba(255,255,255,.08)',neutral:'#22211a',iris:'#352d55',moss:'#1f3d2c',sand:'#46391a',sky:'#1c3850',rose:'#4f2937',peach:'#503222',teal:'#163e40',lilac:'#46284c',slate:'#303944'},
+const papersOf=(shade:'paper'|'paperDark'):Record<string,string>=>Object.fromEntries(Object.keys(sources).map(name=>[name,shadesOf(name)[shade]]));
+export const pageColors:Record<'light'|'dark',Record<string,string>>={
+ light:{canvas:'#f7f5ef',text:'#23200f','text-soft':'#5d5847',ink:'#7d5700','on-ink':'#fff',edge:'rgba(35,32,15,.09)',shade:'rgba(35,32,15,.06)',neutral:'#fff',...papersOf('paper')},
+ dark:{canvas:'#151410',text:'#f5f2e8','text-soft':'#c1bba8',ink:'#ffcf4d','on-ink':'#2a1e00',edge:'rgba(255,255,255,.09)',shade:'rgba(255,255,255,.08)',neutral:'#22211a',...papersOf('paperDark')},
 };
 const tokens=(colors:Record<string,string>)=>':root{'+Object.entries(colors).map(([name,value])=>`--${name}:${value}`).join(';')+'}';
 const style=`${tokens(pageColors.light)}@media screen and (prefers-color-scheme:dark){${tokens(pageColors.dark)}}
@@ -92,14 +94,14 @@ export function memosToPage(memos:readonly Memo[],{heading,titleOf,date,now,tick
  const plain=(text:string)=>{let at=0,html='';for(const match of text.matchAll(code)){html+=escape(text.slice(at,match.index))+link(match[1]);at=match.index+match[0].length;}return html+escape(text.slice(at));};
  const article=(memo:Memo)=>{
   const thought=!memo.title&&!memo.items.length&&memo.body.length<=70&&!memo.body.includes('\n'),done=memo.items.filter(item=>item.done).length;
-  return `<article id="memo-${memo.id}" class="paper-${shownColor(memo.color)}${thought?' thought':''}">`+(memo.title?`<h3>${escape(memo.title)}</h3>`:'')+(memo.body.trim()?`<div class="text">${body(memo.body,link)}</div>`:'')
+  return `<article id="memo-${memo.id}" class="paper-${shownColor(memo.color)}${thought?' thought':''}"${shownColor(memo.color)==='own'?` style="--own:${shadesOf(memo.color).paper};--own-dark:${shadesOf(memo.color).paperDark}"`:''}>`+(memo.title?`<h3>${escape(memo.title)}</h3>`:'')+(memo.body.trim()?`<div class="text">${body(memo.body,link)}</div>`:'')
   +(memo.items.length?`<ul class="items">${orderItems(memo.items,tickedLast).map(item=>`<li${item.done?' class="done"':''}><i role="img" aria-label="${item.done?'Done':'Not done'}"></i><span>${plain(item.text)}</span></li>`).join('')}</ul>`:'')
   +(memo.labels.length?`<ul class="labels" aria-label="Labels">${memo.labels.map(label=>`<li>${escape(label)}</li>`).join('')}</ul>`:'')
   +`<p class="when"><time datetime="${memo.updatedAt}">${escape(date(memo.updatedAt))}</time>${memo.items.length?`<span>${done} of ${memo.items.length} done</span>`:''}</p></article>`;
  };
  const pinned=sorted.filter(memo=>memo.status==='active'&&memo.pinned),rest=sorted.filter(memo=>memo.status==='active'&&!memo.pinned);
  const section=(title:string,rows:Memo[])=>rows.length?`<section${title?` aria-label="${title}"`:''}>${title?`<h2>${title}${title==='Everything else'?'':` <small>${rows.length}</small>`}</h2>`:''}<div class="board">${rows.map(article).join('\n')}</div></section>`:'';
- const papers=Object.keys(pageColors.light).slice(-6).map(name=>`.paper-${name}{--paper:var(--${name})}`).join('');
+ const papers=['neutral',...Object.keys(sources)].map(name=>`.paper-${name}{--paper:var(--${name})}`).join('')+'.paper-own{--paper:var(--own)}@media screen and (prefers-color-scheme:dark){.paper-own{--paper:var(--own-dark)}}';
  return `<!doctype html>
 <html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="no-referrer"><title>${escape(heading)}</title><style>${style}
 ${papers}</style></head><body>
